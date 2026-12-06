@@ -1,0 +1,111 @@
+// Copyright (c) 2026 tom96da
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+package re7
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+	"sync"
+
+	"github.com/tom96da/re7/internal/ast"
+	"github.com/tom96da/re7/internal/engine"
+)
+
+// Pattern is an expression in a dialect. Dialect packages make them, as in es.Pattern.
+type Pattern = ast.Pattern
+
+// Source is what Compile accepts: a string in the default syntax, or a Pattern.
+type Source interface {
+	string | Pattern
+}
+
+// Regexp is safe for concurrent use.
+type Regexp struct {
+	pattern string
+	prog    *engine.Prog
+	info    any
+	pool    sync.Pool // Pool of *engine.Machine, so that matching does not allocate.
+}
+
+// Compile returns a *SyntaxError for an invalid pattern, and wraps ErrUnsupported or ErrTooLarge.
+// The default syntax is not implemented yet, so a string source gives ErrUnsupported.
+func Compile[S Source](src S) (*Regexp, error) {
+	pattern, ok := any(src).(Pattern)
+	if !ok {
+		return nil, fmt.Errorf("re7: default syntax: %w", ErrUnsupported)
+	}
+	return build(pattern)
+}
+
+// build is apart from Compile so that its body is not instantiated for each source type.
+func build(pattern Pattern) (*Regexp, error) {
+	tree, err := pattern.Parse()
+	if err != nil {
+		return nil, err //nolint:wrapcheck // the dialect's error already names the pattern
+	}
+	if tree == nil {
+		return nil, fmt.Errorf("re7: zero Pattern: %w", ErrUnsupported)
+	}
+	prog, err := engine.Compile(tree)
+	if errors.Is(err, engine.ErrTooLarge) {
+		return nil, fmt.Errorf("re7: compile %q: %w", pattern, ErrTooLarge)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("re7: compile %q: %w", pattern, err)
+	}
+	return &Regexp{pattern: pattern.String(), prog: prog, info: tree.Info}, nil
+}
+
+func (re *Regexp) String() string { return re.pattern }
+
+// NumSubexp returns the number of capturing groups, not counting group 0.
+func (re *Regexp) NumSubexp() int { return re.prog.NumGroups }
+
+// MatchString reports whether s contains a match anywhere.
+func (re *Regexp) MatchString(s string) bool {
+	m := re.acquire()
+	ok := re.prog.Exec(m, s, 0)
+	re.pool.Put(m)
+	return ok
+}
+
+// FindStringIndex returns the start and end of the leftmost match in s, or nil.
+func (re *Regexp) FindStringIndex(s string) []int {
+	m := re.acquire()
+	defer re.pool.Put(m)
+	if !re.prog.Exec(m, s, 0) {
+		return nil
+	}
+	return slices.Clone(m.Caps()[:2])
+}
+
+// FindStringSubmatchIndex returns the start and end of the leftmost match and of each capturing group,
+// as pairs, with -1 for a group that did not take part. It returns nil when there is no match.
+func (re *Regexp) FindStringSubmatchIndex(s string) []int {
+	return re.FindStringSubmatchIndexFrom(s, 0)
+}
+
+// FindStringSubmatchIndexFrom is FindStringSubmatchIndex for a match that starts at byte offset from or later.
+func (re *Regexp) FindStringSubmatchIndexFrom(s string, from int) []int {
+	m := re.acquire()
+	defer re.pool.Put(m)
+	if !re.prog.Exec(m, s, from) {
+		return nil
+	}
+	return slices.Clone(m.Caps())
+}
+
+// InfoOf returns the data that the dialect attached to re, if it is of type T.
+func InfoOf[T any](re *Regexp) (T, bool) {
+	info, ok := re.info.(T)
+	return info, ok
+}
+
+func (re *Regexp) acquire() *engine.Machine {
+	if m, ok := re.pool.Get().(*engine.Machine); ok {
+		return m
+	}
+	return engine.NewMachine(re.prog)
+}

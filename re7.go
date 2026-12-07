@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"slices"
 	"sync"
+	"unsafe"
 
 	"github.com/tom96da/re7/internal/ast"
 	"github.com/tom96da/re7/internal/engine"
@@ -16,7 +17,7 @@ import (
 // Pattern is an expression in a dialect. Dialect packages make them, as in es.Pattern.
 type Pattern = ast.Pattern
 
-// Source is what Compile accepts: a string in the default syntax, or a Pattern.
+// Source is what Compile accepts, a string in the default syntax or a Pattern.
 type Source interface {
 	string | Pattern
 }
@@ -68,7 +69,7 @@ func (re *Regexp) NumSubexp() int { return re.prog.NumGroups }
 // MatchString reports whether s contains a match anywhere.
 func (re *Regexp) MatchString(s string) bool {
 	m := re.acquire()
-	ok := re.prog.Exec(m, s, 0)
+	ok := engine.Exec(re.prog, m, view(s), 0)
 	re.pool.Put(m)
 	return ok
 }
@@ -77,7 +78,7 @@ func (re *Regexp) MatchString(s string) bool {
 func (re *Regexp) FindStringIndex(s string) []int {
 	m := re.acquire()
 	defer re.pool.Put(m)
-	if !re.prog.Exec(m, s, 0) {
+	if !engine.Exec(re.prog, m, view(s), 0) {
 		return nil
 	}
 	return slices.Clone(m.Caps()[:2])
@@ -93,10 +94,16 @@ func (re *Regexp) FindStringSubmatchIndex(s string) []int {
 func (re *Regexp) FindStringSubmatchIndexFrom(s string, from int) []int {
 	m := re.acquire()
 	defer re.pool.Put(m)
-	if !re.prog.Exec(m, s, from) {
+	if !engine.Exec(re.prog, m, view(s), from) {
 		return nil
 	}
 	return slices.Clone(m.Caps())
+}
+
+// view reads s as bytes without copying it.
+func view(s string) []byte {
+	// Not a copy, which would allocate. Matching neither changes nor keeps its input.
+	return unsafe.Slice(unsafe.StringData(s), len(s)) //nolint:gosec // the bytes are only read
 }
 
 func (re *Regexp) acquire() *engine.Machine {

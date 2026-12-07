@@ -45,7 +45,7 @@ func (m *Machine) Caps() []int { return m.caps }
 
 // Exec looks for the leftmost match in s that starts at from or later; the positions are then in m.Caps().
 // A from outside s finds nothing.
-func (p *Prog) Exec(m *Machine, s string, from int) bool {
+func Exec[T Unit](p *Prog, m *Machine, s []T, from int) bool {
 	if from < 0 || from > len(s) {
 		return false
 	}
@@ -56,7 +56,7 @@ func (p *Prog) Exec(m *Machine, s string, from int) bool {
 		m.regs[i] = unset
 	}
 	for pos := from; ; {
-		if m.run(p, s, pos) {
+		if run(m, p, s, pos) {
 			return true
 		}
 		if pos >= len(s) {
@@ -70,7 +70,7 @@ func (p *Prog) Exec(m *Machine, s string, from int) bool {
 // run tries to match at start. A failed run leaves m.caps as it found them.
 //
 //nolint:cyclop,funlen // one switch over the opcodes keeps dispatch in one place
-func (m *Machine) run(p *Prog, s string, start int) bool {
+func run[T Unit](m *Machine, p *Prog, s []T, start int) bool {
 	m.stack = m.stack[:0]
 	pc, pos := 0, start
 	for {
@@ -157,7 +157,7 @@ func (m *Machine) backtrack() (int, int, bool) {
 	return 0, 0, false
 }
 
-func check(a ast.Assertion, terminators *Set, s string, pos int) bool {
+func check[T Unit](a ast.Assertion, terminators *Set, s []T, pos int) bool {
 	switch a {
 	case ast.AssertBeginText:
 		return pos == 0
@@ -167,8 +167,11 @@ func check(a ast.Assertion, terminators *Set, s string, pos int) bool {
 		if pos == 0 {
 			return true
 		}
-		r, _ := utf8.DecodeLastRuneInString(s[:pos])
-		return terminators.Contains(r)
+		// Not only last, because calling it for ASCII showed in the time of line assertions.
+		if r := rune(s[pos-1]); 0 <= r && r < utf8.RuneSelf {
+			return terminators.Contains(r)
+		}
+		return terminators.Contains(last(s, pos))
 	case ast.AssertEndLine:
 		r, w := next(s, pos)
 		return w == 0 || terminators.Contains(r)
@@ -180,10 +183,10 @@ func check(a ast.Assertion, terminators *Set, s string, pos int) bool {
 	return false
 }
 
-func isWordByte(c byte) bool {
+func isWord(c rune) bool {
 	return c == '_' || '0' <= c && c <= '9' || 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z'
 }
 
-func wordBefore(s string, pos int) bool { return pos > 0 && isWordByte(s[pos-1]) }
+func wordBefore[T Unit](s []T, pos int) bool { return pos > 0 && isWord(value(s[pos-1])) }
 
-func wordAfter(s string, pos int) bool { return pos < len(s) && isWordByte(s[pos]) }
+func wordAfter[T Unit](s []T, pos int) bool { return pos < len(s) && isWord(value(s[pos])) }

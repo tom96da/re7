@@ -7,7 +7,6 @@ import (
 	"errors"
 	"slices"
 	"unicode"
-	"unicode/utf8"
 
 	"github.com/tom96da/re7/internal/ast"
 )
@@ -88,17 +87,6 @@ func foldEqual(a, b rune) bool {
 		}
 	}
 	return false
-}
-
-// next decodes the code point at pos. The width is 0 at the end of s.
-func next(s string, pos int) (rune, int) {
-	if pos >= len(s) {
-		return 0, 0
-	}
-	if c := s[pos]; c < utf8.RuneSelf {
-		return rune(c), 1
-	}
-	return utf8.DecodeRuneInString(s[pos:])
 }
 
 type compiler struct {

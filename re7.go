@@ -67,12 +67,7 @@ func (re *Regexp) Pattern() Pattern { return re.source }
 func (re *Regexp) NumSubexp() int { return re.prog.NumGroups }
 
 // MatchString reports whether s contains a match anywhere.
-func (re *Regexp) MatchString(s string) bool {
-	m := re.acquire()
-	ok := engine.Exec(re.prog, m, view(s), 0)
-	re.pool.Put(m)
-	return ok
-}
+func (re *Regexp) MatchString(s string) bool { return match(re, view(s)) }
 
 // FindStringIndex returns the start and end of the leftmost match in s, or nil.
 func (re *Regexp) FindStringIndex(s string) []int {
@@ -92,9 +87,38 @@ func (re *Regexp) FindStringSubmatchIndex(s string) []int {
 
 // FindStringSubmatchIndexFrom is FindStringSubmatchIndex for a match that starts at byte offset from or later.
 func (re *Regexp) FindStringSubmatchIndexFrom(s string, from int) []int {
+	return submatchIndex(re, view(s), from)
+}
+
+// MatchLatin1 is MatchString for Latin-1 text.
+func (re *Regexp) MatchLatin1(b []byte) bool { return match(re, latin1(b)) }
+
+// FindLatin1SubmatchIndexFrom is FindStringSubmatchIndexFrom for Latin-1 text.
+func (re *Regexp) FindLatin1SubmatchIndexFrom(b []byte, from int) []int {
+	return submatchIndex(re, latin1(b), from)
+}
+
+// MatchUTF16 is MatchString for UTF-16 text, in which a surrogate pair is read as one code point.
+func (re *Regexp) MatchUTF16(u []uint16) bool { return match(re, u) }
+
+// FindUTF16SubmatchIndexFrom is FindStringSubmatchIndexFrom for UTF-16 text, with positions in code units.
+func (re *Regexp) FindUTF16SubmatchIndexFrom(u []uint16, from int) []int {
+	return submatchIndex(re, u, from)
+}
+
+// Not methods that choose by the encoding at run time, which would link the code of all of them
+// into a program that uses one.
+func match[T engine.Unit](re *Regexp, s []T) bool {
+	m := re.acquire()
+	ok := engine.Exec(re.prog, m, s, 0)
+	re.pool.Put(m)
+	return ok
+}
+
+func submatchIndex[T engine.Unit](re *Regexp, s []T, from int) []int {
 	m := re.acquire()
 	defer re.pool.Put(m)
-	if !engine.Exec(re.prog, m, view(s), from) {
+	if !engine.Exec(re.prog, m, s, from) {
 		return nil
 	}
 	return slices.Clone(m.Caps())
@@ -104,6 +128,11 @@ func (re *Regexp) FindStringSubmatchIndexFrom(s string, from int) []int {
 func view(s string) []byte {
 	// Not a copy, which would allocate. Matching neither changes nor keeps its input.
 	return unsafe.Slice(unsafe.StringData(s), len(s)) //nolint:gosec // the bytes are only read
+}
+
+func latin1(b []byte) []engine.Latin1 {
+	// Not a copy, which would allocate. The two types have the same layout.
+	return *(*[]engine.Latin1)(unsafe.Pointer(&b)) //nolint:gosec // the bytes are only read
 }
 
 func (re *Regexp) acquire() *engine.Machine {

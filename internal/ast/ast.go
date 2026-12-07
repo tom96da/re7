@@ -48,7 +48,8 @@ type Node struct {
 
 type Tree struct {
 	// ResetCaptures clears the groups inside a repetition at the start of each iteration.
-	ResetCaptures bool
+	ResetCaptures         bool
+	RejectEmptyIterations bool // Applies only past the minimum count.
 
 	Root      *Node
 	NumGroups int // Does not count group 0.

@@ -52,6 +52,9 @@ func (p *Prog) Exec(m *Machine, s string, from int) bool {
 	for i := range m.caps {
 		m.caps[i] = unset
 	}
+	for i := range m.regs {
+		m.regs[i] = unset
+	}
 	for pos := from; ; {
 		if m.run(p, s, pos) {
 			return true

@@ -5,6 +5,7 @@ package engine
 
 import (
 	"errors"
+	"slices"
 	"unicode"
 	"unicode/utf8"
 
@@ -103,10 +104,16 @@ func next(s string, pos int) (rune, int) {
 type compiler struct {
 	prog          *Prog
 	resetCaptures bool
+	rejectEmpty   bool
+	emptyLoops    int // Depth of loops with a nullable body.
 }
 
 func Compile(tree *ast.Tree) (*Prog, error) {
-	c := &compiler{prog: &Prog{NumGroups: tree.NumGroups}, resetCaptures: tree.ResetCaptures}
+	c := &compiler{
+		prog:          &Prog{NumGroups: tree.NumGroups},
+		resetCaptures: tree.ResetCaptures,
+		rejectEmpty:   tree.RejectEmptyIterations,
+	}
 	c.emit(Inst{Op: OpSave, Arg: 0})
 	if err := c.node(tree.Root); err != nil {
 		return nil, err
@@ -174,7 +181,8 @@ func (c *compiler) alt(subs []*ast.Node) error {
 		last := i == len(subs)-1
 		split := -1
 		if !last {
-			split = c.emit(Inst{Op: OpSplit, Out: c.pc() + 1})
+			split = c.split()
+			c.prog.Insts[split].Out = split + 1
 		}
 		if err := c.node(sub); err != nil {
 			return err
@@ -193,56 +201,160 @@ func (c *compiler) alt(subs []*ast.Node) error {
 
 func (c *compiler) repeat(n *ast.Node) error {
 	sub := n.Subs[0]
-	first, end := groupSlots(sub)
-	for range n.Lo {
-		if err := c.iteration(sub, first, end, false); err != nil {
+	switch {
+	case n.Hi >= 0:
+		return c.bounded(sub, n.Lo, n.Hi, n.Lazy)
+	case c.rejectEmpty:
+		if err := c.copies(sub, n.Lo); err != nil {
 			return err
 		}
-	}
-	var splits []int
-	if n.Hi < 0 {
-		loop := c.pc()
-		splits = append(splits, c.emit(Inst{Op: OpSplit}))
-		if err := c.iteration(sub, first, end, true); err != nil {
+		return c.star(sub, n.Lazy)
+	case n.Lo == 0 && !nullable(sub):
+		return c.star(sub, n.Lazy)
+	case n.Lo == 0:
+		// Not a star, which would lose the one empty pass.
+		c.emptyLoops++
+		defer func() { c.emptyLoops-- }()
+		skip := c.split()
+		if err := c.plus(sub, n.Lazy); err != nil {
 			return err
 		}
-		c.emit(Inst{Op: OpJmp, Out: loop})
-	} else {
-		for range n.Hi - n.Lo {
-			splits = append(splits, c.emit(Inst{Op: OpSplit}))
-			if err := c.iteration(sub, first, end, true); err != nil {
-				return err
-			}
+		c.branch(skip, c.pc(), n.Lazy)
+		return nil
+	default:
+		if err := c.copies(sub, n.Lo-1); err != nil {
+			return err
 		}
+		return c.plus(sub, n.Lazy)
 	}
-	for _, s := range splits {
-		body, exit := s+1, c.pc()
-		if n.Lazy {
-			body, exit = exit, body
+}
+
+func (c *compiler) copies(sub *ast.Node, count int) error {
+	for range count {
+		if err := c.iteration(sub); err != nil {
+			return err
 		}
-		c.prog.Insts[s].Out, c.prog.Insts[s].Alt = body, exit
 	}
 	return nil
 }
 
-// iteration emits one pass over sub. A pass that follows the minimum count fails when it matches
-// the empty string, which is how the loop is kept from running forever.
-func (c *compiler) iteration(sub *ast.Node, first, end int, checked bool) error {
-	if c.resetCaptures && first < end {
-		c.emit(Inst{Op: OpResetCaps, Arg: first, Arg2: end})
-	}
-	reg := c.prog.numRegs
-	if checked {
-		c.prog.numRegs++
-		c.emit(Inst{Op: OpLoopMark, Arg: reg})
-	}
-	if err := c.node(sub); err != nil {
+func (c *compiler) bounded(sub *ast.Node, low, high int, lazy bool) error {
+	if err := c.copies(sub, low); err != nil {
 		return err
 	}
-	if checked {
-		c.emit(Inst{Op: OpLoopCheck, Arg: reg})
+	var splits []int
+	for range high - low {
+		splits = append(splits, c.split())
+		var err error
+		if c.rejectEmpty {
+			err = c.checked(sub)
+		} else {
+			err = c.iteration(sub)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	for _, split := range splits {
+		c.branch(split, c.pc(), lazy)
 	}
 	return nil
+}
+
+func (c *compiler) star(sub *ast.Node, lazy bool) error {
+	loop := c.pc()
+	split := c.split()
+	var err error
+	if c.rejectEmpty {
+		err = c.checked(sub)
+	} else {
+		err = c.iteration(sub)
+	}
+	if err != nil {
+		return err
+	}
+	c.emit(Inst{Op: OpJmp, Out: loop})
+	c.branch(split, c.pc(), lazy)
+	return nil
+}
+
+func (c *compiler) plus(sub *ast.Node, lazy bool) error {
+	if nullable(sub) {
+		c.emptyLoops++
+		defer func() { c.emptyLoops-- }()
+	}
+	body := c.pc()
+	if err := c.iteration(sub); err != nil {
+		return err
+	}
+	split := c.split()
+	again, exit := body, c.pc()
+	if lazy {
+		again, exit = exit, again
+	}
+	c.prog.Insts[split].Out, c.prog.Insts[split].Alt = again, exit
+	return nil
+}
+
+func (c *compiler) split() int {
+	// Guarding only the loop head gives other captures than Go's regexp.
+	if !c.rejectEmpty && c.emptyLoops > 0 {
+		reg := c.register()
+		c.emit(Inst{Op: OpLoopCheck, Arg: reg})
+		c.emit(Inst{Op: OpLoopMark, Arg: reg})
+	}
+	return c.emit(Inst{Op: OpSplit})
+}
+
+// branch makes the split choose between the code that follows it and exit.
+func (c *compiler) branch(split, exit int, lazy bool) {
+	body := split + 1
+	if lazy {
+		body, exit = exit, body
+	}
+	c.prog.Insts[split].Out, c.prog.Insts[split].Alt = body, exit
+}
+
+func (c *compiler) register() int {
+	c.prog.numRegs++
+	return c.prog.numRegs - 1
+}
+
+func (c *compiler) iteration(sub *ast.Node) error {
+	if first, end := groupSlots(sub); c.resetCaptures && first < end {
+		c.emit(Inst{Op: OpResetCaps, Arg: first, Arg2: end})
+	}
+	return c.node(sub)
+}
+
+// checked emits an iteration that fails when it matches the empty string.
+func (c *compiler) checked(sub *ast.Node) error {
+	reg := c.register()
+	c.emit(Inst{Op: OpLoopMark, Arg: reg})
+	if err := c.iteration(sub); err != nil {
+		return err
+	}
+	c.emit(Inst{Op: OpLoopCheck, Arg: reg})
+	return nil
+}
+
+// nullable reports whether n can match the empty string.
+func nullable(n *ast.Node) bool {
+	switch n.Kind {
+	case ast.KindEmpty, ast.KindAssert:
+		return true
+	case ast.KindRune, ast.KindAny, ast.KindClass:
+		return false
+	case ast.KindConcat:
+		return !slices.ContainsFunc(n.Subs, func(sub *ast.Node) bool { return !nullable(sub) })
+	case ast.KindAlt:
+		return slices.ContainsFunc(n.Subs, nullable)
+	case ast.KindRepeat:
+		return n.Lo == 0 || nullable(n.Subs[0])
+	case ast.KindGroup:
+		return nullable(n.Subs[0])
+	}
+	return false
 }
 
 // groupSlots returns the capture slots [first, end) used by the groups inside n.

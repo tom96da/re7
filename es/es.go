@@ -102,7 +102,7 @@ func (d dialect) Parse(expr string) (*ast.Tree, error) {
 	if p.pos < len(p.src) {
 		return nil, p.fail("unmatched ')'")
 	}
-	return &ast.Tree{Root: root, NumGroups: p.groups}, nil
+	return &ast.Tree{Root: root, NumGroups: p.groups, ResetCaptures: true}, nil
 }
 
 // FlagError describes a flag string that ParseFlags rejects.

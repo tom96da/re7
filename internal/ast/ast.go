@@ -36,7 +36,7 @@ type Range struct {
 type Node struct {
 	Kind   Kind
 	Rune   rune
-	Ranges []Range
+	Ranges []Range // For a line assertion, the line terminators.
 	Negate bool
 	Fold   bool // Ignore case.
 	Assert Assertion
@@ -47,6 +47,9 @@ type Node struct {
 }
 
 type Tree struct {
+	// ResetCaptures clears the groups inside a repetition at the start of each iteration.
+	ResetCaptures bool
+
 	Root      *Node
 	NumGroups int // Does not count group 0.
 }

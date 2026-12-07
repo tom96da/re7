@@ -147,7 +147,7 @@ func (p *parser) atom(depth int) (*ast.Node, error) {
 
 func (p *parser) assertion(text, line ast.Assertion) *ast.Node {
 	if p.flags.has(Multiline) {
-		return &ast.Node{Kind: ast.KindAssert, Assert: line}
+		return &ast.Node{Kind: ast.KindAssert, Assert: line, Ranges: lineTerminatorRanges()}
 	}
 	return &ast.Node{Kind: ast.KindAssert, Assert: text}
 }

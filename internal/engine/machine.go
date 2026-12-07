@@ -103,7 +103,7 @@ func (m *Machine) run(p *Prog, s string, start int) bool {
 			m.setCap(inst.Arg, pos)
 			pc++
 		case OpAssert:
-			ok = check(inst.Assert, s, pos)
+			ok = check(inst.Assert, &p.Sets[inst.Arg], s, pos)
 			pc++
 		case OpResetCaps:
 			for slot := inst.Arg; slot < inst.Arg2; slot++ {
@@ -154,7 +154,7 @@ func (m *Machine) backtrack() (int, int, bool) {
 	return 0, 0, false
 }
 
-func check(a ast.Assertion, s string, pos int) bool {
+func check(a ast.Assertion, terminators *Set, s string, pos int) bool {
 	switch a {
 	case ast.AssertBeginText:
 		return pos == 0
@@ -165,20 +165,16 @@ func check(a ast.Assertion, s string, pos int) bool {
 			return true
 		}
 		r, _ := utf8.DecodeLastRuneInString(s[:pos])
-		return isLineTerminator(r)
+		return terminators.Contains(r)
 	case ast.AssertEndLine:
 		r, w := next(s, pos)
-		return w == 0 || isLineTerminator(r)
+		return w == 0 || terminators.Contains(r)
 	case ast.AssertWordBoundary:
 		return wordBefore(s, pos) != wordAfter(s, pos)
 	case ast.AssertNotWordBoundary:
 		return wordBefore(s, pos) == wordAfter(s, pos)
 	}
 	return false
-}
-
-func isLineTerminator(r rune) bool {
-	return r == '\n' || r == '\r' || r == '\u2028' || r == '\u2029'
 }
 
 func isWordByte(c byte) bool {

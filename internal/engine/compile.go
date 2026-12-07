@@ -29,7 +29,7 @@ const (
 	OpSplit               // Try Out first, then Alt.
 	OpJmp                 // Continue at Out.
 	OpSave                // Store the position in capture slot Arg.
-	OpAssert              // Check the assertion Assert.
+	OpAssert              // Check the assertion Assert, with the line terminators in Sets[Arg].
 	OpResetCaps           // Clear capture slots Arg up to Arg2.
 	OpLoopMark            // Store the position in register Arg.
 	OpLoopCheck           // Fail when the position equals register Arg.
@@ -101,11 +101,12 @@ func next(s string, pos int) (rune, int) {
 }
 
 type compiler struct {
-	prog *Prog
+	prog          *Prog
+	resetCaptures bool
 }
 
 func Compile(tree *ast.Tree) (*Prog, error) {
-	c := &compiler{prog: &Prog{NumGroups: tree.NumGroups}}
+	c := &compiler{prog: &Prog{NumGroups: tree.NumGroups}, resetCaptures: tree.ResetCaptures}
 	c.emit(Inst{Op: OpSave, Arg: 0})
 	if err := c.node(tree.Root); err != nil {
 		return nil, err
@@ -137,7 +138,8 @@ func (c *compiler) node(n *ast.Node) error {
 		c.prog.Sets = append(c.prog.Sets, Set{Ranges: n.Ranges, Negate: n.Negate, Fold: n.Fold})
 		c.emit(Inst{Op: OpClass, Arg: len(c.prog.Sets) - 1})
 	case ast.KindAssert:
-		c.emit(Inst{Op: OpAssert, Assert: n.Assert})
+		c.prog.Sets = append(c.prog.Sets, Set{Ranges: n.Ranges})
+		c.emit(Inst{Op: OpAssert, Assert: n.Assert, Arg: len(c.prog.Sets) - 1})
 	case ast.KindConcat:
 		return c.concat(n.Subs)
 	case ast.KindAlt:
@@ -226,7 +228,7 @@ func (c *compiler) repeat(n *ast.Node) error {
 // iteration emits one pass over sub. A pass that follows the minimum count fails when it matches
 // the empty string, which is how the loop is kept from running forever.
 func (c *compiler) iteration(sub *ast.Node, first, end int, checked bool) error {
-	if first < end {
+	if c.resetCaptures && first < end {
 		c.emit(Inst{Op: OpResetCaps, Arg: first, Arg2: end})
 	}
 	reg := c.prog.numRegs

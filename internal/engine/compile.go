@@ -101,14 +101,13 @@ func next(s string, pos int) (rune, int) {
 }
 
 type compiler struct {
-	prog       *Prog
-	ignoreCase bool
+	prog *Prog
 }
 
-func Compile(re *ast.Regexp) (*Prog, error) {
-	c := &compiler{prog: &Prog{NumGroups: re.NumGroups}, ignoreCase: re.IgnoreCase}
+func Compile(tree *ast.Tree) (*Prog, error) {
+	c := &compiler{prog: &Prog{NumGroups: tree.NumGroups}}
 	c.emit(Inst{Op: OpSave, Arg: 0})
-	if err := c.node(re.Root); err != nil {
+	if err := c.node(tree.Root); err != nil {
 		return nil, err
 	}
 	c.emit(Inst{Op: OpSave, Arg: 1})
@@ -128,14 +127,14 @@ func (c *compiler) node(n *ast.Node) error {
 	case ast.KindEmpty:
 	case ast.KindRune:
 		op := OpRune
-		if c.ignoreCase {
+		if n.Fold {
 			op = OpRuneFold
 		}
 		c.emit(Inst{Op: op, Rune: n.Rune})
 	case ast.KindAny:
 		c.emit(Inst{Op: OpAny})
 	case ast.KindClass:
-		c.prog.Sets = append(c.prog.Sets, Set{Ranges: n.Ranges, Negate: n.Negate, Fold: c.ignoreCase})
+		c.prog.Sets = append(c.prog.Sets, Set{Ranges: n.Ranges, Negate: n.Negate, Fold: n.Fold})
 		c.emit(Inst{Op: OpClass, Arg: len(c.prog.Sets) - 1})
 	case ast.KindAssert:
 		c.emit(Inst{Op: OpAssert, Assert: n.Assert})

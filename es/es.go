@@ -27,6 +27,8 @@ const (
 	S = DotAll
 )
 
+func (f Flag) has(flag Flag) bool { return f&flag != 0 }
+
 type flagLetter struct {
 	flag   Flag
 	letter rune
@@ -46,8 +48,7 @@ type Regexp struct {
 
 // Pattern is an ECMAScript expression for re7.Compile.
 func Pattern(expr string, flags ...Flag) re7.Pattern {
-	set := union(flags)
-	return ast.NewPattern(expr, func(expr string) (*ast.Regexp, error) { return parse(expr, set) })
+	return ast.NewPattern(expr, dialect{flags: union(flags)})
 }
 
 // Compile is re7.Compile of a Pattern, with the result seen as ECMAScript.
@@ -70,26 +71,30 @@ func union(flags []Flag) Flag {
 // From returns the ECMAScript view of a Regexp that was compiled from a Pattern of this package,
 // or false for any other.
 func From(re *re7.Regexp) (*Regexp, bool) {
-	set, ok := re7.InfoOf[Flag](re)
+	d, ok := ast.DialectOf[dialect](re.Pattern())
 	if !ok {
 		return nil, false
 	}
-	return &Regexp{Regexp: re, flags: set}, true
+	return &Regexp{Regexp: re, flags: d.flags}, true
 }
 
 // Flags returns the flags as ECMAScript writes them.
 func (re *Regexp) Flags() string {
 	var out []rune
 	for _, f := range flagLetters() {
-		if re.flags&f.flag != 0 {
+		if re.flags.has(f.flag) {
 			out = append(out, f.letter)
 		}
 	}
 	return string(out)
 }
 
-func parse(expr string, set Flag) (*ast.Regexp, error) {
-	p := &parser{src: expr, multiline: set&Multiline != 0, dotAll: set&DotAll != 0}
+type dialect struct {
+	flags Flag
+}
+
+func (d dialect) Parse(expr string) (*ast.Tree, error) {
+	p := &parser{src: expr, flags: d.flags}
 	root, err := p.alternation(0)
 	if err != nil {
 		return nil, err
@@ -97,7 +102,7 @@ func parse(expr string, set Flag) (*ast.Regexp, error) {
 	if p.pos < len(p.src) {
 		return nil, p.fail("unmatched ')'")
 	}
-	return &ast.Regexp{Root: root, NumGroups: p.groups, IgnoreCase: set&IgnoreCase != 0, Info: set}, nil
+	return &ast.Tree{Root: root, NumGroups: p.groups}, nil
 }
 
 // FlagError describes a flag string that ParseFlags rejects.
@@ -122,7 +127,7 @@ func ParseFlags(flags string) (Flag, error) {
 			return 0, &FlagError{Flags: flags, Msg: "flag " + string(c) + " is not supported yet", Err: re7.ErrUnsupported}
 		case !ok:
 			return 0, &FlagError{Flags: flags, Msg: "unknown flag " + string(c)}
-		case set&flag != 0:
+		case set.has(flag):
 			return 0, &FlagError{Flags: flags, Msg: "repeated flag " + string(c)}
 		}
 		set |= flag

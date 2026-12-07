@@ -29,11 +29,10 @@ const (
 const maxCount = 1 << 30
 
 type parser struct {
-	src       string
-	pos       int
-	groups    int
-	multiline bool
-	dotAll    bool
+	src    string
+	pos    int
+	groups int
+	flags  Flag // In effect at pos.
 }
 
 type quant struct {
@@ -100,6 +99,9 @@ func (p *parser) term(depth int) (*ast.Node, error) {
 	if err != nil {
 		return nil, err
 	}
+	if atom.Kind == ast.KindRune || atom.Kind == ast.KindClass {
+		atom.Fold = p.flags.has(IgnoreCase)
+	}
 	q, ok, err := p.quantifier()
 	if err != nil || !ok {
 		return atom, err
@@ -121,7 +123,7 @@ func (p *parser) atom(depth int) (*ast.Node, error) {
 		return p.assertion(ast.AssertEndText, ast.AssertEndLine), nil
 	case '.':
 		p.pos++
-		if p.dotAll {
+		if p.flags.has(DotAll) {
 			return &ast.Node{Kind: ast.KindAny}, nil
 		}
 		return &ast.Node{Kind: ast.KindClass, Ranges: lineTerminatorRanges(), Negate: true}, nil
@@ -144,7 +146,7 @@ func (p *parser) atom(depth int) (*ast.Node, error) {
 }
 
 func (p *parser) assertion(text, line ast.Assertion) *ast.Node {
-	if p.multiline {
+	if p.flags.has(Multiline) {
 		return &ast.Node{Kind: ast.KindAssert, Assert: line}
 	}
 	return &ast.Node{Kind: ast.KindAssert, Assert: text}
@@ -211,6 +213,7 @@ func digits(src string, i int) (int, int, bool) {
 func (p *parser) group(depth int) (*ast.Node, error) {
 	p.pos++
 	index := 0
+	outer := p.flags
 	if p.eat('?') {
 		if err := p.groupPrefix(); err != nil {
 			return nil, err
@@ -226,6 +229,7 @@ func (p *parser) group(depth int) (*ast.Node, error) {
 	if !p.eat(')') {
 		return nil, p.fail("missing ')'")
 	}
+	p.flags = outer
 	if index == 0 {
 		// A group of its own, so that a quantifier can follow even when the body is an assertion.
 		return &ast.Node{Kind: ast.KindConcat, Subs: []*ast.Node{body}}, nil
@@ -245,7 +249,45 @@ func (p *parser) groupPrefix() error {
 		}
 		return p.unsupported("named group")
 	}
-	return p.fail("invalid group")
+	return p.modifiers()
+}
+
+// modifiers reads what follows "(?" up to the colon and changes the flags in effect.
+func (p *parser) modifiers() error {
+	added, err := p.modifierSet()
+	if err != nil {
+		return err
+	}
+	var removed Flag
+	if p.eat('-') {
+		if removed, err = p.modifierSet(); err != nil {
+			return err
+		}
+	}
+	switch {
+	case !p.eat(':'), added|removed == 0:
+		return p.fail("invalid group")
+	case added&removed != 0:
+		return p.fail("flag both added and removed")
+	}
+	p.flags = p.flags&^removed | added
+	return nil
+}
+
+func (p *parser) modifierSet() (Flag, error) {
+	var set Flag
+	for p.pos < len(p.src) {
+		flag, ok := flagOf(rune(p.src[p.pos]))
+		if !ok {
+			break
+		}
+		if set.has(flag) {
+			return 0, p.fail("repeated flag")
+		}
+		set |= flag
+		p.pos++
+	}
+	return set, nil
 }
 
 func (p *parser) class() (*ast.Node, error) {

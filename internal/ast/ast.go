@@ -38,6 +38,7 @@ type Node struct {
 	Rune   rune
 	Ranges []Range
 	Negate bool
+	Fold   bool // Ignore case.
 	Assert Assertion
 	Subs   []*Node
 	Lo, Hi int // Hi below zero means unbounded.
@@ -45,9 +46,7 @@ type Node struct {
 	Index  int
 }
 
-type Regexp struct {
-	Root       *Node
-	NumGroups  int // Does not count group 0.
-	IgnoreCase bool
-	Info       any // Data private to the dialect.
+type Tree struct {
+	Root      *Node
+	NumGroups int // Does not count group 0.
 }

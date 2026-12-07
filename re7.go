@@ -23,10 +23,9 @@ type Source interface {
 
 // Regexp is safe for concurrent use.
 type Regexp struct {
-	pattern string
-	prog    *engine.Prog
-	info    any
-	pool    sync.Pool // Pool of *engine.Machine, so that matching does not allocate.
+	source Pattern
+	prog   *engine.Prog
+	pool   sync.Pool // Pool of *engine.Machine, so that matching does not allocate.
 }
 
 // Compile returns a *SyntaxError for an invalid pattern, and wraps ErrUnsupported or ErrTooLarge.
@@ -55,10 +54,13 @@ func build(pattern Pattern) (*Regexp, error) {
 	if err != nil {
 		return nil, fmt.Errorf("re7: compile %q: %w", pattern, err)
 	}
-	return &Regexp{pattern: pattern.String(), prog: prog, info: tree.Info}, nil
+	return &Regexp{source: pattern, prog: prog}, nil
 }
 
-func (re *Regexp) String() string { return re.pattern }
+func (re *Regexp) String() string { return re.source.String() }
+
+// Pattern returns what re was compiled from.
+func (re *Regexp) Pattern() Pattern { return re.source }
 
 // NumSubexp returns the number of capturing groups, not counting group 0.
 func (re *Regexp) NumSubexp() int { return re.prog.NumGroups }
@@ -95,12 +97,6 @@ func (re *Regexp) FindStringSubmatchIndexFrom(s string, from int) []int {
 		return nil
 	}
 	return slices.Clone(m.Caps())
-}
-
-// InfoOf returns the data that the dialect attached to re, if it is of type T.
-func InfoOf[T any](re *Regexp) (T, bool) {
-	info, ok := re.info.(T)
-	return info, ok
 }
 
 func (re *Regexp) acquire() *engine.Machine {

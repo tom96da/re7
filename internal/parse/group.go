@@ -7,10 +7,11 @@ import "github.com/tom96da/re7/internal/ast"
 
 func (p *parser) group(depth int) (*ast.Node, error) {
 	var index int
+	var extension Extension
 	outer := p.options
 	if p.eatByte(p.syntax.GroupExtension) {
 		var err error
-		if index, err = p.extension(); err != nil {
+		if extension, index, err = p.extension(); err != nil {
 			return nil, err
 		}
 	} else {
@@ -25,7 +26,10 @@ func (p *parser) group(depth int) (*ast.Node, error) {
 		return nil, p.Fail("missing '" + string(rune(p.syntax.GroupClose)) + "'")
 	}
 	p.options = outer
-	if index == 0 {
+	switch {
+	case extension.Lookahead:
+		return &ast.Node{Kind: ast.KindLook, Subs: []*ast.Node{body}, Negate: extension.Negate}, nil
+	case index == 0:
 		// A node of its own, so that a quantifier can follow even when the body is an assertion.
 		return &ast.Node{Kind: ast.KindConcat, Subs: []*ast.Node{body}}, nil
 	}
@@ -33,18 +37,19 @@ func (p *parser) group(depth int) (*ast.Node, error) {
 }
 
 // extension reads what opens an extended group, and returns the number of the group if it has one.
-func (p *parser) extension() (int, error) {
+func (p *parser) extension() (Extension, int, error) {
 	extension, width := p.syntax.Extension(p.src[p.pos:])
 	p.pos += width
 	switch {
-	case extension.NonCapturing:
-		return 0, nil
+	case extension.NonCapturing, extension.Lookahead:
+		return extension, 0, nil
 	case extension.Named:
-		return p.namedGroup()
+		index, err := p.namedGroup()
+		return extension, index, err
 	case extension.Unsupported != "":
-		return 0, p.Unsupported(extension.Unsupported)
+		return extension, 0, p.Unsupported(extension.Unsupported)
 	}
-	return 0, p.modifiers()
+	return extension, 0, p.modifiers()
 }
 
 // modifiers reads an inline modifier up to the colon and changes the options in effect.

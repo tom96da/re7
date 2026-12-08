@@ -23,6 +23,8 @@ const (
 	branchInsts = 2
 	// The instructions that make an iteration fail when it matches the empty string.
 	guardInsts = 2
+	// The instructions at the start and the end of a lookahead.
+	lookInsts = 2
 )
 
 // maxInsts bounds the program size so that a counted repetition cannot exhaust memory.
@@ -45,6 +47,10 @@ const (
 	OpMatch                 // Report a match.
 	OpBackref               // Consume what group Arg holds, or one that shares its name if Arg2 is set.
 	OpBackrefFold           // The same, ignoring case.
+	OpLook                  // Start a body that must match, using registers Arg and Arg+1.
+	OpLookEnd               // Go back to where the body of register Arg started.
+	OpNot                   // Start a body that must not match, using register Arg, and continue at Out if it fails.
+	OpNotEnd                // Fail, as the body of register Arg matched.
 )
 
 // Inst is one instruction. Instructions that do not jump continue at the next one.
@@ -120,9 +126,10 @@ func Compile(tree *ast.Tree, rules ast.Rules) (*Prog, error) {
 		names := tree.Names
 		prog.names = &names
 	}
-	// A list that grows allocates many times and throws most of it away.
+	// Avoids growing the list again and again.
 	prog.Insts = make([]Inst, 0, c.size(tree.Root)+frameInsts)
 	root := tree.Root
+	// Avoids pruning a tree that has no copies.
 	if c.copied {
 		if root = prune(tree.Root); root == nil {
 			root = emptied(tree.Root)
@@ -137,7 +144,7 @@ func Compile(tree *ast.Tree, rules ast.Rules) (*Prog, error) {
 	return c.prog, nil
 }
 
-// A flag that the machine reads at each boundary slowed matching without the u flag.
+// Avoids a flag that the machine would read at each boundary.
 func (c *compiler) assertion(n *ast.Node) ast.Assertion {
 	folded := n.Fold && c.rules.FoldedWordBoundary
 	switch {
@@ -150,6 +157,7 @@ func (c *compiler) assertion(n *ast.Node) ast.Assertion {
 }
 
 func (c *compiler) lineTerminators() int {
+	// Avoids allocating the set for a pattern without assertions.
 	if c.terminators < 0 {
 		ranges := c.rules.LineTerminators
 		if len(ranges) == 0 {
@@ -187,6 +195,8 @@ func (c *compiler) size(n *ast.Node) int {
 		total = c.repeatSize(n)
 	case ast.KindGroup:
 		total = slotsPerGroup + c.size(n.Subs[0])
+	case ast.KindLook:
+		total = lookInsts + c.size(n.Subs[0])
 	}
 	return min(total, maxInsts)
 }
@@ -216,6 +226,8 @@ func (c *compiler) node(n *ast.Node) error {
 		c.emit(Inst{Op: OpSave, Arg: slotsPerGroup*n.Index + 1})
 	case ast.KindBackref:
 		c.backref(n)
+	case ast.KindLook:
+		return c.look(n)
 	}
 	if c.pc() > maxInsts {
 		return ErrTooLarge
@@ -424,7 +436,7 @@ func (c *compiler) checked(sub *ast.Node) error {
 // nullable reports whether n can match the empty string.
 func nullable(n *ast.Node) bool {
 	switch n.Kind {
-	case ast.KindEmpty, ast.KindAssert, ast.KindBackref:
+	case ast.KindEmpty, ast.KindAssert, ast.KindBackref, ast.KindLook:
 		return true
 	case ast.KindRune, ast.KindAny, ast.KindClass:
 		return false

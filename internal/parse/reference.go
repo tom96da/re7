@@ -19,6 +19,7 @@ type namedGroups struct {
 
 func (p *parser) reference(escape *Escape) (*ast.Node, error) {
 	offset := p.pos - 1
+	// Keeps the whole parser from moving to the heap.
 	cursor := p.Cursor
 	reference, err := escape.ReadReference(&cursor)
 	p.Cursor = cursor
@@ -44,7 +45,7 @@ func (p *parser) resolve(names []string) error {
 			}
 			continue
 		}
-		// A search of the names for each reference would take quadratic time.
+		// Avoids searching the names once for each reference.
 		if named == nil {
 			named = byName(names)
 		}

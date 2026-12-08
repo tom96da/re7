@@ -20,7 +20,7 @@ const (
 	hexUnitLen = 4
 )
 
-//nolint:gochecknoglobals // not one for each call, whose allocation showed in the compile time
+//nolint:gochecknoglobals // avoids allocating a Spec for each call
 var lazySpec, lazyUnicodeSpec atomic.Pointer[parse.Spec]
 
 // The u flag selects another grammar, so it cannot be an option of one Spec.
@@ -91,17 +91,12 @@ func extension(rest string) (parse.Extension, int) {
 		return parse.Extension{NonCapturing: true}, 1
 	case strings.HasPrefix(rest, "<") && !strings.HasPrefix(rest, "<=") && !strings.HasPrefix(rest, "<!"):
 		return parse.Extension{Named: true}, 1
-	}
-	// The longer prefixes come first.
-	for _, known := range []struct{ prefix, name string }{
-		{"<=", "lookbehind"},
-		{"<!", "lookbehind"},
-		{"=", "lookahead"},
-		{"!", "lookahead"},
-	} {
-		if strings.HasPrefix(rest, known.prefix) {
-			return parse.Extension{Unsupported: known.name}, len(known.prefix)
-		}
+	case strings.HasPrefix(rest, "="):
+		return parse.Extension{Lookahead: true}, 1
+	case strings.HasPrefix(rest, "!"):
+		return parse.Extension{Lookahead: true, Negate: true}, 1
+	case strings.HasPrefix(rest, "<=") || strings.HasPrefix(rest, "<!"):
+		return parse.Extension{Unsupported: "lookbehind"}, len("<=")
 	}
 	return parse.Extension{}, 0
 }

@@ -25,7 +25,9 @@ type Syntax struct {
 	RepeatOpen, RepeatClose byte
 	GroupExtension          byte // Follows GroupOpen to start an extension.
 
-	Strict bool // Brackets and braces do not stand for themselves, and a class escape ends no range.
+	// Brackets and braces do not stand for themselves, a class escape ends no range, and a lookahead is not
+	// repeated.
+	Strict bool
 
 	// Escape tells what the byte after a backslash stands for. A byte it does not know stands for
 	// the character it starts. NewSpec asks about every byte once, so the answers must not vary.
@@ -104,6 +106,8 @@ type Reference struct {
 type Extension struct {
 	NonCapturing bool
 	Named        bool
+	Lookahead    bool
+	Negate       bool // The lookahead is for what must not match.
 	Unsupported  string
 }
 
@@ -129,7 +133,7 @@ func NewSpec(spec Spec) *Spec {
 	if s.Strict {
 		s.table[']'], s.table[s.RepeatClose] = tokenBare, tokenBare
 	}
-	// A call and a copy for each escape while parsing showed in the compile time.
+	// Avoids a call and a copy for each escape while parsing.
 	for inClass := range s.escapes {
 		for b := range s.escapes[inClass] {
 			if escape, known := s.Escape(byte(b), inClass == 1); known {

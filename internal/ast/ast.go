@@ -17,6 +17,7 @@ const (
 	KindRepeat
 	KindGroup
 	KindBackref // Match again what group Index holds.
+	KindLook    // Look ahead for Subs[0], or for its absence with Negate.
 )
 
 type Assertion uint8
@@ -64,7 +65,7 @@ type Rules struct {
 	FoldedWordBoundary bool
 	// Nil means simple case folding, and what it maps together are simple case variants.
 	Canonicalize func(r rune) rune
-	// Finding them takes a pass over every cased character, which only some patterns need.
+	// Keeps a pattern that does not ignore case from finding them.
 	Irregular func() *Irregular
 }
 

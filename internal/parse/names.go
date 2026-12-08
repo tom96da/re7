@@ -12,6 +12,7 @@ type naming struct {
 }
 
 func (p *parser) namedGroup() (int, error) {
+	// Keeps the whole parser from moving to the heap.
 	cursor := p.Cursor
 	name, err := p.syntax.GroupName(&cursor)
 	p.Cursor = cursor

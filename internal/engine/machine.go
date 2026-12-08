@@ -83,6 +83,7 @@ func run[M mode, T Unit](m *Machine, p *Prog, s []T, start int) bool {
 	m.stack = m.stack[:0]
 	pc, pos := 0, start
 	for {
+		// Avoids copying the instruction at each step.
 		inst := &p.Insts[pc]
 		ok := true
 		switch inst.Op {
@@ -134,6 +135,8 @@ func run[M mode, T Unit](m *Machine, p *Prog, s []T, start int) bool {
 		case OpBackref, OpBackrefFold:
 			pos, ok = matchAgain[M](p, inst, m.caps, s, pos)
 			pc++
+		case OpLook, OpLookEnd, OpNot, OpNotEnd:
+			pc, pos, ok = m.look(inst, pc, pos)
 		}
 		if !ok {
 			var more bool
@@ -145,6 +148,7 @@ func run[M mode, T Unit](m *Machine, p *Prog, s []T, start int) bool {
 }
 
 func (m *Machine) setCap(slot, pos int) {
+	// Avoids a frame for a slot that does not change.
 	if m.caps[slot] == pos {
 		return
 	}
@@ -179,7 +183,7 @@ func check[M mode, T Unit](a ast.Assertion, terminators *Set, s []T, pos int) bo
 		if pos == 0 {
 			return true
 		}
-		// Calling last for ASCII showed in the time of line assertions.
+		// Avoids a call to decode ASCII.
 		if r := rune(s[pos-1]); 0 <= r && r < utf8.RuneSelf {
 			return terminators.Contains(r)
 		}
@@ -223,6 +227,7 @@ func isWord(c rune) bool {
 	return c == '_' || '0' <= c && c <= '9' || 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z'
 }
 
+// Avoids decoding, as every word character is one unit.
 func wordBefore[T Unit](s []T, pos int) bool { return pos > 0 && isWord(value(s[pos-1])) }
 
 func wordAfter[T Unit](s []T, pos int) bool { return pos < len(s) && isWord(value(s[pos])) }

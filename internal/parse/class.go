@@ -32,7 +32,7 @@ type classItem struct {
 	isSet bool
 }
 
-// A list returned for each character of a class would be an allocation each time.
+// Avoids allocating a list for each character of a class.
 func (it classItem) appendTo(ranges []ast.Range) []ast.Range {
 	if it.isSet {
 		return append(ranges, it.set...)
@@ -134,7 +134,7 @@ func (p *parser) escape() (*ast.Node, error) {
 }
 
 func (p *parser) read(escape *Escape) (rune, error) {
-	// Passing &p.Cursor would move the whole parser to the heap for every pattern.
+	// Keeps the whole parser from moving to the heap.
 	cursor := p.Cursor
 	r, err := escape.Read(&cursor)
 	p.Cursor = cursor
@@ -149,6 +149,7 @@ func (p *parser) setOf(escape *Escape) []ast.Range {
 }
 
 func (p *parser) readSet(escape *Escape) ([]ast.Range, error) {
+	// Keeps the whole parser from moving to the heap.
 	cursor := p.Cursor
 	set, err := escape.ReadSet(&cursor)
 	p.Cursor = cursor

@@ -20,7 +20,7 @@ type parser struct {
 
 // Parse returns a *SyntaxError for an expression that the dialect does not allow. The Pattern is not
 // the zero one.
-// A pointer to the tree would be one more allocation for each pattern.
+// Returns the tree by value to avoid an allocation.
 func Parse(pattern Pattern) (ast.Tree, error) {
 	syntax := &pattern.spec.Syntax
 	cursor := Cursor{src: pattern.expr, codeUnits: pattern.spec.Rules.CodeUnits}
@@ -107,13 +107,13 @@ func (p *parser) term(depth int) (*ast.Node, error) {
 	switch atom.Kind {
 	case ast.KindRune, ast.KindClass, ast.KindAssert, ast.KindBackref:
 		atom.Fold = p.options.has(FoldCase)
-	case ast.KindEmpty, ast.KindAny, ast.KindConcat, ast.KindAlt, ast.KindRepeat, ast.KindGroup:
+	case ast.KindEmpty, ast.KindAny, ast.KindConcat, ast.KindAlt, ast.KindRepeat, ast.KindGroup, ast.KindLook:
 	}
 	q, ok, err := p.quantifier()
 	if err != nil || !ok {
 		return atom, err
 	}
-	if atom.Kind == ast.KindAssert {
+	if atom.Kind == ast.KindAssert || atom.Kind == ast.KindLook && p.syntax.Strict {
 		return nil, p.Fail("nothing to repeat")
 	}
 	lazy := p.eatByte(p.syntax.Lazy)

@@ -6,9 +6,6 @@ package re7
 import (
 	"errors"
 	"fmt"
-	"slices"
-	"sync"
-	"unsafe"
 
 	"github.com/tom96da/re7/internal/engine"
 	"github.com/tom96da/re7/internal/parse"
@@ -24,9 +21,8 @@ type Source interface {
 
 // Regexp is safe for concurrent use.
 type Regexp struct {
-	source Pattern
-	prog   *engine.Prog
-	pool   sync.Pool // Pool of *engine.Machine, so that matching does not allocate.
+	source  Pattern
+	program engine.Program
 }
 
 // Compile returns a *SyntaxError for an invalid pattern, and wraps ErrUnsupported or ErrTooLarge.
@@ -56,7 +52,9 @@ func build(pattern Pattern) (*Regexp, error) {
 	if err != nil {
 		return nil, fmt.Errorf("re7: compile %q: %w", pattern, err)
 	}
-	return &Regexp{source: pattern, prog: prog}, nil
+	re := &Regexp{source: pattern}
+	engine.Init(&re.program, prog)
+	return re, nil
 }
 
 func (re *Regexp) String() string { return re.source.String() }
@@ -64,81 +62,38 @@ func (re *Regexp) String() string { return re.source.String() }
 // Pattern returns what re was compiled from.
 func (re *Regexp) Pattern() Pattern { return re.source }
 
+// Program is for the dialect packages of this module. Nothing can be done with it outside the module.
+func (re *Regexp) Program() *engine.Program { return &re.program }
+
 // NumSubexp returns the number of capturing groups, not counting group 0.
-func (re *Regexp) NumSubexp() int { return re.prog.NumGroups }
+func (re *Regexp) NumSubexp() int { return engine.NumGroups(&re.program) }
 
 // MatchString reports whether s contains a match anywhere.
-func (re *Regexp) MatchString(s string) bool { return match(re, view(s)) }
+func (re *Regexp) MatchString(s string) bool { return engine.Match(&re.program, engine.Bytes(s)) }
 
 // FindStringIndex returns the start and end of the leftmost match in s, or nil.
 func (re *Regexp) FindStringIndex(s string) []int {
-	m := re.acquire()
-	defer re.pool.Put(m)
-	if !engine.Exec(re.prog, m, view(s), 0) {
-		return nil
-	}
-	return slices.Clone(m.Caps()[:2])
+	return engine.Index(&re.program, engine.Bytes(s), 0)
 }
 
 // FindStringSubmatchIndex returns the start and end of the leftmost match and of each capturing group,
 // as pairs, with -1 for a group that did not take part. It returns nil when there is no match.
 func (re *Regexp) FindStringSubmatchIndex(s string) []int {
-	return re.FindStringSubmatchIndexFrom(s, 0)
-}
-
-// FindStringSubmatchIndexFrom is FindStringSubmatchIndex for a match that starts at byte offset from or later.
-func (re *Regexp) FindStringSubmatchIndexFrom(s string, from int) []int {
-	return submatchIndex(re, view(s), from)
+	return engine.SubmatchIndex(&re.program, engine.Bytes(s), 0)
 }
 
 // MatchLatin1 is MatchString for Latin-1 text.
-func (re *Regexp) MatchLatin1(b []byte) bool { return match(re, latin1(b)) }
+func (re *Regexp) MatchLatin1(b []byte) bool { return engine.Match(&re.program, engine.Latin1Units(b)) }
 
-// FindLatin1SubmatchIndexFrom is FindStringSubmatchIndexFrom for Latin-1 text.
-func (re *Regexp) FindLatin1SubmatchIndexFrom(b []byte, from int) []int {
-	return submatchIndex(re, latin1(b), from)
+// FindLatin1SubmatchIndex is FindStringSubmatchIndex for Latin-1 text.
+func (re *Regexp) FindLatin1SubmatchIndex(b []byte) []int {
+	return engine.SubmatchIndex(&re.program, engine.Latin1Units(b), 0)
 }
 
 // MatchUTF16 is MatchString for UTF-16 text, in which a surrogate pair is read as one code point.
-func (re *Regexp) MatchUTF16(u []uint16) bool { return match(re, u) }
+func (re *Regexp) MatchUTF16(u []uint16) bool { return engine.Match(&re.program, u) }
 
-// FindUTF16SubmatchIndexFrom is FindStringSubmatchIndexFrom for UTF-16 text, with positions in code units.
-func (re *Regexp) FindUTF16SubmatchIndexFrom(u []uint16, from int) []int {
-	return submatchIndex(re, u, from)
-}
-
-// Not methods that choose by the encoding at run time, which would link the code of all of them
-// into a program that uses one.
-func match[T engine.Unit](re *Regexp, s []T) bool {
-	m := re.acquire()
-	ok := engine.Exec(re.prog, m, s, 0)
-	re.pool.Put(m)
-	return ok
-}
-
-func submatchIndex[T engine.Unit](re *Regexp, s []T, from int) []int {
-	m := re.acquire()
-	defer re.pool.Put(m)
-	if !engine.Exec(re.prog, m, s, from) {
-		return nil
-	}
-	return slices.Clone(m.Caps())
-}
-
-// view reads s as bytes without copying it.
-func view(s string) []byte {
-	// Not a copy, which would allocate. Matching neither changes nor keeps its input.
-	return unsafe.Slice(unsafe.StringData(s), len(s)) //nolint:gosec // the bytes are only read
-}
-
-func latin1(b []byte) []engine.Latin1 {
-	// Not a copy, which would allocate. The two types have the same layout.
-	return *(*[]engine.Latin1)(unsafe.Pointer(&b)) //nolint:gosec // the bytes are only read
-}
-
-func (re *Regexp) acquire() *engine.Machine {
-	if m, ok := re.pool.Get().(*engine.Machine); ok {
-		return m
-	}
-	return engine.NewMachine(re.prog)
+// FindUTF16SubmatchIndex is FindStringSubmatchIndex for UTF-16 text, with positions in code units.
+func (re *Regexp) FindUTF16SubmatchIndex(u []uint16) []int {
+	return engine.SubmatchIndex(&re.program, u, 0)
 }

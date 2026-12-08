@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/tom96da/re7"
+	"github.com/tom96da/re7/internal/engine"
 	"github.com/tom96da/re7/internal/parse"
 )
 
@@ -80,6 +81,22 @@ func From(re *re7.Regexp) (*Regexp, bool) {
 	}
 	flags := Flag(parse.SettingsOf(re.Pattern())) //nolint:gosec // NewPattern got it from a Flag
 	return &Regexp{Regexp: re, flags: flags}, true
+}
+
+// FindStringSubmatchIndexFrom is FindStringSubmatchIndex for a match that starts at byte offset from
+// or later. Anchors and word boundaries still see what is before from.
+func (re *Regexp) FindStringSubmatchIndexFrom(s string, from int) []int {
+	return engine.SubmatchIndex(re.Program(), engine.Bytes(s), from)
+}
+
+// FindLatin1SubmatchIndexFrom is FindStringSubmatchIndexFrom for Latin-1 text.
+func (re *Regexp) FindLatin1SubmatchIndexFrom(b []byte, from int) []int {
+	return engine.SubmatchIndex(re.Program(), engine.Latin1Units(b), from)
+}
+
+// FindUTF16SubmatchIndexFrom is FindStringSubmatchIndexFrom for UTF-16 text, with positions in code units.
+func (re *Regexp) FindUTF16SubmatchIndexFrom(u []uint16, from int) []int {
+	return engine.SubmatchIndex(re.Program(), u, from)
 }
 
 // Flags returns the flags as ECMAScript writes them.

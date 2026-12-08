@@ -1,0 +1,73 @@
+// Copyright (c) 2026 tom96da
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+package engine
+
+import (
+	"slices"
+	"sync"
+	"unsafe"
+)
+
+// Program is a compiled pattern ready to be searched with, and safe for concurrent use. It has no
+// exported field or method, because the root package hands it out and a user can do nothing with it.
+type Program struct {
+	prog *Prog
+	pool sync.Pool // Pool of *Machine, so that matching does not allocate.
+}
+
+// Init fills p in place. Not a function that returns a Program, which would need an allocation of its own.
+func Init(p *Program, prog *Prog) { p.prog = prog }
+
+// NumGroups does not count group 0.
+func NumGroups(p *Program) int { return p.prog.NumGroups }
+
+// Not functions that choose by the encoding at run time, which would link the code of all of them
+// into a program that uses one.
+
+// Match reports whether s contains a match anywhere.
+func Match[T Unit](p *Program, s []T) bool {
+	m := p.acquire()
+	ok := Exec(p.prog, m, s, 0)
+	p.pool.Put(m)
+	return ok
+}
+
+// Index returns the start and end of the leftmost match at from or later, or nil.
+func Index[T Unit](p *Program, s []T, from int) []int {
+	m := p.acquire()
+	defer p.pool.Put(m)
+	if !Exec(p.prog, m, s, from) {
+		return nil
+	}
+	return slices.Clone(m.Caps()[:slotsPerGroup])
+}
+
+// SubmatchIndex is Index with the positions of each group after those of the match.
+func SubmatchIndex[T Unit](p *Program, s []T, from int) []int {
+	m := p.acquire()
+	defer p.pool.Put(m)
+	if !Exec(p.prog, m, s, from) {
+		return nil
+	}
+	return slices.Clone(m.Caps())
+}
+
+// Bytes reads s as bytes without copying it.
+func Bytes(s string) []byte {
+	// Not a copy, which would allocate. Matching neither changes nor keeps its input.
+	return unsafe.Slice(unsafe.StringData(s), len(s)) //nolint:gosec // the bytes are only read
+}
+
+// Latin1Units reads b as Latin-1 without copying it.
+func Latin1Units(b []byte) []Latin1 {
+	// Not a copy, which would allocate. The two types have the same layout.
+	return *(*[]Latin1)(unsafe.Pointer(&b)) //nolint:gosec // the bytes are only read
+}
+
+func (p *Program) acquire() *Machine {
+	if m, ok := p.pool.Get().(*Machine); ok {
+		return m
+	}
+	return NewMachine(p.prog)
+}

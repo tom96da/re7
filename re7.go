@@ -7,6 +7,10 @@ import (
 	"errors"
 	"fmt"
 
+	// For the engine's code compiled in this package to inline them.
+	_ "unicode/utf16"
+	_ "unicode/utf8"
+
 	"github.com/tom96da/re7/internal/engine"
 	"github.com/tom96da/re7/internal/parse"
 )

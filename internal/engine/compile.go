@@ -105,6 +105,7 @@ type compiler struct {
 	terminators int // Index in Sets of the line terminators, -1 until an assertion needs them.
 	emptyLoops  int // Depth of loops with a nullable body.
 	closures    map[*ast.Node][]ast.Range
+	copied      bool // A repetition compiles its body more than once.
 }
 
 func Compile(tree *ast.Tree, rules ast.Rules) (*Prog, error) {
@@ -112,8 +113,14 @@ func Compile(tree *ast.Tree, rules ast.Rules) (*Prog, error) {
 	c := &compiler{prog: prog, rules: rules, terminators: -1}
 	// A list that grows allocates many times and throws most of it away.
 	prog.Insts = make([]Inst, 0, c.size(tree.Root)+frameInsts)
+	root := tree.Root
+	if c.copied {
+		if root = prune(tree.Root); root == nil {
+			root = emptied(tree.Root)
+		}
+	}
 	c.emit(Inst{Op: OpSave, Arg: 0})
-	if err := c.node(tree.Root); err != nil {
+	if err := c.node(root); err != nil {
 		return nil, err
 	}
 	c.emit(Inst{Op: OpSave, Arg: 1})
@@ -251,7 +258,7 @@ func (c *compiler) repeat(n *ast.Node) error {
 	case n.Lo == 0 && !nullable(sub):
 		return c.star(sub, n.Lazy)
 	case n.Lo == 0:
-		// Not a star, which would lose the one empty pass.
+		// A star would lose the one empty pass.
 		c.emptyLoops++
 		defer func() { c.emptyLoops-- }()
 		skip := c.split()
@@ -269,6 +276,7 @@ func (c *compiler) repeat(n *ast.Node) error {
 }
 
 func (c *compiler) repeatSize(n *ast.Node) int {
+	c.copied = c.copied || n.Lo > 1 || n.Hi > 1
 	body := c.size(n.Subs[0])
 	if first, end := groupSlots(n.Subs[0]); c.rules.ResetCaptures && first < end {
 		body++
@@ -290,8 +298,13 @@ func (c *compiler) repeatSize(n *ast.Node) int {
 
 func (c *compiler) copies(sub *ast.Node, count int) error {
 	for range count {
+		start := c.pc()
 		if err := c.iteration(sub); err != nil {
 			return err
+		}
+		if c.pc() == start {
+			// Copies of nothing never reach the limit on instructions.
+			break
 		}
 	}
 	return nil

@@ -27,8 +27,10 @@ func (p *parser) group(depth int) (*ast.Node, error) {
 	}
 	p.options = outer
 	switch {
-	case extension.Lookahead:
-		return &ast.Node{Kind: ast.KindLook, Subs: []*ast.Node{body}, Negate: extension.Negate}, nil
+	case extension.Look:
+		look := &ast.Node{Kind: ast.KindLook, Subs: []*ast.Node{body}}
+		look.Behind, look.Negate = extension.Behind, extension.Negate
+		return look, nil
 	case index == 0:
 		// A node of its own, so that a quantifier can follow even when the body is an assertion.
 		return &ast.Node{Kind: ast.KindConcat, Subs: []*ast.Node{body}}, nil
@@ -41,13 +43,11 @@ func (p *parser) extension() (Extension, int, error) {
 	extension, width := p.syntax.Extension(p.src[p.pos:])
 	p.pos += width
 	switch {
-	case extension.NonCapturing, extension.Lookahead:
+	case extension.NonCapturing, extension.Look:
 		return extension, 0, nil
 	case extension.Named:
 		index, err := p.namedGroup()
 		return extension, index, err
-	case extension.Unsupported != "":
-		return extension, 0, p.Unsupported(extension.Unsupported)
 	}
 	return extension, 0, p.modifiers()
 }

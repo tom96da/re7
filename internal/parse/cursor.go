@@ -24,7 +24,7 @@ type Cursor struct {
 
 // Count returns what of reports for the whole pattern, calling it only the first time.
 func (c *Cursor) Count(of func(pattern string) int) int {
-	// Calling each time takes quadratic time for a pattern full of escapes.
+	// Avoids reading the whole pattern again for each escape.
 	if !c.counted {
 		c.count, c.counted = of(c.src), true
 	}
@@ -88,11 +88,6 @@ func (c *Cursor) Hex(n int) (rune, bool) {
 // Fail returns a *SyntaxError at the current position.
 func (c *Cursor) Fail(msg string) error {
 	return &SyntaxError{Pattern: c.src, Offset: c.pos, Msg: msg}
-}
-
-// Unsupported returns a *SyntaxError for something the dialect has and re7 does not implement yet.
-func (c *Cursor) Unsupported(what string) error {
-	return &SyntaxError{Pattern: c.src, Offset: c.pos, Msg: what + " is not supported yet", Err: ErrUnsupported}
 }
 
 func (c *Cursor) codeUnit() rune {

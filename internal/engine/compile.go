@@ -23,7 +23,7 @@ const (
 	branchInsts = 2
 	// The instructions that make an iteration fail when it matches the empty string.
 	guardInsts = 2
-	// The instructions at the start and the end of a lookahead.
+	// The instructions at the start and the end of a lookaround.
 	lookInsts = 2
 )
 
@@ -51,6 +51,7 @@ const (
 	OpLookEnd               // Go back to where the body of register Arg started.
 	OpNot                   // Start a body that must not match, using register Arg, and continue at Out if it fails.
 	OpNotEnd                // Fail, as the body of register Arg matched.
+	OpBack                  // Match the next instruction against what ends at the position, and skip it.
 )
 
 // Inst is one instruction. Instructions that do not jump continue at the next one.
@@ -117,6 +118,7 @@ type compiler struct {
 	emptyLoops  int // Depth of loops with a nullable body.
 	closures    map[*ast.Node][]ast.Range
 	copied      bool // A repetition compiles its body more than once.
+	backward    bool // What is being compiled is read from right to left.
 }
 
 func Compile(tree *ast.Tree, rules ast.Rules) (*Prog, error) {
@@ -205,10 +207,13 @@ func (c *compiler) node(n *ast.Node) error {
 	switch n.Kind {
 	case ast.KindEmpty:
 	case ast.KindRune:
+		c.back()
 		c.character(n)
 	case ast.KindAny:
+		c.back()
 		c.emit(Inst{Op: OpAny})
 	case ast.KindClass:
+		c.back()
 		c.class(n)
 	case ast.KindAssert:
 		c.emit(Inst{Op: OpAssert, Assert: c.assertion(n), Arg: c.lineTerminators()})
@@ -219,12 +224,11 @@ func (c *compiler) node(n *ast.Node) error {
 	case ast.KindRepeat:
 		return c.repeat(n)
 	case ast.KindGroup:
-		c.emit(Inst{Op: OpSave, Arg: slotsPerGroup * n.Index})
-		if err := c.node(n.Subs[0]); err != nil {
+		if err := c.group(n); err != nil {
 			return err
 		}
-		c.emit(Inst{Op: OpSave, Arg: slotsPerGroup*n.Index + 1})
 	case ast.KindBackref:
+		c.back()
 		c.backref(n)
 	case ast.KindLook:
 		return c.look(n)
@@ -236,7 +240,10 @@ func (c *compiler) node(n *ast.Node) error {
 }
 
 func (c *compiler) concat(subs []*ast.Node) error {
-	for _, sub := range subs {
+	for i, sub := range subs {
+		if c.backward {
+			sub = subs[len(subs)-1-i]
+		}
 		if err := c.node(sub); err != nil {
 			return err
 		}

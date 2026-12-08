@@ -26,7 +26,7 @@ type Syntax struct {
 	GroupExtension          byte // Follows GroupOpen to start an extension.
 
 	// Brackets and braces do not stand for themselves, a class escape ends no range, and a lookahead is not
-	// repeated.
+	// repeated. A lookbehind never is.
 	Strict bool
 
 	// Escape tells what the byte after a backslash stands for. A byte it does not know stands for
@@ -106,9 +106,9 @@ type Reference struct {
 type Extension struct {
 	NonCapturing bool
 	Named        bool
-	Lookahead    bool
-	Negate       bool // The lookahead is for what must not match.
-	Unsupported  string
+	Look         bool // A lookahead, or a lookbehind with Behind.
+	Behind       bool
+	Negate       bool // The look is for what must not match.
 }
 
 // Spec is the definition of a dialect, the same for every pattern of it.

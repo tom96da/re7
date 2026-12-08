@@ -12,7 +12,7 @@ import (
 )
 
 // Latin1 is a byte of Latin-1 text.
-// Not unsigned, because sharing byte's shape would leave the UTF-8 decoding in the code made for Latin-1.
+// Signed to keep the UTF-8 decoding out of the code made for Latin-1, by not sharing the shape of byte.
 type Latin1 int8
 
 // Unit is a code unit of the text to match, and its type tells the encoding.
@@ -25,7 +25,7 @@ type mode interface {
 	codePoints | codeUnits
 }
 
-// Not a value, so that the code for one mode has no branch on it.
+// Types, not values, to keep a branch on the mode out of the code made for one.
 type (
 	codePoints struct{}
 	codeUnits  bool
@@ -60,7 +60,7 @@ func value[T Unit](u T) rune {
 
 // utf8Bytes is only for UTF-8, whose units are bytes.
 func utf8Bytes[T Unit](s []T) []byte {
-	// Not unsafe.Slice, whose run-time checks showed in the matching time.
+	// Avoids the run-time checks of unsafe.Slice.
 	return *(*[]byte)(unsafe.Pointer(&s)) //nolint:gosec // the same layout
 }
 
@@ -73,12 +73,12 @@ func next[M mode, T Unit](s []T, pos int) (rune, int) {
 		return 0, 0
 	}
 	r := value(s[pos])
-	// Not left to DecodeRune, because a call for every ASCII unit showed in the matching time.
+	// Avoids a call for every ASCII unit.
 	if r < utf8.RuneSelf {
 		return r, 1
 	}
 	if isUTF8[T]() {
-		// Not unit.Decode for every character, whose call showed in the matching time.
+		// Avoids calling unit.Decode for most characters.
 		if inUnits[M]() && (r >= fourByteLead || !utf8.RuneStart(byte(r))) {
 			return unit.Decode(utf8Bytes(s), pos)
 		}
@@ -100,6 +100,23 @@ func pair[T Unit](s []T, pos int, first rune) (rune, int) {
 		}
 	}
 	return first, 1
+}
+
+// prev decodes the character that ends at pos, which is not 0, and returns its width.
+func prev[M mode, T Unit](s []T, pos int) (rune, int) {
+	if isUTF8[T]() {
+		if inUnits[M]() {
+			return unit.DecodeLast(utf8Bytes(s), pos)
+		}
+		return utf8.DecodeLastRune(utf8Bytes(s[:pos]))
+	}
+	r := value(s[pos-1])
+	if isUTF16[T]() && !inUnits[M]() && pos > 1 {
+		if joined := utf16.DecodeRune(value(s[pos-2]), r); joined != utf8.RuneError {
+			return joined, pairWidth
+		}
+	}
+	return r, 1
 }
 
 // last decodes the code point that ends at pos, which is not 0.

@@ -17,7 +17,7 @@ const (
 	KindRepeat
 	KindGroup
 	KindBackref // Match again what group Index holds.
-	KindLook    // Look ahead for Subs[0], or for its absence with Negate.
+	KindLook    // Look around for Subs[0], or for its absence with Negate.
 )
 
 type Assertion uint8
@@ -46,6 +46,7 @@ type Node struct {
 	// Other groups share the name of group Index, and the one that holds something is meant.
 	// The field is here to fit in the padding.
 	Duplicated bool
+	Behind     bool // The look is for what ends at the position.
 	Assert     Assertion
 	Subs       []*Node
 	Lo, Hi     int // Hi below zero means unbounded.

@@ -137,6 +137,9 @@ func run[M mode, T Unit](m *Machine, p *Prog, s []T, start int) bool {
 			pc++
 		case OpLook, OpLookEnd, OpNot, OpNotEnd:
 			pc, pos, ok = m.look(inst, pc, pos)
+		case OpBack:
+			pos, ok = behind[M](p, &p.Insts[pc+1], m.caps, s, pos)
+			pc += backInsts
 		}
 		if !ok {
 			var more bool

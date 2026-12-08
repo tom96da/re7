@@ -14,6 +14,9 @@ func (c *compiler) look(n *ast.Node) error {
 	// The end of the body learns from these how deep the stack was and where the body started.
 	reg := c.register()
 	c.register()
+	outer := c.backward
+	c.backward = n.Behind
+	defer func() { c.backward = outer }()
 	start := c.emit(Inst{Op: open, Arg: reg})
 	if err := c.node(n.Subs[0]); err != nil {
 		return err
@@ -23,18 +26,18 @@ func (c *compiler) look(n *ast.Node) error {
 	return nil
 }
 
-// Reuses the kinds of frame to keep lookahead out of backtracking.
+// Reuses the kinds of frame to keep lookaround out of backtracking.
 func (m *Machine) look(inst *Inst, pc, pos int) (int, int, bool) {
 	// A body cannot be entered again before it ends, so no frame has to restore its registers.
 	depth, start := inst.Arg, inst.Arg+1
-	switch inst.Op { //nolint:exhaustive // only the opcodes of a lookahead come here
+	switch inst.Op { //nolint:exhaustive // only the opcodes of a lookaround come here
 	case OpLook:
 		m.regs[depth], m.regs[start] = len(m.stack), pos
 		// Backtracking passes over this frame, which restores nothing that is in use.
 		m.stack = append(m.stack, frame{frameReg, start, pos})
 	case OpNot:
 		m.regs[depth] = len(m.stack)
-		// A body that fails comes here, which is where a negative lookahead succeeds.
+		// A body that fails comes here, which is where a negative lookaround succeeds.
 		m.stack = append(m.stack, frame{frameBranch, inst.Out, pos})
 	case OpLookEnd:
 		m.cut(m.regs[depth])

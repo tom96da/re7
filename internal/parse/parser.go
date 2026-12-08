@@ -113,7 +113,7 @@ func (p *parser) term(depth int) (*ast.Node, error) {
 	if err != nil || !ok {
 		return atom, err
 	}
-	if atom.Kind == ast.KindAssert || atom.Kind == ast.KindLook && p.syntax.Strict {
+	if atom.Kind == ast.KindAssert || atom.Kind == ast.KindLook && (atom.Behind || p.syntax.Strict) {
 		return nil, p.Fail("nothing to repeat")
 	}
 	lazy := p.eatByte(p.syntax.Lazy)

@@ -92,11 +92,13 @@ func extension(rest string) (parse.Extension, int) {
 	case strings.HasPrefix(rest, "<") && !strings.HasPrefix(rest, "<=") && !strings.HasPrefix(rest, "<!"):
 		return parse.Extension{Named: true}, 1
 	case strings.HasPrefix(rest, "="):
-		return parse.Extension{Lookahead: true}, 1
+		return parse.Extension{Look: true}, 1
 	case strings.HasPrefix(rest, "!"):
-		return parse.Extension{Lookahead: true, Negate: true}, 1
-	case strings.HasPrefix(rest, "<=") || strings.HasPrefix(rest, "<!"):
-		return parse.Extension{Unsupported: "lookbehind"}, len("<=")
+		return parse.Extension{Look: true, Negate: true}, 1
+	case strings.HasPrefix(rest, "<="):
+		return parse.Extension{Look: true, Behind: true}, len("<=")
+	case strings.HasPrefix(rest, "<!"):
+		return parse.Extension{Look: true, Behind: true, Negate: true}, len("<!")
 	}
 	return parse.Extension{}, 0
 }

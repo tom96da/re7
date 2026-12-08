@@ -20,7 +20,8 @@ type parser struct {
 // the zero one.
 func Parse(pattern Pattern) (*ast.Tree, error) {
 	syntax := &pattern.spec.Syntax
-	p := &parser{Cursor: Cursor{src: pattern.expr}, syntax: syntax, options: pattern.options}
+	cursor := Cursor{src: pattern.expr, codeUnits: pattern.spec.Rules.CodeUnits}
+	p := &parser{Cursor: cursor, syntax: syntax, options: pattern.options}
 	root, err := p.alternation(0)
 	if err != nil {
 		return nil, err

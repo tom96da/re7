@@ -50,6 +50,8 @@ type Node struct {
 
 // Rules is how a tree matches. The zero value is the behavior of Go's regexp.
 type Rules struct {
+	// CodeUnits makes a character of the pattern and of the text a code unit of UTF-16.
+	CodeUnits bool
 	// ResetCaptures clears the groups inside a repetition at the start of each iteration.
 	ResetCaptures         bool
 	RejectEmptyIterations bool    // Applies only past the minimum count.

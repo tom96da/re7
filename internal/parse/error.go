@@ -15,7 +15,7 @@ type SyntaxError struct {
 	Pattern string
 	Offset  int // Byte offset in Pattern.
 	Msg     string
-	Err     error // The cause; may be nil.
+	Err     error // The cause, which may be nil.
 }
 
 func (e *SyntaxError) Error() string {

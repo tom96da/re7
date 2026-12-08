@@ -20,7 +20,7 @@ const (
 	IgnoreCase Flag = 1 << iota // The i flag.
 	Multiline                   // The m flag.
 	DotAll                      // The s flag.
-	Unicode                     // The u flag.
+	Unicode                     // The u flag. Without it a match in a string can split a 4-byte character.
 )
 
 const (
@@ -133,7 +133,7 @@ func (re *Regexp) Flags() string {
 type FlagError struct {
 	Flags string
 	Msg   string
-	Err   error // The cause; may be nil.
+	Err   error // The cause, which may be nil.
 }
 
 func (e *FlagError) Error() string { return fmt.Sprintf("re7: invalid flags %q: %s", e.Flags, e.Msg) }

@@ -57,6 +57,7 @@ func newSpec(unicodeMode bool) *parse.Spec {
 		definition.Syntax.Strict = true
 		definition.Rules.FoldedWordBoundary = true
 	} else {
+		definition.Rules.CodeUnits = true
 		definition.Rules.Canonicalize, definition.Rules.Irregular = canonicalize, irregular
 	}
 	return parse.NewSpec(definition)
@@ -114,7 +115,7 @@ func escape(c byte, inClass bool) (parse.Escape, bool) {
 	case 'x':
 		return reader(byteEscape), true
 	case 'u':
-		return reader(unicodeEscape), true
+		return reader(unitEscape), true
 	}
 	if inClass {
 		return classEscape(c)
@@ -199,10 +200,18 @@ func byteEscape(c *parse.Cursor) (rune, error) {
 	return 'x', nil
 }
 
-func unicodeEscape(c *parse.Cursor) (rune, error) {
+func unitEscape(c *parse.Cursor) (rune, error) {
+	if value, ok := c.Hex(hexUnitLen); ok {
+		return value, nil
+	}
+	return 'u', nil
+}
+
+// surrogateEscape reads the digits of \uXXXX, with the \u that follows if the two are one character.
+func surrogateEscape(c *parse.Cursor) (rune, error) {
 	high, ok := c.Hex(hexUnitLen)
 	if !ok {
-		return 'u', nil
+		return 0, c.Fail("invalid unicode escape") //nolint:wrapcheck // already a *re7.SyntaxError
 	}
 	if !utf16.IsSurrogate(high) || high >= 0xdc00 {
 		return high, nil
@@ -290,12 +299,7 @@ func codePointEscape(c *parse.Cursor) (rune, error) {
 	if c.Eat("{") {
 		return bracedCodePoint(c)
 	}
-	start := c.Pos()
-	if _, ok := c.Hex(hexUnitLen); !ok {
-		return 0, c.Fail("invalid unicode escape") //nolint:wrapcheck // already a *re7.SyntaxError
-	}
-	c.Reset(start)
-	return unicodeEscape(c)
+	return surrogateEscape(c)
 }
 
 func bracedCodePoint(c *parse.Cursor) (rune, error) {

@@ -7,6 +7,8 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 	"unsafe"
+
+	"github.com/tom96da/re7/internal/unit"
 )
 
 // Latin1 is a byte of Latin-1 text.
@@ -16,6 +18,27 @@ type Latin1 int8
 // Unit is a code unit of the text to match, and its type tells the encoding.
 type Unit interface {
 	byte | Latin1 | uint16 // UTF-8, Latin-1 and UTF-16.
+}
+
+// mode tells whether the text is read as code points or as the code units of UTF-16.
+type mode interface {
+	codePoints | codeUnits
+}
+
+// Not a value, so that the code for one mode has no branch on it.
+type (
+	codePoints struct{}
+	codeUnits  bool
+)
+
+func inUnits[M mode]() bool {
+	var zero M
+	return unsafe.Sizeof(zero) != 0
+}
+
+func isLatin1[T Unit]() bool {
+	var zero T
+	return unsafe.Sizeof(zero) == 1 && ^zero < 0
 }
 
 func isUTF8[T Unit]() bool {
@@ -41,8 +64,11 @@ func utf8Bytes[T Unit](s []T) []byte {
 	return *(*[]byte)(unsafe.Pointer(&s)) //nolint:gosec // the same layout
 }
 
-// next decodes the code point at pos. The width is 0 at the end of s.
-func next[T Unit](s []T, pos int) (rune, int) {
+// fourByteLead is the least byte that starts a character of 4 bytes.
+const fourByteLead = 0xf0
+
+// next decodes the character at pos. The width is 0 at the end of s.
+func next[M mode, T Unit](s []T, pos int) (rune, int) {
 	if pos >= len(s) {
 		return 0, 0
 	}
@@ -52,9 +78,13 @@ func next[T Unit](s []T, pos int) (rune, int) {
 		return r, 1
 	}
 	if isUTF8[T]() {
+		// Not unit.Decode for every character, whose call showed in the matching time.
+		if inUnits[M]() && (r >= fourByteLead || !utf8.RuneStart(byte(r))) {
+			return unit.Decode(utf8Bytes(s), pos)
+		}
 		return utf8.DecodeRune(utf8Bytes(s[pos:]))
 	}
-	if isUTF16[T]() && utf16.IsSurrogate(r) {
+	if isUTF16[T]() && !inUnits[M]() && utf16.IsSurrogate(r) {
 		return pair(s, pos, r)
 	}
 	return r, 1
@@ -62,7 +92,7 @@ func next[T Unit](s []T, pos int) (rune, int) {
 
 const pairWidth = 2
 
-// pair reads the surrogate at pos with the one after it; a lone surrogate stands for itself.
+// pair reads the surrogate at pos with the one after it. A lone surrogate stands for itself.
 func pair[T Unit](s []T, pos int, first rune) (rune, int) {
 	if pos+1 < len(s) {
 		if r := utf16.DecodeRune(first, value(s[pos+1])); r != utf8.RuneError {

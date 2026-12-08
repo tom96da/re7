@@ -6,6 +6,8 @@ package parse
 import (
 	"strings"
 	"unicode/utf8"
+
+	"github.com/tom96da/re7/internal/unit"
 )
 
 const hexBase, hexLetters = 16, 10
@@ -13,6 +15,8 @@ const hexBase, hexLetters = 16, 10
 type Cursor struct {
 	src string
 	pos int
+
+	codeUnits bool
 
 	count   int
 	counted bool
@@ -46,6 +50,9 @@ func (c *Cursor) Peek() (byte, bool) {
 
 // Rune reads the next character.
 func (c *Cursor) Rune() rune {
+	if c.codeUnits && c.src[c.pos] >= utf8.RuneSelf {
+		return c.codeUnit()
+	}
 	r, width := utf8.DecodeRuneInString(c.src[c.pos:])
 	c.pos += width
 	return r
@@ -81,6 +88,12 @@ func (c *Cursor) Fail(msg string) error {
 // Unsupported returns a *SyntaxError for something the dialect has and re7 does not implement yet.
 func (c *Cursor) Unsupported(what string) error {
 	return &SyntaxError{Pattern: c.src, Offset: c.pos, Msg: what + " is not supported yet", Err: ErrUnsupported}
+}
+
+func (c *Cursor) codeUnit() rune {
+	r, width := unit.Decode([]byte(c.src), c.pos)
+	c.pos += width
+	return r
 }
 
 func hexValue(b byte) rune {

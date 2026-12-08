@@ -26,7 +26,7 @@ type frame struct {
 }
 
 // Machine holds the working state of a match. It is reused between matches so that matching does not
-// allocate; one Machine serves one match at a time.
+// allocate. One Machine serves one match at a time.
 type Machine struct {
 	caps  []int
 	regs  []int
@@ -44,9 +44,17 @@ func NewMachine(p *Prog) *Machine {
 // group that did not take part. The slice is valid until the next Exec.
 func (m *Machine) Caps() []int { return m.caps }
 
-// Exec looks for the leftmost match in s that starts at from or later; the positions are then in m.Caps().
+// Exec looks for the leftmost match in s that starts at from or later, whose positions are then in m.Caps().
 // A from outside s finds nothing.
 func Exec[T Unit](p *Prog, m *Machine, s []T, from int) bool {
+	// Latin-1 has no character that is two code units.
+	if p.codeUnits && !isLatin1[T]() {
+		return search[codeUnits](p, m, s, from)
+	}
+	return search[codePoints](p, m, s, from)
+}
+
+func search[M mode, T Unit](p *Prog, m *Machine, s []T, from int) bool {
 	if from < 0 || from > len(s) {
 		return false
 	}
@@ -57,13 +65,13 @@ func Exec[T Unit](p *Prog, m *Machine, s []T, from int) bool {
 		m.regs[i] = unset
 	}
 	for pos := from; ; {
-		if run(m, p, s, pos) {
+		if run[M](m, p, s, pos) {
 			return true
 		}
 		if pos >= len(s) {
 			return false
 		}
-		_, w := next(s, pos)
+		_, w := next[M](s, pos)
 		pos += w
 	}
 }
@@ -71,7 +79,7 @@ func Exec[T Unit](p *Prog, m *Machine, s []T, from int) bool {
 // run tries to match at start. A failed run leaves m.caps as it found them.
 //
 //nolint:cyclop,funlen // one switch over the opcodes keeps dispatch in one place
-func run[T Unit](m *Machine, p *Prog, s []T, start int) bool {
+func run[M mode, T Unit](m *Machine, p *Prog, s []T, start int) bool {
 	m.stack = m.stack[:0]
 	pc, pos := 0, start
 	for {
@@ -79,22 +87,22 @@ func run[T Unit](m *Machine, p *Prog, s []T, start int) bool {
 		ok := true
 		switch inst.Op {
 		case OpRune:
-			r, w := next(s, pos)
+			r, w := next[M](s, pos)
 			ok = w > 0 && r == inst.Rune
 			pos += w
 			pc++
 		case OpRuneFold:
-			r, w := next(s, pos)
+			r, w := next[M](s, pos)
 			ok = w > 0 && foldEqual(r, inst.Rune)
 			pos += w
 			pc++
 		case OpAny:
-			_, w := next(s, pos)
+			_, w := next[M](s, pos)
 			ok = w > 0
 			pos += w
 			pc++
 		case OpClass:
-			r, w := next(s, pos)
+			r, w := next[M](s, pos)
 			ok = w > 0 && p.Sets[inst.Arg].Contains(r)
 			pos += w
 			pc++
@@ -107,7 +115,7 @@ func run[T Unit](m *Machine, p *Prog, s []T, start int) bool {
 			m.setCap(inst.Arg, pos)
 			pc++
 		case OpAssert:
-			ok = check(inst.Assert, &p.Sets[inst.Arg], s, pos)
+			ok = check[M](inst.Assert, &p.Sets[inst.Arg], s, pos)
 			pc++
 		case OpResetCaps:
 			for slot := inst.Arg; slot < inst.Arg2; slot++ {
@@ -158,7 +166,7 @@ func (m *Machine) backtrack() (int, int, bool) {
 	return 0, 0, false
 }
 
-func check[T Unit](a ast.Assertion, terminators *Set, s []T, pos int) bool {
+func check[M mode, T Unit](a ast.Assertion, terminators *Set, s []T, pos int) bool {
 	switch a {
 	case ast.AssertBeginText:
 		return pos == 0
@@ -174,16 +182,16 @@ func check[T Unit](a ast.Assertion, terminators *Set, s []T, pos int) bool {
 		}
 		return terminators.Contains(last(s, pos))
 	case ast.AssertEndLine:
-		r, w := next(s, pos)
+		r, w := next[M](s, pos)
 		return w == 0 || terminators.Contains(r)
 	case ast.AssertWordBoundary:
 		return wordBefore(s, pos) != wordAfter(s, pos)
 	case ast.AssertNotWordBoundary:
 		return wordBefore(s, pos) == wordAfter(s, pos)
 	case ast.AssertFoldedWordBoundary:
-		return foldedWordBefore(s, pos) != foldedWordAfter(s, pos)
+		return foldedWordBefore(s, pos) != foldedWordAfter[M](s, pos)
 	case ast.AssertNotFoldedWordBoundary:
-		return foldedWordBefore(s, pos) == foldedWordAfter(s, pos)
+		return foldedWordBefore(s, pos) == foldedWordAfter[M](s, pos)
 	}
 	return false
 }
@@ -191,8 +199,8 @@ func check[T Unit](a ast.Assertion, terminators *Set, s []T, pos int) bool {
 // Not wordBefore, which looks at one unit, because the variants of a word character may need several.
 func foldedWordBefore[T Unit](s []T, pos int) bool { return pos > 0 && isFoldedWord(last(s, pos)) }
 
-func foldedWordAfter[T Unit](s []T, pos int) bool {
-	r, width := next(s, pos)
+func foldedWordAfter[M mode, T Unit](s []T, pos int) bool {
+	r, width := next[M](s, pos)
 	return width > 0 && isFoldedWord(r)
 }
 

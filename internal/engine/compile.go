@@ -56,6 +56,7 @@ type Prog struct {
 	Sets      []Set
 	NumGroups int
 	numRegs   int
+	codeUnits bool
 }
 
 func (s *Set) Contains(r rune) bool {
@@ -98,7 +99,8 @@ type compiler struct {
 }
 
 func Compile(tree *ast.Tree, rules ast.Rules) (*Prog, error) {
-	c := &compiler{prog: &Prog{NumGroups: tree.NumGroups}, rules: rules, terminators: -1}
+	prog := &Prog{NumGroups: tree.NumGroups, codeUnits: rules.CodeUnits}
+	c := &compiler{prog: prog, rules: rules, terminators: -1}
 	c.emit(Inst{Op: OpSave, Arg: 0})
 	if err := c.node(tree.Root); err != nil {
 		return nil, err

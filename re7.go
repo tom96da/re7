@@ -91,7 +91,7 @@ func (re *Regexp) FindLatin1SubmatchIndex(b []byte) []int {
 	return engine.SubmatchIndex(&re.program, engine.Latin1Units(b), 0)
 }
 
-// MatchUTF16 reports whether u contains a match anywhere, reading a surrogate pair as one code point.
+// MatchUTF16 reports whether u contains a match anywhere.
 func (re *Regexp) MatchUTF16(u []uint16) bool { return engine.Match(&re.program, u) }
 
 // FindUTF16SubmatchIndex returns start and end pairs, in code units, of the match and groups in u,

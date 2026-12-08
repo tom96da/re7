@@ -110,18 +110,38 @@ func escape(c byte, inClass bool) (parse.Escape, bool) {
 	}
 	switch c {
 	case '0':
-		return reader(nulEscape), true
-	case 'c':
-		return reader(controlEscape), true
+		return reader(octalEscape), true
 	case 'x':
 		return reader(byteEscape), true
 	case 'u':
 		return reader(unicodeEscape), true
 	}
 	if inClass {
-		if c == 'b' {
-			return parse.Escape{Kind: parse.EscapeRune, Rune: '\b'}, true
-		}
+		return classEscape(c)
+	}
+	return atomEscape(c)
+}
+
+func classEscape(c byte) (parse.Escape, bool) {
+	switch {
+	case c == 'b':
+		return parse.Escape{Kind: parse.EscapeRune, Rune: '\b'}, true
+	case c == 'c':
+		return reader(classControlEscape), true
+	case '1' <= c && c <= '7':
+		return reader(octalEscape), true
+	}
+	return parse.Escape{}, false
+}
+
+func atomEscape(c byte) (parse.Escape, bool) {
+	switch {
+	case c == 'c':
+		return reader(controlEscape), true
+	case '1' <= c && c <= '9':
+		return reader(decimalEscape), true
+	case c == 'k':
+		// Not a reference, because a pattern that names a group is rejected as a whole.
 		return parse.Escape{}, false
 	}
 	return positional(c)
@@ -159,13 +179,6 @@ func controlCharacter(c byte) (rune, bool) {
 		return '\r', true
 	}
 	return 0, false
-}
-
-func nulEscape(c *parse.Cursor) (rune, error) {
-	if next, ok := c.Peek(); ok && '0' <= next && next <= '9' {
-		return 0, c.Unsupported("legacy octal escape") //nolint:wrapcheck // already a *re7.SyntaxError
-	}
-	return 0, nil
 }
 
 // controlEscape reads the letter of \cX, or rewinds so that the c is read again.

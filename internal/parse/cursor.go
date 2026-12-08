@@ -13,6 +13,18 @@ const hexBase, hexLetters = 16, 10
 type Cursor struct {
 	src string
 	pos int
+
+	count   int
+	counted bool
+}
+
+// Count returns what of reports for the whole pattern, calling it only the first time.
+func (c *Cursor) Count(of func(pattern string) int) int {
+	// Not called every time, which would take quadratic time for a pattern that is full of escapes.
+	if !c.counted {
+		c.count, c.counted = of(c.src), true
+	}
+	return c.count
 }
 
 // Eat steps over token if it is next.

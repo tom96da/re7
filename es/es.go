@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/tom96da/re7"
-	"github.com/tom96da/re7/internal/ast"
+	"github.com/tom96da/re7/internal/parse"
 )
 
 // Flag changes how a pattern matches.
@@ -48,7 +48,8 @@ type Regexp struct {
 
 // Pattern is an ECMAScript expression for re7.Compile.
 func Pattern(expr string, flags ...Flag) re7.Pattern {
-	return ast.NewPattern(expr, dialect{flags: union(flags)})
+	set := union(flags)
+	return parse.NewPattern(expr, spec(), options(set), uint32(set))
 }
 
 // Compile is re7.Compile of a Pattern, with the result seen as ECMAScript.
@@ -71,11 +72,12 @@ func union(flags []Flag) Flag {
 // From returns the ECMAScript view of a Regexp that was compiled from a Pattern of this package,
 // or false for any other.
 func From(re *re7.Regexp) (*Regexp, bool) {
-	d, ok := ast.DialectOf[dialect](re.Pattern())
-	if !ok {
+	definition, ok := parse.SpecOf(re.Pattern())
+	if !ok || definition != spec() {
 		return nil, false
 	}
-	return &Regexp{Regexp: re, flags: d.flags}, true
+	flags := Flag(parse.SettingsOf(re.Pattern())) //nolint:gosec // NewPattern got it from a Flag
+	return &Regexp{Regexp: re, flags: flags}, true
 }
 
 // Flags returns the flags as ECMAScript writes them.
@@ -87,22 +89,6 @@ func (re *Regexp) Flags() string {
 		}
 	}
 	return string(out)
-}
-
-type dialect struct {
-	flags Flag
-}
-
-func (d dialect) Parse(expr string) (*ast.Tree, error) {
-	p := &parser{src: expr, flags: d.flags}
-	root, err := p.alternation(0)
-	if err != nil {
-		return nil, err
-	}
-	if p.pos < len(p.src) {
-		return nil, p.fail("unmatched ')'")
-	}
-	return &ast.Tree{Root: root, NumGroups: p.groups, ResetCaptures: true, RejectEmptyIterations: true}, nil
 }
 
 // FlagError describes a flag string that ParseFlags rejects.

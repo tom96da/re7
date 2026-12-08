@@ -3,13 +3,7 @@
 
 package es
 
-import (
-	"cmp"
-	"slices"
-	"unicode"
-
-	"github.com/tom96da/re7/internal/ast"
-)
+import "github.com/tom96da/re7/internal/ast"
 
 func digitRanges() []ast.Range { return []ast.Range{{Lo: '0', Hi: '9'}} }
 
@@ -50,21 +44,4 @@ func escapeSet(c byte) ([]ast.Range, bool, bool) {
 		return nil, false, false
 	}
 	return ranges, c < 'a', true
-}
-
-func complement(rs []ast.Range) []ast.Range {
-	sorted := slices.Clone(rs)
-	slices.SortFunc(sorted, func(a, b ast.Range) int { return cmp.Compare(a.Lo, b.Lo) })
-	var out []ast.Range
-	var start rune
-	for _, r := range sorted {
-		if r.Lo > start {
-			out = append(out, ast.Range{Lo: start, Hi: r.Lo - 1})
-		}
-		start = max(start, r.Hi+1)
-	}
-	if start <= unicode.MaxRune {
-		out = append(out, ast.Range{Lo: start, Hi: unicode.MaxRune})
-	}
-	return out
 }

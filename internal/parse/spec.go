@@ -1,0 +1,140 @@
+// Copyright (c) 2026 tom96da
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+package parse
+
+import "github.com/tom96da/re7/internal/ast"
+
+// Options change how a part of a pattern is read, and a group can change them for what it holds.
+type Options uint8
+
+const (
+	FoldCase Options = 1 << iota
+	Multiline
+	DotAll
+)
+
+func (o Options) has(option Options) bool { return o&option != 0 }
+
+// Syntax is how a dialect writes patterns. A zero token means the dialect has no such thing.
+type Syntax struct {
+	// Not strings, which the table of tokens cannot look up.
+	GroupOpen, GroupClose   byte
+	Alternate               byte
+	Star, Plus, Quest, Lazy byte
+	RepeatOpen, RepeatClose byte
+	GroupExtension          byte // Follows GroupOpen to start an extension.
+
+	// Escape tells what the byte after a backslash stands for. A byte it does not know stands for
+	// the character it starts. NewSpec asks about every byte once, so the answers must not vary.
+	Escape func(c byte, inClass bool) (Escape, bool)
+	// Extension matches what follows GroupExtension at the start of rest and returns its length.
+	Extension func(rest string) (Extension, int)
+	// Modifier is the option that a letter of an inline modifier stands for.
+	Modifier func(c byte) (Options, bool)
+	// LineTerminators are what the any-character token does not match without DotAll.
+	LineTerminators func() []ast.Range
+
+	table   [256]token
+	escapes [2][256]*Escape // Outside and inside a class.
+}
+
+type token uint8
+
+const (
+	tokenLiteral token = iota
+	tokenGroupOpen
+	tokenGroupClose
+	tokenAlternate
+	tokenStar
+	tokenPlus
+	tokenQuest
+	tokenRepeatOpen
+	tokenBegin
+	tokenEnd
+	tokenAny
+	tokenClass
+	tokenEscape
+)
+
+// EscapeKind tells which field of an Escape applies.
+type EscapeKind uint8
+
+const (
+	EscapeRune EscapeKind = iota
+	EscapeSet
+	EscapeAssert
+	EscapeRead
+	EscapeUnsupported
+)
+
+type Escape struct {
+	Kind   EscapeKind
+	Rune   rune
+	Set    []ast.Range
+	Negate bool
+	Assert ast.Assertion
+	Read   func(c *Cursor) (rune, error) // Called just after the letter of the escape.
+	Name   string                        // What is not supported.
+}
+
+// Extension is the zero value for what is not an extension.
+type Extension struct {
+	NonCapturing bool
+	Unsupported  string
+}
+
+// Spec is the definition of a dialect, the same for every pattern of it.
+type Spec struct {
+	Syntax Syntax
+	Rules  ast.Rules
+}
+
+// NewSpec prepares what Parse needs, so a Spec is to be made here and then not changed.
+func NewSpec(spec Spec) *Spec {
+	s := &spec.Syntax
+	s.table['^'], s.table['$'], s.table['.'] = tokenBegin, tokenEnd, tokenAny
+	s.table['['], s.table['\\'] = tokenClass, tokenEscape
+	for b, t := range map[byte]token{
+		s.GroupOpen: tokenGroupOpen, s.GroupClose: tokenGroupClose, s.Alternate: tokenAlternate,
+		s.Star: tokenStar, s.Plus: tokenPlus, s.Quest: tokenQuest, s.RepeatOpen: tokenRepeatOpen,
+	} {
+		if b != 0 {
+			s.table[b] = t
+		}
+	}
+	// Not asked while parsing, because the call and the copy showed in the compile time.
+	for inClass := range s.escapes {
+		for b := range s.escapes[inClass] {
+			if escape, known := s.Escape(byte(b), inClass == 1); known {
+				s.escapes[inClass][b] = &escape
+			}
+		}
+	}
+	return &spec
+}
+
+// Pattern is an expression with the definition of its dialect and what the caller chose for it.
+type Pattern struct {
+	expr     string
+	spec     *Spec
+	options  Options // In effect at the start of the expression.
+	settings uint32  // Means what the dialect of spec says.
+}
+
+// NewPattern is here, not in the root package, so that only this module can make a Pattern
+// while the tree is internal.
+func NewPattern(expr string, spec *Spec, options Options, settings uint32) Pattern {
+	return Pattern{expr: expr, spec: spec, options: options, settings: settings}
+}
+
+// SpecOf is a function, not a method, so that the root package's alias of Pattern does not publish it.
+// The zero Pattern has no Spec.
+func SpecOf(p Pattern) (*Spec, bool) {
+	return p.spec, p.spec != nil
+}
+
+// SettingsOf is a function for the same reason as SpecOf.
+func SettingsOf(p Pattern) uint32 { return p.settings }
+
+func (p Pattern) String() string { return p.expr }

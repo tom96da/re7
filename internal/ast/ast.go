@@ -36,7 +36,7 @@ type Range struct {
 type Node struct {
 	Kind   Kind
 	Rune   rune
-	Ranges []Range // For a line assertion, the line terminators.
+	Ranges []Range
 	Negate bool
 	Fold   bool // Ignore case.
 	Assert Assertion
@@ -46,11 +46,15 @@ type Node struct {
 	Index  int
 }
 
-type Tree struct {
+// Rules is how a tree matches. The zero value is the behavior of Go's regexp.
+type Rules struct {
 	// ResetCaptures clears the groups inside a repetition at the start of each iteration.
 	ResetCaptures         bool
-	RejectEmptyIterations bool // Applies only past the minimum count.
+	RejectEmptyIterations bool    // Applies only past the minimum count.
+	LineTerminators       []Range // Empty means the newline alone.
+}
 
+type Tree struct {
 	Root      *Node
 	NumGroups int // Does not count group 0.
 }

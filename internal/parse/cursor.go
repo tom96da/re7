@@ -1,0 +1,84 @@
+// Copyright (c) 2026 tom96da
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+package parse
+
+import (
+	"strings"
+	"unicode/utf8"
+)
+
+const hexBase, hexLetters = 16, 10
+
+type Cursor struct {
+	src string
+	pos int
+}
+
+// Eat steps over token if it is next.
+func (c *Cursor) Eat(token string) bool {
+	if !strings.HasPrefix(c.src[c.pos:], token) {
+		return false
+	}
+	c.pos += len(token)
+	return true
+}
+
+// Peek returns the next byte, or false at the end.
+func (c *Cursor) Peek() (byte, bool) {
+	if c.pos >= len(c.src) {
+		return 0, false
+	}
+	return c.src[c.pos], true
+}
+
+// Rune reads the next character.
+func (c *Cursor) Rune() rune {
+	r, width := utf8.DecodeRuneInString(c.src[c.pos:])
+	c.pos += width
+	return r
+}
+
+// Pos is the byte offset to be given back to Reset.
+func (c *Cursor) Pos() int { return c.pos }
+
+func (c *Cursor) Reset(pos int) { c.pos = pos }
+
+// Hex reads exactly n hex digits, or nothing.
+func (c *Cursor) Hex(n int) (rune, bool) {
+	if c.pos+n > len(c.src) {
+		return 0, false
+	}
+	var value rune
+	for _, b := range []byte(c.src[c.pos : c.pos+n]) {
+		digit := hexValue(b)
+		if digit < 0 {
+			return 0, false
+		}
+		value = value*hexBase + digit
+	}
+	c.pos += n
+	return value, true
+}
+
+// Fail returns a *SyntaxError at the current position.
+func (c *Cursor) Fail(msg string) error {
+	return &SyntaxError{Pattern: c.src, Offset: c.pos, Msg: msg}
+}
+
+// Unsupported is Fail for something the dialect has and re7 does not implement yet.
+func (c *Cursor) Unsupported(what string) error {
+	return &SyntaxError{Pattern: c.src, Offset: c.pos, Msg: what + " is not supported yet", Err: ErrUnsupported}
+}
+
+func hexValue(b byte) rune {
+	switch {
+	case '0' <= b && b <= '9':
+		return rune(b - '0')
+	case 'a' <= b && b <= 'f':
+		return rune(b-'a') + hexLetters
+	case 'A' <= b && b <= 'F':
+		return rune(b-'A') + hexLetters
+	}
+	return -1
+}

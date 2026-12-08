@@ -90,18 +90,14 @@ func foldEqual(a, b rune) bool {
 }
 
 type compiler struct {
-	prog          *Prog
-	resetCaptures bool
-	rejectEmpty   bool
-	emptyLoops    int // Depth of loops with a nullable body.
+	prog        *Prog
+	rules       ast.Rules
+	terminators int // Index in Sets of the line terminators, -1 until an assertion needs them.
+	emptyLoops  int // Depth of loops with a nullable body.
 }
 
-func Compile(tree *ast.Tree) (*Prog, error) {
-	c := &compiler{
-		prog:          &Prog{NumGroups: tree.NumGroups},
-		resetCaptures: tree.ResetCaptures,
-		rejectEmpty:   tree.RejectEmptyIterations,
-	}
+func Compile(tree *ast.Tree, rules ast.Rules) (*Prog, error) {
+	c := &compiler{prog: &Prog{NumGroups: tree.NumGroups}, rules: rules, terminators: -1}
 	c.emit(Inst{Op: OpSave, Arg: 0})
 	if err := c.node(tree.Root); err != nil {
 		return nil, err
@@ -109,6 +105,18 @@ func Compile(tree *ast.Tree) (*Prog, error) {
 	c.emit(Inst{Op: OpSave, Arg: 1})
 	c.emit(Inst{Op: OpMatch})
 	return c.prog, nil
+}
+
+func (c *compiler) lineTerminators() int {
+	if c.terminators < 0 {
+		ranges := c.rules.LineTerminators
+		if len(ranges) == 0 {
+			ranges = []ast.Range{{Lo: '\n', Hi: '\n'}}
+		}
+		c.prog.Sets = append(c.prog.Sets, Set{Ranges: ranges})
+		c.terminators = len(c.prog.Sets) - 1
+	}
+	return c.terminators
 }
 
 func (c *compiler) emit(in Inst) int {
@@ -133,8 +141,7 @@ func (c *compiler) node(n *ast.Node) error {
 		c.prog.Sets = append(c.prog.Sets, Set{Ranges: n.Ranges, Negate: n.Negate, Fold: n.Fold})
 		c.emit(Inst{Op: OpClass, Arg: len(c.prog.Sets) - 1})
 	case ast.KindAssert:
-		c.prog.Sets = append(c.prog.Sets, Set{Ranges: n.Ranges})
-		c.emit(Inst{Op: OpAssert, Assert: n.Assert, Arg: len(c.prog.Sets) - 1})
+		c.emit(Inst{Op: OpAssert, Assert: n.Assert, Arg: c.lineTerminators()})
 	case ast.KindConcat:
 		return c.concat(n.Subs)
 	case ast.KindAlt:
@@ -192,7 +199,7 @@ func (c *compiler) repeat(n *ast.Node) error {
 	switch {
 	case n.Hi >= 0:
 		return c.bounded(sub, n.Lo, n.Hi, n.Lazy)
-	case c.rejectEmpty:
+	case c.rules.RejectEmptyIterations:
 		if err := c.copies(sub, n.Lo); err != nil {
 			return err
 		}
@@ -234,7 +241,7 @@ func (c *compiler) bounded(sub *ast.Node, low, high int, lazy bool) error {
 	for range high - low {
 		splits = append(splits, c.split())
 		var err error
-		if c.rejectEmpty {
+		if c.rules.RejectEmptyIterations {
 			err = c.checked(sub)
 		} else {
 			err = c.iteration(sub)
@@ -253,7 +260,7 @@ func (c *compiler) star(sub *ast.Node, lazy bool) error {
 	loop := c.pc()
 	split := c.split()
 	var err error
-	if c.rejectEmpty {
+	if c.rules.RejectEmptyIterations {
 		err = c.checked(sub)
 	} else {
 		err = c.iteration(sub)
@@ -286,7 +293,7 @@ func (c *compiler) plus(sub *ast.Node, lazy bool) error {
 
 func (c *compiler) split() int {
 	// Guarding only the loop head gives other captures than Go's regexp.
-	if !c.rejectEmpty && c.emptyLoops > 0 {
+	if !c.rules.RejectEmptyIterations && c.emptyLoops > 0 {
 		reg := c.register()
 		c.emit(Inst{Op: OpLoopCheck, Arg: reg})
 		c.emit(Inst{Op: OpLoopMark, Arg: reg})
@@ -309,7 +316,7 @@ func (c *compiler) register() int {
 }
 
 func (c *compiler) iteration(sub *ast.Node) error {
-	if first, end := groupSlots(sub); c.resetCaptures && first < end {
+	if first, end := groupSlots(sub); c.rules.ResetCaptures && first < end {
 		c.emit(Inst{Op: OpResetCaps, Arg: first, Arg2: end})
 	}
 	return c.node(sub)

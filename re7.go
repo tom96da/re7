@@ -10,12 +10,12 @@ import (
 	"sync"
 	"unsafe"
 
-	"github.com/tom96da/re7/internal/ast"
 	"github.com/tom96da/re7/internal/engine"
+	"github.com/tom96da/re7/internal/parse"
 )
 
 // Pattern is an expression in a dialect. Dialect packages make them, as in es.Pattern.
-type Pattern = ast.Pattern
+type Pattern = parse.Pattern
 
 // Source is what Compile accepts, a string in the default syntax or a Pattern.
 type Source interface {
@@ -41,14 +41,15 @@ func Compile[S Source](src S) (*Regexp, error) {
 
 // build is apart from Compile so that its body is not instantiated for each source type.
 func build(pattern Pattern) (*Regexp, error) {
-	tree, err := pattern.Parse()
-	if err != nil {
-		return nil, err //nolint:wrapcheck // the dialect's error already names the pattern
-	}
-	if tree == nil {
+	spec, ok := parse.SpecOf(pattern)
+	if !ok {
 		return nil, fmt.Errorf("re7: zero Pattern: %w", ErrUnsupported)
 	}
-	prog, err := engine.Compile(tree)
+	tree, err := parse.Parse(pattern)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // the parser's error already names the pattern
+	}
+	prog, err := engine.Compile(tree, spec.Rules)
 	if errors.Is(err, engine.ErrTooLarge) {
 		return nil, fmt.Errorf("re7: compile %q: %w", pattern, ErrTooLarge)
 	}

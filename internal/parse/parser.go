@@ -3,7 +3,11 @@
 
 package parse
 
-import "github.com/tom96da/re7/internal/ast"
+import (
+	"unicode/utf8"
+
+	"github.com/tom96da/re7/internal/ast"
+)
 
 // maxDepth bounds group nesting so that a hostile pattern cannot exhaust the stack.
 const maxDepth = 1000
@@ -11,12 +15,13 @@ const maxDepth = 1000
 type parser struct {
 	Cursor
 
-	syntax  *Syntax
-	options Options // In effect at the cursor.
-	groups  int
-	names   *naming
-	refs    []pending
-	lent    *Cursor
+	syntax   *Syntax
+	options  Options // In effect at the cursor.
+	groups   int
+	names    *naming
+	refs     []pending
+	lent     *Cursor
+	quoteEnd string // What ends the quotation being read, or "" outside one.
 }
 
 // Parse returns a *SyntaxError for an expression that the dialect does not allow. The Pattern is not
@@ -26,6 +31,9 @@ func Parse(pattern Pattern) (ast.Tree, error) {
 	syntax := &pattern.spec.Syntax
 	cursor := Cursor{src: pattern.expr, codeUnits: pattern.spec.Rules.CodeUnits}
 	p := &parser{Cursor: cursor, syntax: syntax, options: pattern.options}
+	if syntax.ValidUTF8 && !utf8.ValidString(pattern.expr) {
+		return ast.Tree{}, p.Fail("invalid UTF-8")
+	}
 	root, err := p.alternation(0)
 	if err != nil {
 		return ast.Tree{}, err
@@ -91,7 +99,7 @@ func (p *parser) alternation(depth int) (*ast.Node, error) {
 func (p *parser) concatenation(depth int) (*ast.Node, error) {
 	var items []*ast.Node
 	for p.pos < len(p.src) {
-		if t := p.next(); t == tokenAlternate || t == tokenGroupClose {
+		if t := p.next(); p.quoteEnd == "" && (t == tokenAlternate || t == tokenGroupClose) {
 			break
 		}
 		n, err := p.term(depth)
@@ -110,6 +118,18 @@ func (p *parser) concatenation(depth int) (*ast.Node, error) {
 }
 
 func (p *parser) term(depth int) (*ast.Node, error) {
+	atom, err := p.quotedOrAtom(depth)
+	// Only the last character of a quotation can be repeated.
+	if err != nil || p.quoteEnd != "" {
+		return atom, err
+	}
+	return p.repeated(atom)
+}
+
+func (p *parser) quotedOrAtom(depth int) (*ast.Node, error) {
+	if p.quoteEnd != "" {
+		return p.quoted(), nil
+	}
 	atom, err := p.atom(depth)
 	if err != nil {
 		return nil, err
@@ -119,15 +139,56 @@ func (p *parser) term(depth int) (*ast.Node, error) {
 		atom.Fold = p.options.has(FoldCase)
 	case ast.KindEmpty, ast.KindAny, ast.KindConcat, ast.KindAlt, ast.KindRepeat, ast.KindGroup, ast.KindLook:
 	}
-	q, ok, err := p.quantifier()
+	return atom, nil
+}
+
+func (p *parser) repeated(atom *ast.Node) (*ast.Node, error) {
+	times, ok, err := p.quantifier()
 	if err != nil || !ok {
 		return atom, err
 	}
-	if atom.Kind == ast.KindAssert || atom.Kind == ast.KindLook && (atom.Behind || p.syntax.Strict) {
+	switch {
+	// An empty atom is what a modifier or an empty quotation leaves.
+	case atom.Kind == ast.KindEmpty,
+		atom.Kind == ast.KindAssert && !p.syntax.RepeatAssertions,
+		atom.Kind == ast.KindLook && (atom.Behind || p.syntax.Strict):
 		return nil, p.Fail("nothing to repeat")
 	}
-	lazy := p.eatByte(p.syntax.Lazy)
-	return &ast.Node{Kind: ast.KindRepeat, Subs: []*ast.Node{atom}, Lo: q.low, Hi: q.high, Lazy: lazy}, nil
+	lazy := p.eatByte(p.syntax.Lazy) != p.options.has(Ungreedy)
+	n := &ast.Node{Kind: ast.KindRepeat, Subs: []*ast.Node{atom}, Lo: times.low, Hi: times.high, Lazy: lazy}
+	if p.overCount(times, n) {
+		return nil, p.Fail("invalid repeat count")
+	}
+	return n, nil
+}
+
+func (p *parser) overCount(times quantifier, n *ast.Node) bool {
+	limit := p.syntax.MaxCount
+	switch {
+	case limit == 0 || !times.counted:
+		return false
+	case times.low > limit || times.high > limit:
+		return true
+	}
+	return (times.low > 1 || times.high > 1) && !withinCount(n, limit)
+}
+
+// quoted ends the quotation after its last character.
+func (p *parser) quoted() *ast.Node {
+	n := &ast.Node{Kind: ast.KindRune, Rune: p.Rune(), Fold: p.options.has(FoldCase)}
+	if p.Eat(p.quoteEnd) || p.pos >= len(p.src) {
+		p.quoteEnd = ""
+	}
+	return n
+}
+
+// quote returns the node of an empty quotation, or of its first character.
+func (p *parser) quote(end string) *ast.Node {
+	if p.Eat(end) || p.pos >= len(p.src) {
+		return &ast.Node{Kind: ast.KindEmpty}
+	}
+	p.quoteEnd = end
+	return p.quoted()
 }
 
 func (p *parser) atom(depth int) (*ast.Node, error) {

@@ -14,6 +14,7 @@ import (
 
 	"github.com/tom96da/re7/internal/engine"
 	"github.com/tom96da/re7/internal/parse"
+	"github.com/tom96da/re7/internal/standard"
 )
 
 // Pattern is an expression in a dialect. Dialect packages make them, as in es.Pattern.
@@ -31,12 +32,11 @@ type Regexp struct {
 }
 
 // Compile returns a *SyntaxError for an invalid pattern, and wraps ErrUnsupported or ErrTooLarge.
-// The default syntax is not implemented yet, so a string source gives ErrUnsupported.
 func Compile[S Source](src S) (*Regexp, error) {
-	pattern, ok := any(src).(Pattern)
-	if !ok {
-		return nil, fmt.Errorf("re7: default syntax: %w", ErrUnsupported)
+	if expr, ok := any(src).(string); ok {
+		return build(standard.Pattern(expr))
 	}
+	pattern, _ := any(src).(Pattern)
 	return build(pattern)
 }
 

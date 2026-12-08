@@ -14,6 +14,10 @@ func (p *parser) group(depth int) (*ast.Node, error) {
 		if extension, index, err = p.extension(); err != nil {
 			return nil, err
 		}
+		// A modifier without a body stays in effect to the end of the group around it.
+		if extension.bare {
+			return &ast.Node{Kind: ast.KindEmpty}, nil
+		}
 	} else {
 		p.groups++
 		index = p.groups
@@ -49,29 +53,35 @@ func (p *parser) extension() (Extension, int, error) {
 		index, err := p.namedGroup()
 		return extension, index, err
 	}
-	return extension, 0, p.modifiers()
+	var err error
+	extension.bare, err = p.modifiers()
+	return extension, 0, err
 }
 
-// modifiers reads an inline modifier up to the colon and changes the options in effect.
-func (p *parser) modifiers() error {
+// modifiers reads an inline modifier and changes the options in effect, and reports whether it ends
+// the group without a body.
+func (p *parser) modifiers() (bool, error) {
 	added, err := p.modifierSet()
 	if err != nil {
-		return err
+		return false, err
 	}
 	var removed Options
-	if p.eatByte('-') {
+	negated := p.eatByte('-')
+	if negated {
 		if removed, err = p.modifierSet(); err != nil {
-			return err
+			return false, err
 		}
 	}
+	free := p.syntax.FreeModifiers
+	bare := free && p.eatByte(p.syntax.GroupClose)
 	switch {
-	case !p.eatByte(':'), added|removed == 0:
-		return p.Fail("invalid group")
-	case added&removed != 0:
-		return p.Fail("flag both added and removed")
+	case !bare && !p.eatByte(':'), !free && added|removed == 0, free && negated && removed == 0:
+		return false, p.Fail("invalid group")
+	case !free && added&removed != 0:
+		return false, p.Fail("flag both added and removed")
 	}
-	p.options = p.options&^removed | added
-	return nil
+	p.options = (p.options | added) &^ removed
+	return bare, nil
 }
 
 func (p *parser) modifierSet() (Options, error) {
@@ -81,7 +91,7 @@ func (p *parser) modifierSet() (Options, error) {
 		if !ok {
 			break
 		}
-		if set.has(option) {
+		if set.has(option) && !p.syntax.FreeModifiers {
 			return 0, p.Fail("repeated flag")
 		}
 		set |= option

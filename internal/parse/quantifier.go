@@ -3,14 +3,21 @@
 
 package parse
 
+import (
+	"slices"
+
+	"github.com/tom96da/re7/internal/ast"
+)
+
 const (
 	decimalBase = 10
-	// Not the count as written, which could overflow while it is read.
+	// The count as written could overflow while it is read.
 	maxCount = 1 << 30
 )
 
 type quantifier struct {
 	low, high int // A high below zero means unbounded.
+	counted   bool
 }
 
 // atBraces reports whether a counted repetition is next, without reading it.
@@ -28,13 +35,13 @@ func (p *parser) quantifier() (quantifier, bool, error) {
 	switch p.next() {
 	case tokenStar:
 		p.pos++
-		return quantifier{0, -1}, true, nil
+		return quantifier{low: 0, high: -1}, true, nil
 	case tokenPlus:
 		p.pos++
-		return quantifier{1, -1}, true, nil
+		return quantifier{low: 1, high: -1}, true, nil
 	case tokenQuest:
 		p.pos++
-		return quantifier{0, 1}, true, nil
+		return quantifier{low: 0, high: 1}, true, nil
 	case tokenRepeatOpen:
 		return p.counted()
 	case tokenLiteral, tokenGroupOpen, tokenGroupClose, tokenAlternate, tokenBegin, tokenEnd, tokenAny,
@@ -71,23 +78,47 @@ func (p *parser) counts() (quantifier, bool) {
 		return quantifier{}, false
 	}
 	if p.eatByte(p.syntax.RepeatClose) {
-		return quantifier{low, low}, true
+		return quantifier{low, low, true}, true
 	}
 	if !p.eatByte(',') {
 		return quantifier{}, false
 	}
 	if p.eatByte(p.syntax.RepeatClose) {
-		return quantifier{low, -1}, true
+		return quantifier{low, -1, true}, true
 	}
 	high, ok := p.number()
-	return quantifier{low, high}, ok && p.eatByte(p.syntax.RepeatClose)
+	return quantifier{low, high, true}, ok && p.eatByte(p.syntax.RepeatClose)
 }
 
 func (p *parser) number() (int, bool) {
+	if p.syntax.PlainCounts && p.pos+1 < len(p.src) && p.src[p.pos] == '0' && isDigit(p.src[p.pos+1]) {
+		return 0, false
+	}
 	n, ok := 0, false
-	for ; p.pos < len(p.src) && '0' <= p.src[p.pos] && p.src[p.pos] <= '9'; p.pos++ {
+	for ; p.pos < len(p.src) && isDigit(p.src[p.pos]); p.pos++ {
 		n = min(n*decimalBase+int(p.src[p.pos]-'0'), maxCount)
 		ok = true
 	}
 	return n, ok
+}
+
+func isDigit(b byte) bool { return '0' <= b && b <= '9' }
+
+// withinCount reports whether the counts nested in n multiply to no more than limit.
+func withinCount(n *ast.Node, limit int) bool {
+	if n.Kind == ast.KindRepeat {
+		// An unbounded repetition counts as often as it must be done.
+		count := n.Hi
+		if count < 0 {
+			count = n.Lo
+		}
+		switch {
+		case n.Hi == 0:
+			return true
+		case count > limit:
+			return false
+		}
+		limit /= max(count, 1)
+	}
+	return !slices.ContainsFunc(n.Subs, func(sub *ast.Node) bool { return !withinCount(sub, limit) })
 }

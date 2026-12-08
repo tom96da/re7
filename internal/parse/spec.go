@@ -12,6 +12,7 @@ const (
 	FoldCase Options = 1 << iota
 	Multiline
 	DotAll
+	Ungreedy // A repetition is lazy unless the lazy token follows it.
 )
 
 func (o Options) has(option Options) bool { return o&option != 0 }
@@ -28,6 +29,19 @@ type Syntax struct {
 	// Brackets and braces do not stand for themselves, a class escape ends no range, and a lookahead is not
 	// repeated. A lookbehind never is.
 	Strict bool
+
+	RepeatAssertions bool // An assertion takes a quantifier.
+	PlainCounts      bool // A count that starts with a needless 0 leaves the braces as characters.
+	MaxCount         int  // Bounds a count, and the product of nested counts. Zero means no bound.
+	ValidUTF8        bool // The pattern must be valid UTF-8.
+	// An inline modifier may also end at once without a body, repeat a letter, or be empty.
+	FreeModifiers bool
+
+	LeadingBracket bool // A ] that opens a class is a character.
+	// Only a character starts a range, and only a character may end one.
+	CharacterRanges bool
+	// NamedClass is what [:name:] stands for in a class, where the name may start with ^.
+	NamedClass func(name string) (Escape, bool)
 
 	// Escape tells what the byte after a backslash stands for. A byte it does not know stands for
 	// the character it starts. NewSpec asks about every byte once, so the answers must not vary.
@@ -76,6 +90,7 @@ const (
 	EscapeInvalid
 	EscapeReadSet
 	EscapeReference
+	EscapeQuote // What follows stands for itself up to the end given in Name.
 )
 
 type Escape struct {
@@ -87,12 +102,11 @@ type Escape struct {
 	FoldSet []ast.Range
 	Assert  ast.Assertion
 	Read    func(c *Cursor) (rune, error) // Called just after the letter of the escape.
-	// A negated set is to be returned complemented, as negating the class would come after case is
-	// ignored.
-	ReadSet func(c *Cursor) ([]ast.Range, error)
+	// ReadSet returns an Escape of which only what a set needs is used.
+	ReadSet func(c *Cursor) (Escape, error)
 	// ReadReference is only for outside a class.
 	ReadReference func(c *Cursor) (Reference, error)
-	Name          string // What is not valid.
+	Name          string // What is not valid, or what ends a quotation.
 }
 
 // Reference is to a group by Number or by Name. With neither, what was read is the character Rune.
@@ -109,6 +123,8 @@ type Extension struct {
 	Look         bool // A lookahead, or a lookbehind with Behind.
 	Behind       bool
 	Negate       bool // The look is for what must not match.
+
+	bare bool // Set by the parser for a modifier without a body.
 }
 
 // Spec is the definition of a dialect, the same for every pattern of it.

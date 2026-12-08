@@ -34,21 +34,22 @@ type propertyKey struct {
 var lazyPropertyRanges sync.Map
 
 // property reads what follows \p.
-func property(c *parse.Cursor) ([]ast.Range, error) { return readProperty(c, false) }
+func property(c *parse.Cursor) (parse.Escape, error) { return readProperty(c, false) }
 
 // notProperty reads what follows \P.
-func notProperty(c *parse.Cursor) ([]ast.Range, error) { return readProperty(c, true) }
+func notProperty(c *parse.Cursor) (parse.Escape, error) { return readProperty(c, true) }
 
-func readProperty(c *parse.Cursor, negated bool) ([]ast.Range, error) {
+// A negated property is complemented here, as negating the class would come after case is ignored.
+func readProperty(c *parse.Cursor, negated bool) (parse.Escape, error) {
 	named, ok := c.Property()
 	if ok {
 		var key propertyKey
 		if key, ok = resolve(named); ok {
 			key.negated = negated
-			return rangesOf(key), nil
+			return parse.Escape{Set: rangesOf(key)}, nil
 		}
 	}
-	return nil, c.Fail("invalid property name") //nolint:wrapcheck // already a *re7.SyntaxError
+	return parse.Escape{}, c.Fail("invalid property name") //nolint:wrapcheck // already a *re7.SyntaxError
 }
 
 func rangesOf(key propertyKey) []ast.Range {
@@ -56,7 +57,7 @@ func rangesOf(key propertyKey) []ast.Range {
 		return known.([]ast.Range) //nolint:forcetypeassert // only this function stores
 	}
 	ranges := buildRanges(key)
-	// Not Store, so that all the patterns share the ranges that came first.
+	// Keeps all the patterns sharing the ranges that came first.
 	stored, _ := lazyPropertyRanges.LoadOrStore(key, ranges)
 	return stored.([]ast.Range) //nolint:forcetypeassert // only this function stores
 }
@@ -116,7 +117,7 @@ func script(kind propertyKind, name string) (propertyKey, bool) {
 	if long, ok := ucd.ScriptName(name); ok {
 		name = long
 	}
-	// Not every name of the database, because ECMAScript allows none that no character has.
+	// ECMAScript allows no script of the database that no character has.
 	_, ok := unicode.Scripts[name]
 	return propertyKey{kind: kind, name: name}, ok || name == "Unknown"
 }

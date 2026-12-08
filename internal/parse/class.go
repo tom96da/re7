@@ -3,18 +3,22 @@
 
 package parse
 
-import "github.com/tom96da/re7/internal/ast"
+import (
+	"strings"
+
+	"github.com/tom96da/re7/internal/ast"
+)
 
 const outsideClass, inClass = 0, 1
 
 func (p *parser) class() (*ast.Node, error) {
 	negate := p.eatByte('^')
 	var ranges []ast.Range
-	for !p.eatByte(']') {
+	for opening := true; !p.eatClose(opening); opening = false {
 		if p.pos >= len(p.src) {
 			return nil, p.Fail("missing ']'")
 		}
-		first, err := p.classAtom()
+		first, err := p.classMember()
 		if err != nil {
 			return nil, err
 		}
@@ -23,6 +27,35 @@ func (p *parser) class() (*ast.Node, error) {
 		}
 	}
 	return &ast.Node{Kind: ast.KindClass, Ranges: ranges, Negate: negate}, nil
+}
+
+// eatClose steps over the ] that ends a class, which one that opens it may not be.
+func (p *parser) eatClose(opening bool) bool {
+	return (!opening || !p.syntax.LeadingBracket) && p.eatByte(']')
+}
+
+// classMember reads what may start a range, which a named class is not the end of.
+func (p *parser) classMember() (classItem, error) {
+	if p.syntax.NamedClass == nil || !strings.HasPrefix(p.src[p.pos:], "[:") {
+		return p.classAtom()
+	}
+	name, _, closed := strings.Cut(p.src[p.pos+len("[:"):], ":]")
+	if !closed {
+		return p.classAtom()
+	}
+	class, known := p.syntax.NamedClass(name)
+	if !known {
+		return classItem{}, p.Fail("invalid character class name")
+	}
+	p.pos += len("[:") + len(name) + len(":]")
+	return p.setItem(&class), nil
+}
+
+func (p *parser) setItem(escape *Escape) classItem {
+	if escape.Negate {
+		return classItem{set: Complement(p.setOf(escape)), isSet: true}
+	}
+	return classItem{set: p.setOf(escape), isSet: true}
 }
 
 // classItem is one element of a character class, a code point or the set of an escape.
@@ -42,7 +75,8 @@ func (it classItem) appendTo(ranges []ast.Range) []ast.Range {
 
 // classRange appends what first stands for, reading the end of the range if first starts one.
 func (p *parser) classRange(ranges []ast.Range, first classItem) ([]ast.Range, error) {
-	if p.pos+1 >= len(p.src) || p.src[p.pos] != '-' || p.src[p.pos+1] == ']' {
+	if p.pos+1 >= len(p.src) || p.src[p.pos] != '-' || p.src[p.pos+1] == ']' ||
+		first.isSet && p.syntax.CharacterRanges {
 		return first.appendTo(ranges), nil
 	}
 	p.pos++
@@ -51,7 +85,7 @@ func (p *parser) classRange(ranges []ast.Range, first classItem) ([]ast.Range, e
 		return nil, err
 	}
 	if first.isSet || last.isSet {
-		if p.syntax.Strict {
+		if p.syntax.Strict || p.syntax.CharacterRanges {
 			return nil, p.Fail("class escape in a range")
 		}
 		return last.appendTo(append(first.appendTo(ranges), ast.Range{Lo: '-', Hi: '-'})), nil
@@ -75,10 +109,7 @@ func (p *parser) classAtom() (classItem, error) {
 	}
 	switch escape.Kind {
 	case EscapeSet:
-		if escape.Negate {
-			return classItem{set: Complement(p.setOf(escape)), isSet: true}, nil
-		}
-		return classItem{set: p.setOf(escape), isSet: true}, nil
+		return p.setItem(escape), nil
 	case EscapeRune:
 		return classItem{r: escape.Rune}, nil
 	case EscapeInvalid:
@@ -88,7 +119,12 @@ func (p *parser) classAtom() (classItem, error) {
 		return classItem{r: r}, err
 	case EscapeReadSet:
 		set, err := p.readSet(escape)
-		return classItem{set: set, isSet: true}, err
+		if err != nil {
+			return classItem{}, err
+		}
+		return p.setItem(&set), nil
+	case EscapeQuote:
+		return classItem{}, p.Fail("quotation in a character class")
 	case EscapeAssert:
 		return classItem{}, p.Fail("assertion in a character class")
 	case EscapeReference:
@@ -126,7 +162,9 @@ func (p *parser) escape() (*ast.Node, error) {
 		if err != nil {
 			return nil, err
 		}
-		return &ast.Node{Kind: ast.KindClass, Ranges: set}, nil
+		return &ast.Node{Kind: ast.KindClass, Ranges: p.setOf(&set), Negate: set.Negate}, nil
+	case EscapeQuote:
+		return p.quote(escape.Name), nil
 	case EscapeReference:
 		return p.reference(escape)
 	}
@@ -147,7 +185,7 @@ func (p *parser) setOf(escape *Escape) []ast.Range {
 	return escape.Set
 }
 
-func (p *parser) readSet(escape *Escape) ([]ast.Range, error) {
+func (p *parser) readSet(escape *Escape) (Escape, error) {
 	cursor := p.lend()
 	set, err := escape.ReadSet(cursor)
 	p.Cursor = *cursor

@@ -3,11 +3,7 @@
 
 package parse
 
-import (
-	"slices"
-
-	"github.com/tom96da/re7/internal/ast"
-)
+import "github.com/tom96da/re7/internal/ast"
 
 const outsideClass, inClass = 0, 1
 
@@ -22,11 +18,9 @@ func (p *parser) class() (*ast.Node, error) {
 		if err != nil {
 			return nil, err
 		}
-		added, err := p.classRange(first)
-		if err != nil {
+		if ranges, err = p.classRange(ranges, first); err != nil {
 			return nil, err
 		}
-		ranges = append(ranges, added...)
 	}
 	return &ast.Node{Kind: ast.KindClass, Ranges: ranges, Negate: negate}, nil
 }
@@ -38,16 +32,18 @@ type classItem struct {
 	isSet bool
 }
 
-func (it classItem) ranges() []ast.Range {
+// A list returned for each character of a class would be an allocation each time.
+func (it classItem) appendTo(ranges []ast.Range) []ast.Range {
 	if it.isSet {
-		return it.set
+		return append(ranges, it.set...)
 	}
-	return []ast.Range{{Lo: it.r, Hi: it.r}}
+	return append(ranges, ast.Range{Lo: it.r, Hi: it.r})
 }
 
-func (p *parser) classRange(first classItem) ([]ast.Range, error) {
+// classRange appends what first stands for, reading the end of the range if first starts one.
+func (p *parser) classRange(ranges []ast.Range, first classItem) ([]ast.Range, error) {
 	if p.pos+1 >= len(p.src) || p.src[p.pos] != '-' || p.src[p.pos+1] == ']' {
-		return first.ranges(), nil
+		return first.appendTo(ranges), nil
 	}
 	p.pos++
 	last, err := p.classAtom()
@@ -58,13 +54,12 @@ func (p *parser) classRange(first classItem) ([]ast.Range, error) {
 		if p.syntax.Strict {
 			return nil, p.Fail("class escape in a range")
 		}
-		out := append(slices.Clone(first.ranges()), ast.Range{Lo: '-', Hi: '-'})
-		return append(out, last.ranges()...), nil
+		return last.appendTo(append(first.appendTo(ranges), ast.Range{Lo: '-', Hi: '-'})), nil
 	}
 	if first.r > last.r {
 		return nil, p.Fail("range out of order in character class")
 	}
-	return []ast.Range{{Lo: first.r, Hi: last.r}}, nil
+	return append(ranges, ast.Range{Lo: first.r, Hi: last.r}), nil
 }
 
 func (p *parser) classAtom() (classItem, error) {

@@ -16,6 +16,15 @@ var ErrTooLarge = errors.New("engine: program too large")
 
 const slotsPerGroup = 2
 
+const (
+	// The instructions around the whole pattern.
+	frameInsts = 3
+	// The split and the jump of an alternative or a loop.
+	branchInsts = 2
+	// The instructions that make an iteration fail when it matches the empty string.
+	guardInsts = 2
+)
+
 // maxInsts bounds the program size so that a counted repetition cannot exhaust memory.
 const maxInsts = 1 << 16
 
@@ -101,6 +110,8 @@ type compiler struct {
 func Compile(tree *ast.Tree, rules ast.Rules) (*Prog, error) {
 	prog := &Prog{NumGroups: tree.NumGroups, codeUnits: rules.CodeUnits}
 	c := &compiler{prog: prog, rules: rules, terminators: -1}
+	// A list that grows allocates many times and throws most of it away.
+	prog.Insts = make([]Inst, 0, c.size(tree.Root)+frameInsts)
 	c.emit(Inst{Op: OpSave, Arg: 0})
 	if err := c.node(tree.Root); err != nil {
 		return nil, err
@@ -140,6 +151,29 @@ func (c *compiler) emit(in Inst) int {
 }
 
 func (c *compiler) pc() int { return len(c.prog.Insts) }
+
+// size returns about how many instructions n compiles to, and no more than maxInsts.
+// A rough count is enough, as a list of instructions that is too short only grows.
+func (c *compiler) size(n *ast.Node) int {
+	total := 0
+	switch n.Kind {
+	case ast.KindEmpty:
+	case ast.KindRune, ast.KindAny, ast.KindClass, ast.KindAssert:
+		total = 1
+	case ast.KindConcat, ast.KindAlt:
+		for _, sub := range n.Subs {
+			total = min(total+c.size(sub), maxInsts)
+		}
+		if n.Kind == ast.KindAlt {
+			total += branchInsts * (len(n.Subs) - 1)
+		}
+	case ast.KindRepeat:
+		total = c.repeatSize(n)
+	case ast.KindGroup:
+		total = slotsPerGroup + c.size(n.Subs[0])
+	}
+	return min(total, maxInsts)
+}
 
 func (c *compiler) node(n *ast.Node) error {
 	switch n.Kind {
@@ -231,6 +265,26 @@ func (c *compiler) repeat(n *ast.Node) error {
 			return err
 		}
 		return c.plus(sub, n.Lazy)
+	}
+}
+
+func (c *compiler) repeatSize(n *ast.Node) int {
+	body := c.size(n.Subs[0])
+	if first, end := groupSlots(n.Subs[0]); c.rules.ResetCaptures && first < end {
+		body++
+	}
+	guard := 0
+	if c.rules.RejectEmptyIterations {
+		guard = guardInsts
+	}
+	required := times(n.Lo, body)
+	switch {
+	case n.Hi >= 0:
+		return required + times(n.Hi-n.Lo, body+guard+1)
+	case !c.rules.RejectEmptyIterations && n.Lo > 0:
+		return required + 1
+	default:
+		return required + body + guard + branchInsts
 	}
 }
 
@@ -382,4 +436,13 @@ func groupSlots(n *ast.Node) (int, int) {
 		return 0, 0
 	}
 	return first, end
+}
+
+// times is count*each, but no more than maxInsts.
+func times(count, each int) int {
+	// The product could overflow.
+	if each > 0 && count > maxInsts/each {
+		return maxInsts
+	}
+	return count * each
 }

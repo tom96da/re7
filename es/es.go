@@ -19,12 +19,14 @@ const (
 	IgnoreCase Flag = 1 << iota // The i flag.
 	Multiline                   // The m flag.
 	DotAll                      // The s flag.
+	Unicode                     // The u flag.
 )
 
 const (
 	I = IgnoreCase
 	M = Multiline
 	S = DotAll
+	U = Unicode
 )
 
 func (f Flag) has(flag Flag) bool { return f&flag != 0 }
@@ -36,7 +38,7 @@ type flagLetter struct {
 
 // flagLetters is in ECMAScript's canonical order.
 func flagLetters() []flagLetter {
-	return []flagLetter{{IgnoreCase, 'i'}, {Multiline, 'm'}, {DotAll, 's'}}
+	return []flagLetter{{IgnoreCase, 'i'}, {Multiline, 'm'}, {DotAll, 's'}, {Unicode, 'u'}}
 }
 
 // Regexp is a compiled ECMAScript regular expression.
@@ -49,7 +51,7 @@ type Regexp struct {
 // Pattern is an ECMAScript expression for re7.Compile.
 func Pattern(expr string, flags ...Flag) re7.Pattern {
 	set := union(flags)
-	return parse.NewPattern(expr, spec(), options(set), uint32(set))
+	return parse.NewPattern(expr, spec(set.has(Unicode)), options(set), uint32(set))
 }
 
 // Compile is re7.Compile of a Pattern, with the result seen as ECMAScript.
@@ -73,7 +75,7 @@ func union(flags []Flag) Flag {
 // or false for any other.
 func From(re *re7.Regexp) (*Regexp, bool) {
 	definition, ok := parse.SpecOf(re.Pattern())
-	if !ok || definition != spec() {
+	if !ok || definition != lazySpec.Load() && definition != lazyUnicodeSpec.Load() {
 		return nil, false
 	}
 	flags := Flag(parse.SettingsOf(re.Pattern())) //nolint:gosec // NewPattern got it from a Flag
@@ -109,7 +111,7 @@ func ParseFlags(flags string) (Flag, error) {
 	for _, c := range flags {
 		flag, ok := flagOf(c)
 		switch {
-		case !ok && strings.ContainsRune("dguvy", c):
+		case !ok && strings.ContainsRune("dgvy", c):
 			return 0, &FlagError{Flags: flags, Msg: "flag " + string(c) + " is not supported yet", Err: re7.ErrUnsupported}
 		case !ok:
 			return 0, &FlagError{Flags: flags, Msg: "unknown flag " + string(c)}

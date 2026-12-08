@@ -6,6 +6,7 @@ package es
 import (
 	"strings"
 	"sync/atomic"
+	"unicode"
 	"unicode/utf16"
 
 	"github.com/tom96da/re7/internal/ast"
@@ -14,24 +15,30 @@ import (
 
 const (
 	controlMod = 32
+	hexBase    = 16
 	hexByteLen = 2
 	hexUnitLen = 4
 )
 
 //nolint:gochecknoglobals // not one for each call, whose allocation showed in the compile time
-var lazySpec atomic.Pointer[parse.Spec]
+var lazySpec, lazyUnicodeSpec atomic.Pointer[parse.Spec]
 
-func spec() *parse.Spec {
-	if known := lazySpec.Load(); known != nil {
+// Not an option of one Spec, because the u flag selects another grammar.
+func spec(unicodeMode bool) *parse.Spec {
+	cache := &lazySpec
+	if unicodeMode {
+		cache = &lazyUnicodeSpec
+	}
+	if known := cache.Load(); known != nil {
 		return known
 	}
-	// Not Store, because From knows the patterns of this package by the one Spec they all have.
-	lazySpec.CompareAndSwap(nil, newSpec())
-	return lazySpec.Load()
+	// Not Store, because From knows the patterns of this package by the Spec they have.
+	cache.CompareAndSwap(nil, newSpec(unicodeMode))
+	return cache.Load()
 }
 
-func newSpec() *parse.Spec {
-	return parse.NewSpec(parse.Spec{
+func newSpec(unicodeMode bool) *parse.Spec {
+	definition := parse.Spec{
 		Syntax: parse.Syntax{
 			GroupOpen: '(', GroupClose: ')', Alternate: '|',
 			Star: '*', Plus: '+', Quest: '?', Lazy: '?',
@@ -43,7 +50,13 @@ func newSpec() *parse.Spec {
 			LineTerminators: lineTerminatorRanges,
 		},
 		Rules: ast.Rules{ResetCaptures: true, RejectEmptyIterations: true, LineTerminators: lineTerminatorRanges()},
-	})
+	}
+	if unicodeMode {
+		definition.Syntax.Escape = strictEscape
+		definition.Syntax.Strict = true
+		definition.Rules.FoldedWordBoundary = true
+	}
+	return parse.NewSpec(definition)
 }
 
 func options(flags Flag) parse.Options {
@@ -62,7 +75,8 @@ func options(flags Flag) parse.Options {
 
 func modifier(c byte) (parse.Options, bool) {
 	flag, ok := flagOf(rune(c))
-	return options(flag), ok
+	option := options(flag)
+	return option, ok && option != 0
 }
 
 func extension(rest string) (parse.Extension, int) {
@@ -185,4 +199,98 @@ func unicodeEscape(c *parse.Cursor) (rune, error) {
 	}
 	c.Reset(saved)
 	return high, nil
+}
+
+// strictEscape is the escape of the u flag, which knows every byte so that none stands for itself
+// by default.
+func strictEscape(c byte, inClass bool) (parse.Escape, bool) {
+	if ranges, negate, ok := escapeSet(c); ok {
+		set := parse.Escape{Kind: parse.EscapeSet, Set: ranges, Negate: negate}
+		if c == 'w' || c == 'W' {
+			set.FoldSet = foldedWordRanges()
+		}
+		return set, true
+	}
+	if r, ok := controlCharacter(c); ok {
+		return parse.Escape{Kind: parse.EscapeRune, Rune: r}, true
+	}
+	switch c {
+	case '0':
+		return reader(strictNulEscape), true
+	case 'c':
+		return reader(strictControlEscape), true
+	case 'x':
+		return reader(strictByteEscape), true
+	case 'u':
+		return reader(codePointEscape), true
+	case '^', '$', '\\', '.', '*', '+', '?', '(', ')', '[', ']', '{', '}', '|', '/':
+		return parse.Escape{Kind: parse.EscapeRune, Rune: rune(c)}, true
+	case 'p', 'P':
+		return parse.Escape{Kind: parse.EscapeUnsupported, Name: "property escape"}, true
+	}
+	return strictPositional(c, inClass)
+}
+
+func strictPositional(c byte, inClass bool) (parse.Escape, bool) {
+	switch {
+	case inClass && c == 'b':
+		return parse.Escape{Kind: parse.EscapeRune, Rune: '\b'}, true
+	case inClass && c == '-':
+		return parse.Escape{Kind: parse.EscapeRune, Rune: '-'}, true
+	case !inClass:
+		if known, ok := positional(c); ok {
+			return known, true
+		}
+	}
+	return parse.Escape{Kind: parse.EscapeInvalid, Name: "invalid escape"}, true
+}
+
+func strictNulEscape(c *parse.Cursor) (rune, error) {
+	if next, ok := c.Peek(); ok && '0' <= next && next <= '9' {
+		return 0, c.Fail("invalid decimal escape") //nolint:wrapcheck // already a *re7.SyntaxError
+	}
+	return 0, nil
+}
+
+func strictControlEscape(c *parse.Cursor) (rune, error) {
+	if next, ok := c.Peek(); ok && isLetter(next) {
+		return c.Rune() % controlMod, nil
+	}
+	return 0, c.Fail("invalid control escape") //nolint:wrapcheck // already a *re7.SyntaxError
+}
+
+func strictByteEscape(c *parse.Cursor) (rune, error) {
+	if value, ok := c.Hex(hexByteLen); ok {
+		return value, nil
+	}
+	return 0, c.Fail("invalid hex escape") //nolint:wrapcheck // already a *re7.SyntaxError
+}
+
+func codePointEscape(c *parse.Cursor) (rune, error) {
+	if c.Eat("{") {
+		return bracedCodePoint(c)
+	}
+	start := c.Pos()
+	if _, ok := c.Hex(hexUnitLen); !ok {
+		return 0, c.Fail("invalid unicode escape") //nolint:wrapcheck // already a *re7.SyntaxError
+	}
+	c.Reset(start)
+	return unicodeEscape(c)
+}
+
+func bracedCodePoint(c *parse.Cursor) (rune, error) {
+	var value rune
+	digits := 0
+	for ; ; digits++ {
+		digit, ok := c.Hex(1)
+		if !ok {
+			break
+		}
+		// Not accumulated past the limit, which a long run of digits would overflow.
+		value = min(value*hexBase+digit, unicode.MaxRune+1)
+	}
+	if digits == 0 || value > unicode.MaxRune || !c.Eat("}") {
+		return 0, c.Fail("invalid unicode escape") //nolint:wrapcheck // already a *re7.SyntaxError
+	}
+	return value, nil
 }

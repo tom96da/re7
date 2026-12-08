@@ -27,6 +27,8 @@ const (
 	AssertEndLine
 	AssertWordBoundary
 	AssertNotWordBoundary
+	AssertFoldedWordBoundary    // The compiler chooses it by the rules, and no parser writes it.
+	AssertNotFoldedWordBoundary // As above.
 )
 
 type Range struct {
@@ -52,6 +54,8 @@ type Rules struct {
 	ResetCaptures         bool
 	RejectEmptyIterations bool    // Applies only past the minimum count.
 	LineTerminators       []Range // Empty means the newline alone.
+	// FoldedWordBoundary counts as a word character, where case is ignored, what has a case variant that is one.
+	FoldedWordBoundary bool
 }
 
 type Tree struct {

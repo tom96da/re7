@@ -38,7 +38,7 @@ func (p *parser) quantifier() (quantifier, bool, error) {
 	case tokenRepeatOpen:
 		return p.counted()
 	case tokenLiteral, tokenGroupOpen, tokenGroupClose, tokenAlternate, tokenBegin, tokenEnd, tokenAny,
-		tokenClass, tokenEscape:
+		tokenClass, tokenEscape, tokenBare:
 	}
 	return quantifier{}, false, nil
 }

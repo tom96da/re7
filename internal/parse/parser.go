@@ -89,7 +89,7 @@ func (p *parser) term(depth int) (*ast.Node, error) {
 	if err != nil {
 		return nil, err
 	}
-	if atom.Kind == ast.KindRune || atom.Kind == ast.KindClass {
+	if atom.Kind == ast.KindRune || atom.Kind == ast.KindClass || atom.Kind == ast.KindAssert {
 		atom.Fold = p.options.has(FoldCase)
 	}
 	q, ok, err := p.quantifier()
@@ -129,6 +129,11 @@ func (p *parser) atom(depth int) (*ast.Node, error) {
 		if p.atBraces() {
 			return nil, p.Fail("nothing to repeat")
 		}
+		if p.syntax.Strict {
+			return nil, p.Fail("incomplete quantifier")
+		}
+	case tokenBare:
+		return nil, p.Fail("lone closing bracket")
 	case tokenLiteral, tokenGroupClose, tokenAlternate:
 	}
 	return &ast.Node{Kind: ast.KindRune, Rune: p.Rune()}, nil

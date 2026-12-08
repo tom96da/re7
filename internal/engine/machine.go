@@ -4,6 +4,7 @@
 package engine
 
 import (
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/tom96da/re7/internal/ast"
@@ -179,6 +180,30 @@ func check[T Unit](a ast.Assertion, terminators *Set, s []T, pos int) bool {
 		return wordBefore(s, pos) != wordAfter(s, pos)
 	case ast.AssertNotWordBoundary:
 		return wordBefore(s, pos) == wordAfter(s, pos)
+	case ast.AssertFoldedWordBoundary:
+		return foldedWordBefore(s, pos) != foldedWordAfter(s, pos)
+	case ast.AssertNotFoldedWordBoundary:
+		return foldedWordBefore(s, pos) == foldedWordAfter(s, pos)
+	}
+	return false
+}
+
+// Not wordBefore, which looks at one unit, because the variants of a word character may need several.
+func foldedWordBefore[T Unit](s []T, pos int) bool { return pos > 0 && isFoldedWord(last(s, pos)) }
+
+func foldedWordAfter[T Unit](s []T, pos int) bool {
+	r, width := next(s, pos)
+	return width > 0 && isFoldedWord(r)
+}
+
+func isFoldedWord(r rune) bool {
+	if isWord(r) {
+		return true
+	}
+	for f := unicode.SimpleFold(r); f != r; f = unicode.SimpleFold(f) {
+		if isWord(f) {
+			return true
+		}
 	}
 	return false
 }

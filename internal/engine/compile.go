@@ -107,6 +107,18 @@ func Compile(tree *ast.Tree, rules ast.Rules) (*Prog, error) {
 	return c.prog, nil
 }
 
+// Not a flag that the machine reads at each boundary, which slowed matching without the u flag.
+func (c *compiler) assertion(n *ast.Node) ast.Assertion {
+	folded := n.Fold && c.rules.FoldedWordBoundary
+	switch {
+	case folded && n.Assert == ast.AssertWordBoundary:
+		return ast.AssertFoldedWordBoundary
+	case folded && n.Assert == ast.AssertNotWordBoundary:
+		return ast.AssertNotFoldedWordBoundary
+	}
+	return n.Assert
+}
+
 func (c *compiler) lineTerminators() int {
 	if c.terminators < 0 {
 		ranges := c.rules.LineTerminators
@@ -141,7 +153,7 @@ func (c *compiler) node(n *ast.Node) error {
 		c.prog.Sets = append(c.prog.Sets, Set{Ranges: n.Ranges, Negate: n.Negate, Fold: n.Fold})
 		c.emit(Inst{Op: OpClass, Arg: len(c.prog.Sets) - 1})
 	case ast.KindAssert:
-		c.emit(Inst{Op: OpAssert, Assert: n.Assert, Arg: c.lineTerminators()})
+		c.emit(Inst{Op: OpAssert, Assert: c.assertion(n), Arg: c.lineTerminators()})
 	case ast.KindConcat:
 		return c.concat(n.Subs)
 	case ast.KindAlt:

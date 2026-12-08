@@ -25,6 +25,8 @@ type Syntax struct {
 	RepeatOpen, RepeatClose byte
 	GroupExtension          byte // Follows GroupOpen to start an extension.
 
+	Strict bool // Brackets and braces do not stand for themselves, and a class escape ends no range.
+
 	// Escape tells what the byte after a backslash stands for. A byte it does not know stands for
 	// the character it starts. NewSpec asks about every byte once, so the answers must not vary.
 	Escape func(c byte, inClass bool) (Escape, bool)
@@ -55,6 +57,7 @@ const (
 	tokenAny
 	tokenClass
 	tokenEscape
+	tokenBare // A closing bracket or brace that a Strict syntax does not take as a character.
 )
 
 // EscapeKind tells which field of an Escape applies.
@@ -66,6 +69,7 @@ const (
 	EscapeAssert
 	EscapeRead
 	EscapeUnsupported
+	EscapeInvalid
 )
 
 type Escape struct {
@@ -73,9 +77,11 @@ type Escape struct {
 	Rune   rune
 	Set    []ast.Range
 	Negate bool
-	Assert ast.Assertion
-	Read   func(c *Cursor) (rune, error) // Called just after the letter of the escape.
-	Name   string                        // What is not supported.
+	// FoldSet, when not nil, takes the place of Set while case is ignored.
+	FoldSet []ast.Range
+	Assert  ast.Assertion
+	Read    func(c *Cursor) (rune, error) // Called just after the letter of the escape.
+	Name    string                        // What is not supported or not valid.
 }
 
 // Extension is the zero value for what is not an extension.
@@ -102,6 +108,9 @@ func NewSpec(spec Spec) *Spec {
 		if b != 0 {
 			s.table[b] = t
 		}
+	}
+	if s.Strict {
+		s.table[']'], s.table[s.RepeatClose] = tokenBare, tokenBare
 	}
 	// Not asked while parsing, because the call and the copy showed in the compile time.
 	for inClass := range s.escapes {

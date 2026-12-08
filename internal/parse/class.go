@@ -57,6 +57,9 @@ func (p *parser) classRange(first classItem) ([]ast.Range, error) {
 		return nil, err
 	}
 	if first.isSet || last.isSet {
+		if p.syntax.Strict {
+			return nil, p.Fail("class escape in a range")
+		}
 		out := append(slices.Clone(first.ranges()), ast.Range{Lo: '-', Hi: '-'})
 		return append(out, last.ranges()...), nil
 	}
@@ -80,13 +83,15 @@ func (p *parser) classAtom() (classItem, error) {
 	switch escape.Kind {
 	case EscapeSet:
 		if escape.Negate {
-			return classItem{set: complement(escape.Set), isSet: true}, nil
+			return classItem{set: complement(p.setOf(escape)), isSet: true}, nil
 		}
-		return classItem{set: escape.Set, isSet: true}, nil
+		return classItem{set: p.setOf(escape), isSet: true}, nil
 	case EscapeRune:
 		return classItem{r: escape.Rune}, nil
 	case EscapeUnsupported:
 		return classItem{}, p.Unsupported(escape.Name)
+	case EscapeInvalid:
+		return classItem{}, p.Fail(escape.Name)
 	case EscapeRead:
 		r, err := p.read(escape)
 		return classItem{r: r}, err
@@ -107,13 +112,15 @@ func (p *parser) escape() (*ast.Node, error) {
 	switch escape.Kind {
 	case EscapeSet:
 		// The nodes share the ranges, which nothing changes.
-		return &ast.Node{Kind: ast.KindClass, Ranges: escape.Set, Negate: escape.Negate}, nil
+		return &ast.Node{Kind: ast.KindClass, Ranges: p.setOf(escape), Negate: escape.Negate}, nil
 	case EscapeAssert:
 		return &ast.Node{Kind: ast.KindAssert, Assert: escape.Assert}, nil
 	case EscapeRune:
 		return &ast.Node{Kind: ast.KindRune, Rune: escape.Rune}, nil
 	case EscapeUnsupported:
 		return nil, p.Unsupported(escape.Name)
+	case EscapeInvalid:
+		return nil, p.Fail(escape.Name)
 	case EscapeRead:
 		r, err := p.read(escape)
 		if err != nil {
@@ -132,14 +139,21 @@ func (p *parser) read(escape *Escape) (rune, error) {
 	return r, err
 }
 
+func (p *parser) setOf(escape *Escape) []ast.Range {
+	if escape.FoldSet != nil && p.options.has(FoldCase) {
+		return escape.FoldSet
+	}
+	return escape.Set
+}
+
 // lookUp returns nil for a character that stands for itself.
 func (p *parser) lookUp(inClass int) (*Escape, error) {
 	if p.pos >= len(p.src) {
 		return nil, p.Fail(`\ at end of pattern`)
 	}
 	escape := p.syntax.escapes[inClass][p.src[p.pos]]
-	// An unsupported escape is not stepped over, so that the error points at it.
-	if escape != nil && escape.Kind != EscapeUnsupported {
+	// A rejected escape is not stepped over, so that the error points at it.
+	if escape != nil && escape.Kind != EscapeUnsupported && escape.Kind != EscapeInvalid {
 		p.pos++
 	}
 	return escape, nil

@@ -11,6 +11,11 @@ func wordRanges() []ast.Range {
 	return []ast.Range{{Lo: '0', Hi: '9'}, {Lo: 'A', Hi: 'Z'}, {Lo: '_', Hi: '_'}, {Lo: 'a', Hi: 'z'}}
 }
 
+// foldedWordRanges adds the characters that are word characters only by a case variant.
+func foldedWordRanges() []ast.Range {
+	return append(wordRanges(), ast.Range{Lo: '\u017f', Hi: '\u017f'}, ast.Range{Lo: '\u212a', Hi: '\u212a'})
+}
+
 // spaceRanges is ECMAScript's WhiteSpace and LineTerminator.
 func spaceRanges() []ast.Range {
 	return []ast.Range{

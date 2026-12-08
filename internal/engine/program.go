@@ -4,7 +4,6 @@
 package engine
 
 import (
-	"slices"
 	"sync"
 	"unsafe"
 )
@@ -33,24 +32,32 @@ func Match[T Unit](p *Program, s []T) bool {
 	return ok
 }
 
-// Index returns the start and end of the leftmost match at from or later, or nil.
-func Index[T Unit](p *Program, s []T, from int) []int {
-	m := p.acquire()
-	defer p.pool.Put(m)
-	if !Exec(p.prog, m, s, from) {
-		return nil
-	}
-	return slices.Clone(m.Caps()[:slotsPerGroup])
+// AppendSubmatchIndex appends to dst the start and end of the leftmost match at from or later and of
+// each group, and reports whether there is a match. Without one dst is returned as it was.
+func AppendSubmatchIndex[T Unit](dst []int, p *Program, s []T, from int) ([]int, bool) {
+	return appendCaps(dst, p, s, from, slotsPerGroup*(p.prog.NumGroups+1))
 }
 
-// SubmatchIndex is Index with the positions of each group after those of the match.
+// SubmatchIndex returns the start and end of the leftmost match at from or later and of each group,
+// or nil.
 func SubmatchIndex[T Unit](p *Program, s []T, from int) []int {
+	out, _ := appendCaps(nil, p, s, from, slotsPerGroup*(p.prog.NumGroups+1))
+	return out
+}
+
+// Index returns the start and end of the leftmost match at from or later, or nil.
+func Index[T Unit](p *Program, s []T, from int) []int {
+	out, _ := appendCaps(nil, p, s, from, slotsPerGroup)
+	return out
+}
+
+func appendCaps[T Unit](dst []int, p *Program, s []T, from, n int) ([]int, bool) {
 	m := p.acquire()
 	defer p.pool.Put(m)
 	if !Exec(p.prog, m, s, from) {
-		return nil
+		return dst, false
 	}
-	return slices.Clone(m.Caps())
+	return append(dst, m.Caps()[:n]...), true
 }
 
 // Bytes reads s as bytes without copying it.

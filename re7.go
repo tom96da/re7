@@ -76,24 +76,26 @@ func (re *Regexp) FindStringIndex(s string) []int {
 	return engine.Index(&re.program, engine.Bytes(s), 0)
 }
 
-// FindStringSubmatchIndex returns the start and end of the leftmost match and of each capturing group,
-// as pairs, with -1 for a group that did not take part. It returns nil when there is no match.
+// FindStringSubmatchIndex returns start and end pairs of the match and groups in s, -1 for an unused group,
+// or nil.
 func (re *Regexp) FindStringSubmatchIndex(s string) []int {
 	return engine.SubmatchIndex(&re.program, engine.Bytes(s), 0)
 }
 
-// MatchLatin1 is MatchString for Latin-1 text.
+// MatchLatin1 reports whether b, read as Latin-1, contains a match anywhere.
 func (re *Regexp) MatchLatin1(b []byte) bool { return engine.Match(&re.program, engine.Latin1Units(b)) }
 
-// FindLatin1SubmatchIndex is FindStringSubmatchIndex for Latin-1 text.
+// FindLatin1SubmatchIndex returns start and end pairs of the match and groups in b, read as Latin-1,
+// -1 for an unused group, or nil.
 func (re *Regexp) FindLatin1SubmatchIndex(b []byte) []int {
 	return engine.SubmatchIndex(&re.program, engine.Latin1Units(b), 0)
 }
 
-// MatchUTF16 is MatchString for UTF-16 text, in which a surrogate pair is read as one code point.
+// MatchUTF16 reports whether u contains a match anywhere, reading a surrogate pair as one code point.
 func (re *Regexp) MatchUTF16(u []uint16) bool { return engine.Match(&re.program, u) }
 
-// FindUTF16SubmatchIndex is FindStringSubmatchIndex for UTF-16 text, with positions in code units.
+// FindUTF16SubmatchIndex returns start and end pairs, in code units, of the match and groups in u,
+// -1 for an unused group, or nil.
 func (re *Regexp) FindUTF16SubmatchIndex(u []uint16) []int {
 	return engine.SubmatchIndex(&re.program, u, 0)
 }

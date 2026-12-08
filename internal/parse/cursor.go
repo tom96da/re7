@@ -66,7 +66,7 @@ func (c *Cursor) Fail(msg string) error {
 	return &SyntaxError{Pattern: c.src, Offset: c.pos, Msg: msg}
 }
 
-// Unsupported is Fail for something the dialect has and re7 does not implement yet.
+// Unsupported returns a *SyntaxError for something the dialect has and re7 does not implement yet.
 func (c *Cursor) Unsupported(what string) error {
 	return &SyntaxError{Pattern: c.src, Offset: c.pos, Msg: what + " is not supported yet", Err: ErrUnsupported}
 }

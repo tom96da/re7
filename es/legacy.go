@@ -12,7 +12,7 @@ import (
 const (
 	decimalBase = 10
 	octalBase   = 8
-	// Not the number as written, which could overflow while it is read.
+	// The number as written could overflow while it is read.
 	maxReference = 1 << 30
 )
 
@@ -24,7 +24,7 @@ func decimalEscape(c *parse.Cursor) (rune, error) {
 	for next, ok := c.Peek(); ok && isDigit(next); next, ok = c.Peek() {
 		number = min(number*decimalBase+int(c.Rune()-'0'), maxReference)
 	}
-	if number <= c.Count(countGroups) {
+	if number <= c.Count(summarize)>>1 {
 		c.Reset(start)
 		return 0, c.Unsupported("back reference") //nolint:wrapcheck // already a *re7.SyntaxError
 	}
@@ -39,7 +39,7 @@ func octalEscape(c *parse.Cursor) (rune, error) {
 	if value >= '0'+octalBase {
 		return value, nil
 	}
-	// Not three digits after 4 to 7, which would go past one byte.
+	// Three digits after 4 to 7 would go past one byte.
 	more := 1
 	if value <= '3' {
 		more = 2
@@ -62,8 +62,21 @@ func classControlEscape(c *parse.Cursor) (rune, error) {
 
 func isDigit(c byte) bool { return '0' <= c && c <= '9' }
 
-func countGroups(expr string) int {
-	groups, inClass := 0, false
+// summarize returns twice the number of capturing groups, plus one if any of them is named.
+func summarize(expr string) int {
+	groups, named := 0, 0
+	eachGroup(expr, func(name int) {
+		groups++
+		if name > 0 {
+			named = 1
+		}
+	})
+	return groups<<1 | named
+}
+
+// eachGroup calls yield for each capturing group with the offset of its name, or 0 if it has none.
+func eachGroup(expr string, yield func(name int)) {
+	inClass := false
 	for i := 0; i < len(expr); i++ {
 		switch expr[i] {
 		case '\\':
@@ -73,18 +86,37 @@ func countGroups(expr string) int {
 		case ']':
 			inClass = false
 		case '(':
-			if !inClass && captures(expr[i+1:]) {
-				groups++
+			if !inClass {
+				yieldIfCaptures(expr, i+1, yield)
 			}
 		}
 	}
-	return groups
 }
 
-// captures reports whether the group that opens just before rest has a number.
-func captures(rest string) bool {
-	if !strings.HasPrefix(rest, "?") {
-		return true
+// yieldIfCaptures takes the offset just after the ( of a group.
+func yieldIfCaptures(expr string, at int, yield func(name int)) {
+	rest := expr[at:]
+	switch {
+	case !strings.HasPrefix(rest, "?"):
+		yield(0)
+	case strings.HasPrefix(rest, "?<") && !strings.HasPrefix(rest, "?<=") && !strings.HasPrefix(rest, "?<!"):
+		yield(at + len("?<"))
 	}
-	return strings.HasPrefix(rest, "?<") && !strings.HasPrefix(rest, "?<=") && !strings.HasPrefix(rest, "?<!")
+}
+
+// namedReference reads what follows \k, which is the letter itself in a pattern that names no group.
+func namedReference(c *parse.Cursor) (rune, error) {
+	if c.Count(summarize)&1 == 0 {
+		return 'k', nil
+	}
+	return strictNamedReference(c)
+}
+
+// classLetterK reads \k in a class, which a pattern that names a group does not allow.
+func classLetterK(c *parse.Cursor) (rune, error) {
+	if c.Count(summarize)&1 == 0 {
+		return 'k', nil
+	}
+	c.Reset(c.Pos() - 1)
+	return 0, c.Fail("invalid escape") //nolint:wrapcheck // already a *re7.SyntaxError
 }

@@ -6,10 +6,11 @@ package parse
 import "github.com/tom96da/re7/internal/ast"
 
 func (p *parser) group(depth int) (*ast.Node, error) {
-	index := 0
+	var index int
 	outer := p.options
 	if p.eatByte(p.syntax.GroupExtension) {
-		if err := p.extension(); err != nil {
+		var err error
+		if index, err = p.extension(); err != nil {
 			return nil, err
 		}
 	} else {
@@ -31,16 +32,19 @@ func (p *parser) group(depth int) (*ast.Node, error) {
 	return &ast.Node{Kind: ast.KindGroup, Subs: []*ast.Node{body}, Index: index}, nil
 }
 
-func (p *parser) extension() error {
+// extension reads what opens an extended group, and returns the number of the group if it has one.
+func (p *parser) extension() (int, error) {
 	extension, width := p.syntax.Extension(p.src[p.pos:])
 	p.pos += width
 	switch {
 	case extension.NonCapturing:
-		return nil
+		return 0, nil
+	case extension.Named:
+		return p.namedGroup()
 	case extension.Unsupported != "":
-		return p.Unsupported(extension.Unsupported)
+		return 0, p.Unsupported(extension.Unsupported)
 	}
-	return p.modifiers()
+	return 0, p.modifiers()
 }
 
 // modifiers reads an inline modifier up to the colon and changes the options in effect.

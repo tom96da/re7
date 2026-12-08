@@ -6,6 +6,7 @@ package re7
 import (
 	"errors"
 	"fmt"
+	"slices"
 
 	// For the engine's code compiled in this package to inline them.
 	_ "unicode/utf16"
@@ -49,7 +50,7 @@ func build(pattern Pattern) (*Regexp, error) {
 	if err != nil {
 		return nil, err //nolint:wrapcheck // the parser's error already names the pattern
 	}
-	prog, err := engine.Compile(tree, spec.Rules)
+	prog, err := engine.Compile(&tree, spec.Rules)
 	if errors.Is(err, engine.ErrTooLarge) {
 		return nil, fmt.Errorf("re7: compile %q: %w", pattern, ErrTooLarge)
 	}
@@ -71,6 +72,24 @@ func (re *Regexp) Program() *engine.Program { return &re.program }
 
 // NumSubexp returns the number of capturing groups, not counting group 0.
 func (re *Regexp) NumSubexp() int { return engine.NumGroups(&re.program) }
+
+// SubexpNames is indexed by group number, with "" for group 0 and for unnamed groups.
+func (re *Regexp) SubexpNames() []string {
+	names := engine.Names(&re.program)
+	if names == nil {
+		return make([]string, re.NumSubexp()+1)
+	}
+	// What the caller changes does not reach other users of re.
+	return slices.Clone(names)
+}
+
+// SubexpIndex returns the number of the first group with the name, or -1.
+func (re *Regexp) SubexpIndex(name string) int {
+	if name == "" {
+		return -1
+	}
+	return slices.Index(engine.Names(&re.program), name)
+}
 
 // MatchString reports whether s contains a match anywhere.
 func (re *Regexp) MatchString(s string) bool { return engine.Match(&re.program, engine.Bytes(s)) }

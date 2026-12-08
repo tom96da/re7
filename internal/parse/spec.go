@@ -18,7 +18,7 @@ func (o Options) has(option Options) bool { return o&option != 0 }
 
 // Syntax is how a dialect writes patterns. A zero token means the dialect has no such thing.
 type Syntax struct {
-	// Not strings, which the table of tokens cannot look up.
+	// The table of tokens cannot look up strings.
 	GroupOpen, GroupClose   byte
 	Alternate               byte
 	Star, Plus, Quest, Lazy byte
@@ -32,6 +32,9 @@ type Syntax struct {
 	Escape func(c byte, inClass bool) (Escape, bool)
 	// Extension matches what follows GroupExtension at the start of rest and returns its length.
 	Extension func(rest string) (Extension, int)
+	// GroupName reads the name of a group and what ends it, from after what opens it.
+	GroupName   func(c *Cursor) (string, error)
+	UniqueNames bool // A name is used again only in another alternative.
 	// Modifier is the option that a letter of an inline modifier stands for.
 	Modifier func(c byte) (Options, bool)
 	// LineTerminators are what the any-character token does not match without DotAll.
@@ -82,8 +85,8 @@ type Escape struct {
 	FoldSet []ast.Range
 	Assert  ast.Assertion
 	Read    func(c *Cursor) (rune, error) // Called just after the letter of the escape.
-	// ReadSet is Read for a set. A negated set is to be returned complemented, because negating the class
-	// would complement it after case is ignored, not before.
+	// A negated set is to be returned complemented, as negating the class would come after case is
+	// ignored.
 	ReadSet func(c *Cursor) ([]ast.Range, error)
 	Name    string // What is not supported or not valid.
 }
@@ -91,6 +94,7 @@ type Escape struct {
 // Extension is the zero value for what is not an extension.
 type Extension struct {
 	NonCapturing bool
+	Named        bool
 	Unsupported  string
 }
 
@@ -116,7 +120,7 @@ func NewSpec(spec Spec) *Spec {
 	if s.Strict {
 		s.table[']'], s.table[s.RepeatClose] = tokenBare, tokenBare
 	}
-	// Not asked while parsing, because the call and the copy showed in the compile time.
+	// A call and a copy for each escape while parsing showed in the compile time.
 	for inClass := range s.escapes {
 		for b := range s.escapes[inClass] {
 			if escape, known := s.Escape(byte(b), inClass == 1); known {

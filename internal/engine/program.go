@@ -9,20 +9,27 @@ import (
 )
 
 // Program is a compiled pattern ready to be searched with, and safe for concurrent use. It has no
-// exported field or method, because the root package hands it out and a user can do nothing with it.
+// exported field or method, as a user outside the module can do nothing with it.
 type Program struct {
 	prog *Prog
 	pool sync.Pool // Pool of *Machine, so that matching does not allocate.
 }
 
-// Init fills p in place. Not a function that returns a Program, which would need an allocation of its own.
+// Init fills p in place. A Program returned by value would need an allocation of its own.
 func Init(p *Program, prog *Prog) { p.prog = prog }
 
 // NumGroups does not count group 0.
 func NumGroups(p *Program) int { return p.prog.NumGroups }
 
-// Not functions that choose by the encoding at run time, which would link the code of all of them
-// into a program that uses one.
+// Names returns the names by group number, which are not to be changed, or nil if no group is named.
+func Names(p *Program) []string {
+	if p.prog.names == nil {
+		return nil
+	}
+	return *p.prog.names
+}
+
+// A choice of the encoding at run time would link the code of every encoding into each program.
 
 // Match reports whether s contains a match anywhere.
 func Match[T Unit](p *Program, s []T) bool {
@@ -62,13 +69,13 @@ func appendCaps[T Unit](dst []int, p *Program, s []T, from, n int) ([]int, bool)
 
 // Bytes reads s as bytes without copying it.
 func Bytes(s string) []byte {
-	// Not a copy, which would allocate. Matching neither changes nor keeps its input.
+	// A copy would allocate, and matching neither changes nor keeps its input.
 	return unsafe.Slice(unsafe.StringData(s), len(s)) //nolint:gosec // the bytes are only read
 }
 
 // Latin1Units reads b as Latin-1 without copying it.
 func Latin1Units(b []byte) []Latin1 {
-	// Not a copy, which would allocate. The two types have the same layout.
+	// A copy would allocate, and the two types have the same layout.
 	return *(*[]Latin1)(unsafe.Pointer(&b)) //nolint:gosec // the bytes are only read
 }
 

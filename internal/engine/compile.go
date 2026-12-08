@@ -65,6 +65,7 @@ type Prog struct {
 	Sets      []Set
 	NumGroups int
 	numRegs   int
+	names     *[]string // Nil if no group is named. A pointer keeps a Prog in its allocation size.
 	codeUnits bool
 }
 
@@ -111,6 +112,10 @@ type compiler struct {
 func Compile(tree *ast.Tree, rules ast.Rules) (*Prog, error) {
 	prog := &Prog{NumGroups: tree.NumGroups, codeUnits: rules.CodeUnits}
 	c := &compiler{prog: prog, rules: rules, terminators: -1}
+	if tree.Names != nil {
+		names := tree.Names
+		prog.names = &names
+	}
 	// A list that grows allocates many times and throws most of it away.
 	prog.Insts = make([]Inst, 0, c.size(tree.Root)+frameInsts)
 	root := tree.Root
@@ -128,7 +133,7 @@ func Compile(tree *ast.Tree, rules ast.Rules) (*Prog, error) {
 	return c.prog, nil
 }
 
-// Not a flag that the machine reads at each boundary, which slowed matching without the u flag.
+// A flag that the machine reads at each boundary slowed matching without the u flag.
 func (c *compiler) assertion(n *ast.Node) ast.Assertion {
 	folded := n.Fold && c.rules.FoldedWordBoundary
 	switch {

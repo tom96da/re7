@@ -60,7 +60,7 @@ type Rules struct {
 	FoldedWordBoundary bool
 	// Nil means simple case folding, and what it maps together are simple case variants.
 	Canonicalize func(r rune) rune
-	// Not found while compiling, because finding takes a pass over every cased character.
+	// Finding them takes a pass over every cased character, which only some patterns need.
 	Irregular func() *Irregular
 }
 
@@ -79,4 +79,6 @@ type Linked struct {
 type Tree struct {
 	Root      *Node
 	NumGroups int // Does not count group 0.
+	// By group number with "" for a group without a name, or nil if no group has one.
+	Names []string
 }

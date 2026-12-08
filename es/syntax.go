@@ -23,7 +23,7 @@ const (
 //nolint:gochecknoglobals // not one for each call, whose allocation showed in the compile time
 var lazySpec, lazyUnicodeSpec atomic.Pointer[parse.Spec]
 
-// Not an option of one Spec, because the u flag selects another grammar.
+// The u flag selects another grammar, so it cannot be an option of one Spec.
 func spec(unicodeMode bool) *parse.Spec {
 	cache := &lazySpec
 	if unicodeMode {
@@ -32,7 +32,7 @@ func spec(unicodeMode bool) *parse.Spec {
 	if known := cache.Load(); known != nil {
 		return known
 	}
-	// Not Store, because From knows the patterns of this package by the Spec they have.
+	// From knows the patterns of this package by their Spec, so the first one stored stays.
 	cache.CompareAndSwap(nil, newSpec(unicodeMode))
 	return cache.Load()
 }
@@ -47,6 +47,8 @@ func newSpec(unicodeMode bool) *parse.Spec {
 			GroupExtension:  '?',
 			Escape:          escape,
 			Extension:       extension,
+			GroupName:       groupName,
+			UniqueNames:     true,
 			Modifier:        modifier,
 			LineTerminators: terminators,
 		},
@@ -84,14 +86,16 @@ func modifier(c byte) (parse.Options, bool) {
 }
 
 func extension(rest string) (parse.Extension, int) {
-	if strings.HasPrefix(rest, ":") {
+	switch {
+	case strings.HasPrefix(rest, ":"):
 		return parse.Extension{NonCapturing: true}, 1
+	case strings.HasPrefix(rest, "<") && !strings.HasPrefix(rest, "<=") && !strings.HasPrefix(rest, "<!"):
+		return parse.Extension{Named: true}, 1
 	}
 	// The longer prefixes come first.
 	for _, known := range []struct{ prefix, name string }{
 		{"<=", "lookbehind"},
 		{"<!", "lookbehind"},
-		{"<", "named group"},
 		{"=", "lookahead"},
 		{"!", "lookahead"},
 	} {
@@ -129,6 +133,8 @@ func classEscape(c byte) (parse.Escape, bool) {
 		return parse.Escape{Kind: parse.EscapeRune, Rune: '\b'}, true
 	case c == 'c':
 		return reader(classControlEscape), true
+	case c == 'k':
+		return reader(classLetterK), true
 	case '1' <= c && c <= '7':
 		return reader(octalEscape), true
 	}
@@ -142,8 +148,7 @@ func atomEscape(c byte) (parse.Escape, bool) {
 	case '1' <= c && c <= '9':
 		return reader(decimalEscape), true
 	case c == 'k':
-		// Not a reference, because a pattern that names a group is rejected as a whole.
-		return parse.Escape{}, false
+		return reader(namedReference), true
 	}
 	return positional(c)
 }
@@ -157,7 +162,7 @@ func positional(c byte) (parse.Escape, bool) {
 	case '1' <= c && c <= '9':
 		return parse.Escape{Kind: parse.EscapeUnsupported, Name: "back reference"}, true
 	case c == 'k':
-		return parse.Escape{Kind: parse.EscapeUnsupported, Name: "named back reference"}, true
+		return reader(strictNamedReference), true
 	}
 	return parse.Escape{}, false
 }
@@ -310,7 +315,7 @@ func bracedCodePoint(c *parse.Cursor) (rune, error) {
 		if !ok {
 			break
 		}
-		// Not accumulated past the limit, which a long run of digits would overflow.
+		// A long run of digits would overflow a value accumulated past the limit.
 		value = min(value*hexBase+digit, unicode.MaxRune+1)
 	}
 	if digits == 0 || value > unicode.MaxRune || !c.Eat("}") {

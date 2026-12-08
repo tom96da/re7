@@ -14,22 +14,24 @@ type parser struct {
 	syntax  *Syntax
 	options Options // In effect at the cursor.
 	groups  int
+	names   *naming
 }
 
 // Parse returns a *SyntaxError for an expression that the dialect does not allow. The Pattern is not
 // the zero one.
-func Parse(pattern Pattern) (*ast.Tree, error) {
+// A pointer to the tree would be one more allocation for each pattern.
+func Parse(pattern Pattern) (ast.Tree, error) {
 	syntax := &pattern.spec.Syntax
 	cursor := Cursor{src: pattern.expr, codeUnits: pattern.spec.Rules.CodeUnits}
 	p := &parser{Cursor: cursor, syntax: syntax, options: pattern.options}
 	root, err := p.alternation(0)
 	if err != nil {
-		return nil, err
+		return ast.Tree{}, err
 	}
 	if p.pos < len(p.src) {
-		return nil, p.Fail("unmatched '" + string(rune(syntax.GroupClose)) + "'")
+		return ast.Tree{}, p.Fail("unmatched '" + string(rune(syntax.GroupClose)) + "'")
 	}
-	return &ast.Tree{Root: root, NumGroups: p.groups}, nil
+	return ast.Tree{Root: root, NumGroups: p.groups, Names: p.byGroup()}, nil
 }
 
 // next returns the token at the cursor, which is not at the end.
@@ -47,7 +49,9 @@ func (p *parser) alternation(depth int) (*ast.Node, error) {
 	if depth > maxDepth {
 		return nil, p.Fail("pattern is nested too deeply")
 	}
+	mark := p.names.mark()
 	var alts []*ast.Node
+	var aside []string
 	for {
 		n, err := p.concatenation(depth)
 		if err != nil {
@@ -57,6 +61,11 @@ func (p *parser) alternation(depth int) (*ast.Node, error) {
 		if !p.eatByte(p.syntax.Alternate) {
 			break
 		}
+		// The names of one alternative are free in the next.
+		aside = p.names.leave(mark, aside)
+	}
+	if len(aside) > 0 {
+		p.names.enter(aside...)
 	}
 	if len(alts) == 1 {
 		return alts[0], nil

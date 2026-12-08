@@ -24,7 +24,7 @@ type Cursor struct {
 
 // Count returns what of reports for the whole pattern, calling it only the first time.
 func (c *Cursor) Count(of func(pattern string) int) int {
-	// Not called every time, which would take quadratic time for a pattern that is full of escapes.
+	// Calling each time takes quadratic time for a pattern full of escapes.
 	if !c.counted {
 		c.count, c.counted = of(c.src), true
 	}
@@ -53,10 +53,18 @@ func (c *Cursor) Rune() rune {
 	if c.codeUnits && c.src[c.pos] >= utf8.RuneSelf {
 		return c.codeUnit()
 	}
+	return c.CodePoint()
+}
+
+// CodePoint reads the next code point, even where a character is a code unit.
+func (c *Cursor) CodePoint() rune {
 	r, width := utf8.DecodeRuneInString(c.src[c.pos:])
 	c.pos += width
 	return r
 }
+
+// Source is the whole pattern.
+func (c *Cursor) Source() string { return c.src }
 
 // Pos is the byte offset to be given back to Reset.
 func (c *Cursor) Pos() int { return c.pos }

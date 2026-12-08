@@ -16,6 +16,7 @@ type parser struct {
 	groups  int
 	names   *naming
 	refs    []pending
+	lent    *Cursor
 }
 
 // Parse returns a *SyntaxError for an expression that the dialect does not allow. The Pattern is not
@@ -32,11 +33,20 @@ func Parse(pattern Pattern) (ast.Tree, error) {
 	if p.pos < len(p.src) {
 		return ast.Tree{}, p.Fail("unmatched '" + string(rune(syntax.GroupClose)) + "'")
 	}
-	names := p.byGroup()
-	if err := p.resolve(names); err != nil {
+	if err := p.resolve(); err != nil {
 		return ast.Tree{}, err
 	}
-	return ast.Tree{Root: root, NumGroups: p.groups, Names: names}, nil
+	return ast.Tree{Root: root, NumGroups: p.groups, Names: p.byGroup()}, nil
+}
+
+// lend returns a copy of the cursor for a dialect to read with, to be copied back.
+// Keeps the whole parser from moving to the heap, with one allocation for all that a dialect reads.
+func (p *parser) lend() *Cursor {
+	if p.lent == nil {
+		p.lent = new(Cursor)
+	}
+	*p.lent = p.Cursor
+	return p.lent
 }
 
 // next returns the token at the cursor, which is not at the end.

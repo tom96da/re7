@@ -63,6 +63,8 @@ func (c *Cursor) CodePoint() rune {
 	return r
 }
 
+func (c *Cursor) Since(start int) string { return c.src[start:c.pos] }
+
 // Pos is the byte offset to be given back to Reset.
 func (c *Cursor) Pos() int { return c.pos }
 

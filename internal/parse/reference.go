@@ -12,17 +12,11 @@ type pending struct {
 	offset int
 }
 
-type namedGroups struct {
-	first      int
-	duplicated bool
-}
-
 func (p *parser) reference(escape *Escape) (*ast.Node, error) {
 	offset := p.pos - 1
-	// Keeps the whole parser from moving to the heap.
-	cursor := p.Cursor
-	reference, err := escape.ReadReference(&cursor)
-	p.Cursor = cursor
+	cursor := p.lend()
+	reference, err := escape.ReadReference(cursor)
+	p.Cursor = *cursor
 	if err != nil {
 		return nil, err
 	}
@@ -35,8 +29,7 @@ func (p *parser) reference(escape *Escape) (*ast.Node, error) {
 }
 
 // resolve gives each reference its group, now that all the groups are known.
-func (p *parser) resolve(names []string) error {
-	var named map[string]namedGroups
+func (p *parser) resolve() error {
 	for _, ref := range p.refs {
 		if ref.name == "" {
 			if ref.node.Index > p.groups {
@@ -45,32 +38,15 @@ func (p *parser) resolve(names []string) error {
 			}
 			continue
 		}
-		// Avoids searching the names once for each reference.
-		if named == nil {
-			named = byName(names)
+		var use nameUse
+		if p.names != nil {
+			use = p.names.uses[ref.name]
 		}
-		groups, ok := named[ref.name]
-		if !ok {
+		if use.first == 0 {
 			p.pos = ref.offset
 			return p.Fail("reference to a missing group")
 		}
-		ref.node.Index, ref.node.Duplicated = groups.first, groups.duplicated
+		ref.node.Index, ref.node.Duplicated = use.first, use.duplicated
 	}
 	return nil
-}
-
-func byName(names []string) map[string]namedGroups {
-	named := map[string]namedGroups{}
-	for number, name := range names {
-		if name == "" {
-			continue
-		}
-		groups, seen := named[name]
-		if !seen {
-			groups.first = number
-		}
-		groups.duplicated = seen
-		named[name] = groups
-	}
-	return named
 }

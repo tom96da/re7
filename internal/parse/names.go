@@ -3,29 +3,41 @@
 
 package parse
 
+type nameUse struct {
+	first      int // The least number of a group with the name.
+	inScope    int // How many of those groups can match together with one read now.
+	duplicated bool
+}
+
 // naming is what a pattern with named groups needs, which most patterns do not have.
 type naming struct {
 	byNumber []string
-	// The names of the groups that can match together with one read now, and a count of each.
+	// The names of the groups that can match together with one read now.
 	inScope []string
-	uses    map[string]int
+	uses    map[string]nameUse
 }
 
 func (p *parser) namedGroup() (int, error) {
-	// Keeps the whole parser from moving to the heap.
-	cursor := p.Cursor
-	name, err := p.syntax.GroupName(&cursor)
-	p.Cursor = cursor
+	cursor := p.lend()
+	name, err := p.syntax.GroupName(cursor)
+	p.Cursor = *cursor
 	if err != nil {
 		return 0, err
 	}
 	if p.names == nil {
-		p.names = &naming{uses: map[string]int{}}
+		p.names = &naming{uses: map[string]nameUse{}}
 	}
-	if p.syntax.UniqueNames && p.names.uses[name] > 0 {
+	if p.syntax.UniqueNames && p.names.uses[name].inScope > 0 {
 		return 0, p.Fail("duplicate group name")
 	}
 	p.groups++
+	use := p.names.uses[name]
+	if use.first == 0 {
+		use.first = p.groups
+	} else {
+		use.duplicated = true
+	}
+	p.names.uses[name] = use
 	for len(p.names.byNumber) < p.groups {
 		p.names.byNumber = append(p.names.byNumber, "")
 	}
@@ -48,7 +60,9 @@ func (p *parser) byGroup() []string {
 func (n *naming) enter(names ...string) {
 	for _, name := range names {
 		n.inScope = append(n.inScope, name)
-		n.uses[name]++
+		use := n.uses[name]
+		use.inScope++
+		n.uses[name] = use
 	}
 }
 
@@ -65,7 +79,9 @@ func (n *naming) leave(mark int, aside []string) []string {
 		return aside
 	}
 	for _, name := range n.inScope[mark:] {
-		n.uses[name]--
+		use := n.uses[name]
+		use.inScope--
+		n.uses[name] = use
 	}
 	aside = append(aside, n.inScope[mark:]...)
 	n.inScope = n.inScope[:mark]

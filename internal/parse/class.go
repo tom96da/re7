@@ -134,10 +134,9 @@ func (p *parser) escape() (*ast.Node, error) {
 }
 
 func (p *parser) read(escape *Escape) (rune, error) {
-	// Keeps the whole parser from moving to the heap.
-	cursor := p.Cursor
-	r, err := escape.Read(&cursor)
-	p.Cursor = cursor
+	cursor := p.lend()
+	r, err := escape.Read(cursor)
+	p.Cursor = *cursor
 	return r, err
 }
 
@@ -149,10 +148,9 @@ func (p *parser) setOf(escape *Escape) []ast.Range {
 }
 
 func (p *parser) readSet(escape *Escape) ([]ast.Range, error) {
-	// Keeps the whole parser from moving to the heap.
-	cursor := p.Cursor
-	set, err := escape.ReadSet(&cursor)
-	p.Cursor = cursor
+	cursor := p.lend()
+	set, err := escape.ReadSet(cursor)
+	p.Cursor = *cursor
 	return set, err
 }
 

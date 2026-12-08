@@ -15,6 +15,10 @@ const zeroWidthNonJoiner, zeroWidthJoiner = '‌', '‍'
 
 // groupName reads a group name and the > that ends it.
 func groupName(c *parse.Cursor) (string, error) {
+	// Avoids building a name that the pattern already holds.
+	if name, ok := plainName(c); ok {
+		return name, nil
+	}
 	var name strings.Builder
 	for !c.Eat(">") {
 		r, err := nameCharacter(c)
@@ -32,6 +36,21 @@ func groupName(c *parse.Cursor) (string, error) {
 	return name.String(), nil
 }
 
+func plainName(c *parse.Cursor) (string, bool) {
+	start := c.Pos()
+	for _, ok := c.Peek(); ok; _, ok = c.Peek() {
+		first := c.Pos() == start
+		if name := c.Since(start); !first && c.Eat(">") {
+			return name, true
+		}
+		if !inName(c.CodePoint(), first) {
+			break
+		}
+	}
+	c.Reset(start)
+	return "", false
+}
+
 // nameCharacter reads a whole code point, written as it is or as an escape, with or without the u flag.
 func nameCharacter(c *parse.Cursor) (rune, error) {
 	if c.Eat(`\u`) {
@@ -47,6 +66,7 @@ func inName(r rune, first bool) bool {
 	switch {
 	case r == '$' || r == '_':
 		return true
+	// Avoids looking up a property for ASCII.
 	case r < utf8.RuneSelf:
 		b := byte(r) //nolint:gosec // it is ASCII here
 		return isLetter(b) || !first && isDigit(b)

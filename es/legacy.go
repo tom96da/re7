@@ -17,19 +17,14 @@ const (
 )
 
 // decimalEscape reads \1 and the like, which refer to a group only if the pattern has that many.
-func decimalEscape(c *parse.Cursor) (rune, error) {
-	start := c.Pos() - 1
-	c.Reset(start)
-	number := 0
-	for next, ok := c.Peek(); ok && isDigit(next); next, ok = c.Peek() {
-		number = min(number*decimalBase+int(c.Rune()-'0'), maxReference)
+func decimalEscape(c *parse.Cursor) (parse.Reference, error) {
+	first := c.Pos()
+	if n := number(c); n <= c.Count(summarize)>>1 {
+		return parse.Reference{Number: n}, nil
 	}
-	if number <= c.Count(summarize)>>1 {
-		c.Reset(start)
-		return 0, c.Unsupported("back reference") //nolint:wrapcheck // already a *re7.SyntaxError
-	}
-	c.Reset(start + 1)
-	return octalEscape(c)
+	c.Reset(first)
+	r, err := octalEscape(c)
+	return parse.Reference{Rune: r}, err
 }
 
 // octalEscape reads an octal escape from after its first digit. An 8 or a 9 stands for itself.
@@ -65,17 +60,6 @@ func isDigit(c byte) bool { return '0' <= c && c <= '9' }
 // summarize returns twice the number of capturing groups, plus one if any of them is named.
 func summarize(expr string) int {
 	groups, named := 0, 0
-	eachGroup(expr, func(name int) {
-		groups++
-		if name > 0 {
-			named = 1
-		}
-	})
-	return groups<<1 | named
-}
-
-// eachGroup calls yield for each capturing group with the offset of its name, or 0 if it has none.
-func eachGroup(expr string, yield func(name int)) {
 	inClass := false
 	for i := 0; i < len(expr); i++ {
 		switch expr[i] {
@@ -86,28 +70,34 @@ func eachGroup(expr string, yield func(name int)) {
 		case ']':
 			inClass = false
 		case '(':
-			if !inClass {
-				yieldIfCaptures(expr, i+1, yield)
+			if inClass {
+				continue
+			}
+			captures, hasName := opening(expr[i+1:])
+			if captures {
+				groups++
+			}
+			if hasName {
+				named = 1
 			}
 		}
 	}
+	return groups<<1 | named
 }
 
-// yieldIfCaptures takes the offset just after the ( of a group.
-func yieldIfCaptures(expr string, at int, yield func(name int)) {
-	rest := expr[at:]
-	switch {
-	case !strings.HasPrefix(rest, "?"):
-		yield(0)
-	case strings.HasPrefix(rest, "?<") && !strings.HasPrefix(rest, "?<=") && !strings.HasPrefix(rest, "?<!"):
-		yield(at + len("?<"))
+// opening takes what follows the ( of a group, and reports whether it captures and whether it has a name.
+func opening(rest string) (bool, bool) {
+	if !strings.HasPrefix(rest, "?") {
+		return true, false
 	}
+	named := strings.HasPrefix(rest, "?<") && !strings.HasPrefix(rest, "?<=") && !strings.HasPrefix(rest, "?<!")
+	return named, named
 }
 
 // namedReference reads what follows \k, which is the letter itself in a pattern that names no group.
-func namedReference(c *parse.Cursor) (rune, error) {
+func namedReference(c *parse.Cursor) (parse.Reference, error) {
 	if c.Count(summarize)&1 == 0 {
-		return 'k', nil
+		return parse.Reference{Rune: 'k'}, nil
 	}
 	return strictNamedReference(c)
 }

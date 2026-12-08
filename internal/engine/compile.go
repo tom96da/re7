@@ -31,18 +31,20 @@ const maxInsts = 1 << 16
 type Op uint8
 
 const (
-	OpRune      Op = iota // Consume Rune.
-	OpRuneFold            // Consume a code point that folds to Rune.
-	OpAny                 // Consume any code point.
-	OpClass               // Consume a code point in Sets[Arg].
-	OpSplit               // Try Out first, then Alt.
-	OpJmp                 // Continue at Out.
-	OpSave                // Store the position in capture slot Arg.
-	OpAssert              // Check the assertion Assert, with the line terminators in Sets[Arg].
-	OpResetCaps           // Clear capture slots Arg up to Arg2.
-	OpLoopMark            // Store the position in register Arg.
-	OpLoopCheck           // Fail when the position equals register Arg.
-	OpMatch               // Report a match.
+	OpRune        Op = iota // Consume Rune.
+	OpRuneFold              // Consume a code point that folds to Rune.
+	OpAny                   // Consume any code point.
+	OpClass                 // Consume a code point in Sets[Arg].
+	OpSplit                 // Try Out first, then Alt.
+	OpJmp                   // Continue at Out.
+	OpSave                  // Store the position in capture slot Arg.
+	OpAssert                // Check the assertion Assert, with the line terminators in Sets[Arg].
+	OpResetCaps             // Clear capture slots Arg up to Arg2.
+	OpLoopMark              // Store the position in register Arg.
+	OpLoopCheck             // Fail when the position equals register Arg.
+	OpMatch                 // Report a match.
+	OpBackref               // Consume what group Arg holds, or one that shares its name if Arg2 is set.
+	OpBackrefFold           // The same, ignoring case.
 )
 
 // Inst is one instruction. Instructions that do not jump continue at the next one.
@@ -60,13 +62,15 @@ type Set struct {
 	Fold   bool // Also match a code point whose case variant is in Ranges.
 }
 
+// Prog holds a pointer to the names and a narrow count of registers to stay in its allocation size.
 type Prog struct {
-	Insts     []Inst
-	Sets      []Set
-	NumGroups int
-	numRegs   int
-	names     *[]string // Nil if no group is named. A pointer keeps a Prog in its allocation size.
-	codeUnits bool
+	Insts        []Inst
+	Sets         []Set
+	NumGroups    int
+	names        *[]string // Nil if no group is named.
+	canonicalize func(rune) rune
+	numRegs      int32
+	codeUnits    bool
 }
 
 func (s *Set) Contains(r rune) bool {
@@ -110,7 +114,7 @@ type compiler struct {
 }
 
 func Compile(tree *ast.Tree, rules ast.Rules) (*Prog, error) {
-	prog := &Prog{NumGroups: tree.NumGroups, codeUnits: rules.CodeUnits}
+	prog := &Prog{NumGroups: tree.NumGroups, codeUnits: rules.CodeUnits, canonicalize: rules.Canonicalize}
 	c := &compiler{prog: prog, rules: rules, terminators: -1}
 	if tree.Names != nil {
 		names := tree.Names
@@ -170,7 +174,7 @@ func (c *compiler) size(n *ast.Node) int {
 	total := 0
 	switch n.Kind {
 	case ast.KindEmpty:
-	case ast.KindRune, ast.KindAny, ast.KindClass, ast.KindAssert:
+	case ast.KindRune, ast.KindAny, ast.KindClass, ast.KindAssert, ast.KindBackref:
 		total = 1
 	case ast.KindConcat, ast.KindAlt:
 		for _, sub := range n.Subs {
@@ -210,6 +214,8 @@ func (c *compiler) node(n *ast.Node) error {
 			return err
 		}
 		c.emit(Inst{Op: OpSave, Arg: slotsPerGroup*n.Index + 1})
+	case ast.KindBackref:
+		c.backref(n)
 	}
 	if c.pc() > maxInsts {
 		return ErrTooLarge
@@ -394,7 +400,7 @@ func (c *compiler) branch(split, exit int, lazy bool) {
 
 func (c *compiler) register() int {
 	c.prog.numRegs++
-	return c.prog.numRegs - 1
+	return int(c.prog.numRegs) - 1
 }
 
 func (c *compiler) iteration(sub *ast.Node) error {
@@ -418,7 +424,7 @@ func (c *compiler) checked(sub *ast.Node) error {
 // nullable reports whether n can match the empty string.
 func nullable(n *ast.Node) bool {
 	switch n.Kind {
-	case ast.KindEmpty, ast.KindAssert:
+	case ast.KindEmpty, ast.KindAssert, ast.KindBackref:
 		return true
 	case ast.KindRune, ast.KindAny, ast.KindClass:
 		return false

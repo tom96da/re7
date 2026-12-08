@@ -63,9 +63,6 @@ func (c *Cursor) CodePoint() rune {
 	return r
 }
 
-// Source is the whole pattern.
-func (c *Cursor) Source() string { return c.src }
-
 // Pos is the byte offset to be given back to Reset.
 func (c *Cursor) Pos() int { return c.pos }
 

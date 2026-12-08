@@ -81,8 +81,6 @@ func (p *parser) classAtom() (classItem, error) {
 		return classItem{set: p.setOf(escape), isSet: true}, nil
 	case EscapeRune:
 		return classItem{r: escape.Rune}, nil
-	case EscapeUnsupported:
-		return classItem{}, p.Unsupported(escape.Name)
 	case EscapeInvalid:
 		return classItem{}, p.Fail(escape.Name)
 	case EscapeRead:
@@ -93,6 +91,8 @@ func (p *parser) classAtom() (classItem, error) {
 		return classItem{set: set, isSet: true}, err
 	case EscapeAssert:
 		return classItem{}, p.Fail("assertion in a character class")
+	case EscapeReference:
+		return classItem{}, p.Fail("reference in a character class")
 	}
 	return classItem{}, p.Fail("unknown escape")
 }
@@ -113,8 +113,6 @@ func (p *parser) escape() (*ast.Node, error) {
 		return &ast.Node{Kind: ast.KindAssert, Assert: escape.Assert}, nil
 	case EscapeRune:
 		return &ast.Node{Kind: ast.KindRune, Rune: escape.Rune}, nil
-	case EscapeUnsupported:
-		return nil, p.Unsupported(escape.Name)
 	case EscapeInvalid:
 		return nil, p.Fail(escape.Name)
 	case EscapeRead:
@@ -129,12 +127,14 @@ func (p *parser) escape() (*ast.Node, error) {
 			return nil, err
 		}
 		return &ast.Node{Kind: ast.KindClass, Ranges: set}, nil
+	case EscapeReference:
+		return p.reference(escape)
 	}
 	return nil, p.Fail("unknown escape")
 }
 
 func (p *parser) read(escape *Escape) (rune, error) {
-	// Not &p.Cursor, which would move the whole parser to the heap for every pattern.
+	// Passing &p.Cursor would move the whole parser to the heap for every pattern.
 	cursor := p.Cursor
 	r, err := escape.Read(&cursor)
 	p.Cursor = cursor
@@ -162,7 +162,7 @@ func (p *parser) lookUp(inClass int) (*Escape, error) {
 	}
 	escape := p.syntax.escapes[inClass][p.src[p.pos]]
 	// A rejected escape is not stepped over, so that the error points at it.
-	if escape != nil && escape.Kind != EscapeUnsupported && escape.Kind != EscapeInvalid {
+	if escape != nil && escape.Kind != EscapeInvalid {
 		p.pos++
 	}
 	return escape, nil

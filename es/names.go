@@ -61,33 +61,12 @@ func inName(r rune, first bool) bool {
 	return found
 }
 
-// strictNamedReference reads the <name> of \k<name> and reports why the pattern cannot be used.
-func strictNamedReference(c *parse.Cursor) (rune, error) {
-	letter := c.Pos() - 1
-	if c.Eat("<") {
-		name, err := groupName(c)
-		if err != nil {
-			return 0, err
-		}
-		if defines(c, name) {
-			c.Reset(letter)
-			return 0, c.Unsupported("named back reference") //nolint:wrapcheck // already a *re7.SyntaxError
-		}
+// strictNamedReference reads the <name> of \k<name>.
+func strictNamedReference(c *parse.Cursor) (parse.Reference, error) {
+	if !c.Eat("<") {
+		c.Reset(c.Pos() - 1)
+		return parse.Reference{}, c.Fail("invalid named reference") //nolint:wrapcheck // already a *re7.SyntaxError
 	}
-	c.Reset(letter)
-	return 0, c.Fail("invalid named reference") //nolint:wrapcheck // already a *re7.SyntaxError
-}
-
-// defines reports whether a group of the pattern has the name. It leaves the cursor anywhere.
-func defines(c *parse.Cursor, name string) bool {
-	found := false
-	eachGroup(c.Source(), func(at int) {
-		if at == 0 || found {
-			return
-		}
-		c.Reset(at)
-		other, err := groupName(c)
-		found = err == nil && other == name
-	})
-	return found
+	name, err := groupName(c)
+	return parse.Reference{Name: name}, err
 }

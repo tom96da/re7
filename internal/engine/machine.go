@@ -131,6 +131,9 @@ func run[M mode, T Unit](m *Machine, p *Prog, s []T, start int) bool {
 			pc++
 		case OpMatch:
 			return true
+		case OpBackref, OpBackrefFold:
+			pos, ok = matchAgain[M](p, inst, m.caps, s, pos)
+			pc++
 		}
 		if !ok {
 			var more bool
@@ -176,7 +179,7 @@ func check[M mode, T Unit](a ast.Assertion, terminators *Set, s []T, pos int) bo
 		if pos == 0 {
 			return true
 		}
-		// Not only last, because calling it for ASCII showed in the time of line assertions.
+		// Calling last for ASCII showed in the time of line assertions.
 		if r := rune(s[pos-1]); 0 <= r && r < utf8.RuneSelf {
 			return terminators.Contains(r)
 		}
@@ -196,7 +199,7 @@ func check[M mode, T Unit](a ast.Assertion, terminators *Set, s []T, pos int) bo
 	return false
 }
 
-// Not wordBefore, which looks at one unit, because the variants of a word character may need several.
+// A variant of a word character may take several units.
 func foldedWordBefore[T Unit](s []T, pos int) bool { return pos > 0 && isFoldedWord(last(s, pos)) }
 
 func foldedWordAfter[M mode, T Unit](s []T, pos int) bool {

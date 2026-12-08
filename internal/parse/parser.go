@@ -15,6 +15,7 @@ type parser struct {
 	options Options // In effect at the cursor.
 	groups  int
 	names   *naming
+	refs    []pending
 }
 
 // Parse returns a *SyntaxError for an expression that the dialect does not allow. The Pattern is not
@@ -31,7 +32,11 @@ func Parse(pattern Pattern) (ast.Tree, error) {
 	if p.pos < len(p.src) {
 		return ast.Tree{}, p.Fail("unmatched '" + string(rune(syntax.GroupClose)) + "'")
 	}
-	return ast.Tree{Root: root, NumGroups: p.groups, Names: p.byGroup()}, nil
+	names := p.byGroup()
+	if err := p.resolve(names); err != nil {
+		return ast.Tree{}, err
+	}
+	return ast.Tree{Root: root, NumGroups: p.groups, Names: names}, nil
 }
 
 // next returns the token at the cursor, which is not at the end.
@@ -99,8 +104,10 @@ func (p *parser) term(depth int) (*ast.Node, error) {
 	if err != nil {
 		return nil, err
 	}
-	if atom.Kind == ast.KindRune || atom.Kind == ast.KindClass || atom.Kind == ast.KindAssert {
+	switch atom.Kind {
+	case ast.KindRune, ast.KindClass, ast.KindAssert, ast.KindBackref:
 		atom.Fold = p.options.has(FoldCase)
+	case ast.KindEmpty, ast.KindAny, ast.KindConcat, ast.KindAlt, ast.KindRepeat, ast.KindGroup:
 	}
 	q, ok, err := p.quantifier()
 	if err != nil || !ok {

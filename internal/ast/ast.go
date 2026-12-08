@@ -16,6 +16,7 @@ const (
 	KindAlt
 	KindRepeat
 	KindGroup
+	KindBackref // Match again what group Index holds.
 )
 
 type Assertion uint8
@@ -41,11 +42,14 @@ type Node struct {
 	Ranges []Range
 	Negate bool
 	Fold   bool // Ignore case.
-	Assert Assertion
-	Subs   []*Node
-	Lo, Hi int // Hi below zero means unbounded.
-	Lazy   bool
-	Index  int
+	// Other groups share the name of group Index, and the one that holds something is meant.
+	// The field is here to fit in the padding.
+	Duplicated bool
+	Assert     Assertion
+	Subs       []*Node
+	Lo, Hi     int // Hi below zero means unbounded.
+	Lazy       bool
+	Index      int
 }
 
 // Rules is how a tree matches. The zero value is the behavior of Go's regexp.

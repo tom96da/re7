@@ -71,9 +71,9 @@ const (
 	EscapeSet
 	EscapeAssert
 	EscapeRead
-	EscapeUnsupported
 	EscapeInvalid
 	EscapeReadSet
+	EscapeReference
 )
 
 type Escape struct {
@@ -88,7 +88,16 @@ type Escape struct {
 	// A negated set is to be returned complemented, as negating the class would come after case is
 	// ignored.
 	ReadSet func(c *Cursor) ([]ast.Range, error)
-	Name    string // What is not supported or not valid.
+	// ReadReference is only for outside a class.
+	ReadReference func(c *Cursor) (Reference, error)
+	Name          string // What is not valid.
+}
+
+// Reference is to a group by Number or by Name. With neither, what was read is the character Rune.
+type Reference struct {
+	Number int
+	Name   string
+	Rune   rune
 }
 
 // Extension is the zero value for what is not an extension.

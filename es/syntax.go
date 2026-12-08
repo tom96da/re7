@@ -146,9 +146,9 @@ func atomEscape(c byte) (parse.Escape, bool) {
 	case c == 'c':
 		return reader(controlEscape), true
 	case '1' <= c && c <= '9':
-		return reader(decimalEscape), true
+		return referrer(decimalEscape), true
 	case c == 'k':
-		return reader(namedReference), true
+		return referrer(namedReference), true
 	}
 	return positional(c)
 }
@@ -160,15 +160,33 @@ func positional(c byte) (parse.Escape, bool) {
 	case c == 'B':
 		return parse.Escape{Kind: parse.EscapeAssert, Assert: ast.AssertNotWordBoundary}, true
 	case '1' <= c && c <= '9':
-		return parse.Escape{Kind: parse.EscapeUnsupported, Name: "back reference"}, true
+		return referrer(numberedReference), true
 	case c == 'k':
-		return reader(strictNamedReference), true
+		return referrer(strictNamedReference), true
 	}
 	return parse.Escape{}, false
 }
 
 func reader(read func(*parse.Cursor) (rune, error)) parse.Escape {
 	return parse.Escape{Kind: parse.EscapeRead, Read: read}
+}
+
+func referrer(read func(*parse.Cursor) (parse.Reference, error)) parse.Escape {
+	return parse.Escape{Kind: parse.EscapeReference, ReadReference: read}
+}
+
+func numberedReference(c *parse.Cursor) (parse.Reference, error) {
+	return parse.Reference{Number: number(c)}, nil
+}
+
+// number reads the digits of a reference from after the first one.
+func number(c *parse.Cursor) int {
+	c.Reset(c.Pos() - 1)
+	value := 0
+	for next, ok := c.Peek(); ok && isDigit(next); next, ok = c.Peek() {
+		value = min(value*decimalBase+int(c.Rune()-'0'), maxReference)
+	}
+	return value
 }
 
 func controlCharacter(c byte) (rune, bool) {

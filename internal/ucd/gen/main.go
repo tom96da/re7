@@ -1,0 +1,281 @@
+// Copyright (c) 2026 tom96da
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+// Command gen writes the tables of package ucd from the Unicode Character Database.
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"cmp"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"flag"
+	"fmt"
+	"go/format"
+	"io"
+	"log"
+	"maps"
+	"net/http"
+	"os"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+)
+
+const (
+	base    = "https://www.unicode.org/Public/"
+	timeout = 2 * time.Minute
+	mode    = 0o644
+)
+
+var errChanged = errors.New("the file is not the one this program was written against")
+
+type span struct{ low, high rune }
+
+type generator struct {
+	version string
+	files   map[string][]byte
+}
+
+func main() {
+	version := flag.String("version", "", "Unicode version")
+	tag := flag.String("tag", "", "build constraint of the file")
+	out := flag.String("out", "", "file to write")
+	flag.Parse()
+	if err := run(*version, *tag, *out); err != nil {
+		log.Fatal(err) //nolint:forbidigo // a command reports its failure
+	}
+}
+
+// binaryFiles lists, for each file, the binary properties taken from it. Go's unicode package has the
+// others that ECMAScript asks for.
+func binaryFiles() map[string][]string {
+	return map[string][]string{
+		"DerivedCoreProperties.txt": {
+			"Alphabetic", "Case_Ignorable", "Cased", "Changes_When_Casefolded", "Changes_When_Casemapped",
+			"Changes_When_Lowercased", "Changes_When_Titlecased", "Changes_When_Uppercased",
+			"Default_Ignorable_Code_Point", "Grapheme_Base", "Grapheme_Extend", "ID_Continue", "ID_Start",
+			"Lowercase", "Math", "Uppercase", "XID_Continue", "XID_Start",
+		},
+		"DerivedNormalizationProps.txt":         {"Changes_When_NFKC_Casefolded"},
+		"extracted/DerivedBinaryProperties.txt": {"Bidi_Mirrored"},
+		"emoji/emoji-data.txt": {
+			"Emoji", "Emoji_Component", "Emoji_Modifier", "Emoji_Modifier_Base", "Emoji_Presentation",
+			"Extended_Pictographic",
+		},
+	}
+}
+
+// sums are the SHA-256 of the files, so that a file that was changed upstream stops the program.
+func sums() map[string]string {
+	return map[string]string{
+		"15.0.0/DerivedCoreProperties.txt":             "d367290bc0867e6b484c68370530bdd1a08b6b32404601b8c7accaf83e05628d",
+		"15.0.0/DerivedNormalizationProps.txt":         "d5687a48c95c7d6e1ec59cb29c0f2e8b052018eb069a4371b7368d0561e12a29",
+		"15.0.0/extracted/DerivedBinaryProperties.txt": "f10a35451429137f7348825f22d624b6390c526ead3d8e756d2af9e5ed5b2b67",
+		"15.0.0/emoji/emoji-data.txt":                  "29071dba22c72c27783a73016afb8ffaeb025866740791f9c2d0b55cc45a3470",
+		"15.0.0/PropertyAliases.txt":                   "e4935149af407fa455901832b710bccb63d2453e46d09190e234d019bcfbba45",
+		"15.0.0/PropertyValueAliases.txt":              "13a7666843abea5c6b7eb8c057c57ab9bb2ba96cfc936e204224dd67d71cafad",
+		"15.0.0/ScriptExtensions.txt":                  "7e07313d9d0bee42220c476b64485995130ae30917bbcf7780b602d677d7e33f",
+		"17.0.0/DerivedCoreProperties.txt":             "24c7fed1195c482faaefd5c1e7eb821c5ee1fb6de07ecdbaa64b56a99da22c08",
+		"17.0.0/DerivedNormalizationProps.txt":         "71fd6a206a2c0cdd41feb6b7f656aa31091db45e9cedc926985d718397f9e488",
+		"17.0.0/extracted/DerivedBinaryProperties.txt": "13dd09d35a9377e33eb388a01e6581d4bfec6b2685316078c341982fa444071a",
+		"17.0.0/emoji/emoji-data.txt":                  "2cb2bb9455cda83e8481541ecf5b6dfda66a3bb89efa3fa7c5297eccf607b72b",
+		"17.0.0/PropertyAliases.txt":                   "4441f573caf952ffece1d7c892e7715bd7136dfc26f96eb6f268bf1e474715fb",
+		"17.0.0/PropertyValueAliases.txt":              "64e9a5f76f7a1e8b5a47d6a1f9a26522a251208f5276bdfa1559dac7cf2e827a",
+		"17.0.0/ScriptExtensions.txt":                  "ec2107e58825a1586acee8e0911ce18260394ac8b87e535ca325f1ccbeb06bc6",
+	}
+}
+
+func run(version, tag, out string) error {
+	g := &generator{version: version, files: map[string][]byte{}}
+	names := slices.Collect(maps.Keys(binaryFiles()))
+	names = append(names, "PropertyAliases.txt", "PropertyValueAliases.txt", "ScriptExtensions.txt")
+	for _, name := range names {
+		if err := g.fetch(name); err != nil {
+			return fmt.Errorf("%s: %w", name, err)
+		}
+	}
+	source, err := format.Source(g.render(tag))
+	if err != nil {
+		return fmt.Errorf("format: %w", err)
+	}
+	if err := os.WriteFile(out, source, mode); err != nil {
+		return fmt.Errorf("write: %w", err)
+	}
+	return nil
+}
+
+func (g *generator) fetch(name string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, base+g.version+"/ucd/"+name, http.NoBody)
+	if err != nil {
+		return fmt.Errorf("request: %w", err)
+	}
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		return fmt.Errorf("get: %w", err)
+	}
+	defer func() { _ = response.Body.Close() }()
+	data, err := io.ReadAll(response.Body)
+	if err != nil {
+		return fmt.Errorf("read: %w", err)
+	}
+	sum := sha256.Sum256(data)
+	if hex.EncodeToString(sum[:]) != sums()[g.version+"/"+name] {
+		return errChanged
+	}
+	g.files[name] = data
+	return nil
+}
+
+// records calls yield with the fields of each data line of a file.
+func (g *generator) records(name string, yield func(fields []string)) {
+	scanner := bufio.NewScanner(bytes.NewReader(g.files[name]))
+	for scanner.Scan() {
+		line, _, _ := strings.Cut(scanner.Text(), "#")
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		fields := strings.Split(line, ";")
+		for i := range fields {
+			fields[i] = strings.TrimSpace(fields[i])
+		}
+		yield(fields)
+	}
+}
+
+func parseSpan(text string) span {
+	low, high, isRange := strings.Cut(text, "..")
+	if !isRange {
+		high = low
+	}
+	first, err1 := strconv.ParseInt(low, 16, 32)
+	last, err2 := strconv.ParseInt(high, 16, 32)
+	if err := errors.Join(err1, err2); err != nil {
+		log.Fatal(err) //nolint:forbidigo // a command reports its failure
+	}
+	return span{rune(first), rune(last)}
+}
+
+func merge(spans []span) []span {
+	slices.SortFunc(spans, func(a, b span) int { return cmp.Compare(a.low, b.low) })
+	var out []span
+	for _, s := range spans {
+		if n := len(out); n > 0 && s.low <= out[n-1].high+1 {
+			out[n-1].high = max(out[n-1].high, s.high)
+			continue
+		}
+		out = append(out, s)
+	}
+	return out
+}
+
+func (g *generator) binary() map[string][]span {
+	out := map[string][]span{}
+	for file, wanted := range binaryFiles() {
+		g.records(file, func(fields []string) {
+			if len(fields) == 2 && slices.Contains(wanted, fields[1]) {
+				out[fields[1]] = append(out[fields[1]], parseSpan(fields[0]))
+			}
+		})
+	}
+	return out
+}
+
+// aliases maps every other name of a property, or of a script, to its long name.
+func (g *generator) aliases() (map[string]string, map[string]string) {
+	properties, scripts := map[string]string{}, map[string]string{}
+	g.records("PropertyAliases.txt", func(fields []string) {
+		for _, other := range append([]string{fields[0]}, fields[2:]...) {
+			if other != fields[1] {
+				properties[other] = fields[1]
+			}
+		}
+	})
+	g.records("PropertyValueAliases.txt", func(fields []string) {
+		if fields[0] != "sc" {
+			return
+		}
+		for _, other := range append([]string{fields[1]}, fields[3:]...) {
+			if other != fields[2] {
+				scripts[other] = fields[2]
+			}
+		}
+	})
+	return properties, scripts
+}
+
+// extensions returns, by script, the code points that Script_Extensions gives to it, and in listed all
+// the code points that have a list of their own.
+func (g *generator) extensions(scripts map[string]string) (map[string][]span, []span) {
+	given := map[string][]span{}
+	var listed []span
+	g.records("ScriptExtensions.txt", func(fields []string) {
+		points := parseSpan(fields[0])
+		listed = append(listed, points)
+		for short := range strings.FieldsSeq(fields[1]) {
+			long, ok := scripts[short]
+			if !ok {
+				long = short
+			}
+			given[long] = append(given[long], points)
+		}
+	})
+	return given, listed
+}
+
+func (g *generator) render(tag string) []byte {
+	var b bytes.Buffer
+	fmt.Fprintf(&b, "// Code generated by gen from the Unicode Character Database %s. DO NOT EDIT.\n\n", g.version)
+	b.WriteString("// Copyright © 1991-2026 Unicode, Inc.\n// SPDX-License-Identifier: Unicode-3.0\n\n")
+	fmt.Fprintf(&b, "//go:build %s\n\npackage ucd\n\n", tag)
+	b.WriteString("import \"github.com/tom96da/re7/internal/ast\"\n\n")
+	fmt.Fprintf(&b, "// Version is the Unicode version of the tables.\nconst Version = %q\n\n", g.version)
+
+	binary := g.binary()
+	properties, scripts := g.aliases()
+	given, listed := g.extensions(scripts)
+	writeLookup(&b, "Binary", "binary", "Binary returns a binary property by its long name.", binary)
+	writeLookup(&b, "ScriptExtension", "scx",
+		"ScriptExtension returns the listed code points that have the script among their extensions.", given)
+	writeRanges(&b, "listedExtensions", merge(listed))
+	b.WriteString("// ListedExtensions returns the code points whose extensions are not their script alone.\n")
+	b.WriteString("func ListedExtensions() []ast.Range { return listedExtensions }\n\n")
+	writeNames(&b, "PropertyName", "PropertyName returns the long name for another name of a property.", properties)
+	writeNames(&b, "ScriptName", "ScriptName returns the long name of a script for another of its names.", scripts)
+	return b.Bytes()
+}
+
+// writeRanges writes a variable, not a function that builds it, so that the data is static.
+func writeRanges(b *bytes.Buffer, name string, spans []span) {
+	fmt.Fprintf(b, "var %s = []ast.Range{\n", name)
+	for _, s := range spans {
+		fmt.Fprintf(b, "{Lo: %#x, Hi: %#x},\n", s.low, s.high)
+	}
+	b.WriteString("}\n\n")
+}
+
+func writeLookup(b *bytes.Buffer, function, prefix, doc string, tables map[string][]span) {
+	names := slices.Sorted(maps.Keys(tables))
+	for _, name := range names {
+		writeRanges(b, prefix+strings.ReplaceAll(name, "_", ""), merge(tables[name]))
+	}
+	fmt.Fprintf(b, "// %s\nfunc %s(name string) ([]ast.Range, bool) {\nswitch name {\n", doc, function)
+	for _, name := range names {
+		fmt.Fprintf(b, "case %q:\nreturn %s%s, true\n", name, prefix, strings.ReplaceAll(name, "_", ""))
+	}
+	b.WriteString("}\nreturn nil, false\n}\n\n")
+}
+
+func writeNames(b *bytes.Buffer, function, doc string, names map[string]string) {
+	fmt.Fprintf(b, "// %s\nfunc %s(other string) (string, bool) {\nswitch other {\n", doc, function)
+	for _, other := range slices.Sorted(maps.Keys(names)) {
+		fmt.Fprintf(b, "case %q:\nreturn %q, true\n", other, names[other])
+	}
+	b.WriteString("}\nreturn \"\", false\n}\n\n")
+}

@@ -38,6 +38,7 @@ func spec(unicodeMode bool) *parse.Spec {
 }
 
 func newSpec(unicodeMode bool) *parse.Spec {
+	terminators := lineTerminatorRanges()
 	definition := parse.Spec{
 		Syntax: parse.Syntax{
 			GroupOpen: '(', GroupClose: ')', Alternate: '|',
@@ -47,9 +48,9 @@ func newSpec(unicodeMode bool) *parse.Spec {
 			Escape:          escape,
 			Extension:       extension,
 			Modifier:        modifier,
-			LineTerminators: lineTerminatorRanges,
+			LineTerminators: terminators,
 		},
-		Rules: ast.Rules{ResetCaptures: true, RejectEmptyIterations: true, LineTerminators: lineTerminatorRanges()},
+		Rules: ast.Rules{ResetCaptures: true, RejectEmptyIterations: true, LineTerminators: terminators},
 	}
 	if unicodeMode {
 		definition.Syntax.Escape = strictEscape
@@ -226,7 +227,11 @@ func strictEscape(c byte, inClass bool) (parse.Escape, bool) {
 	case '^', '$', '\\', '.', '*', '+', '?', '(', ')', '[', ']', '{', '}', '|', '/':
 		return parse.Escape{Kind: parse.EscapeRune, Rune: rune(c)}, true
 	case 'p', 'P':
-		return parse.Escape{Kind: parse.EscapeUnsupported, Name: "property escape"}, true
+		read := property
+		if c == 'P' {
+			read = notProperty
+		}
+		return parse.Escape{Kind: parse.EscapeReadSet, ReadSet: read}, true
 	}
 	return strictPositional(c, inClass)
 }

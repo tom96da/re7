@@ -35,7 +35,7 @@ type Syntax struct {
 	// Modifier is the option that a letter of an inline modifier stands for.
 	Modifier func(c byte) (Options, bool)
 	// LineTerminators are what the any-character token does not match without DotAll.
-	LineTerminators func() []ast.Range
+	LineTerminators []ast.Range
 
 	table   [256]token
 	escapes [2][256]*Escape // Outside and inside a class.
@@ -70,6 +70,7 @@ const (
 	EscapeRead
 	EscapeUnsupported
 	EscapeInvalid
+	EscapeReadSet
 )
 
 type Escape struct {
@@ -81,7 +82,10 @@ type Escape struct {
 	FoldSet []ast.Range
 	Assert  ast.Assertion
 	Read    func(c *Cursor) (rune, error) // Called just after the letter of the escape.
-	Name    string                        // What is not supported or not valid.
+	// ReadSet is Read for a set. A negated set is to be returned complemented, because negating the class
+	// would complement it after case is ignored, not before.
+	ReadSet func(c *Cursor) ([]ast.Range, error)
+	Name    string // What is not supported or not valid.
 }
 
 // Extension is the zero value for what is not an extension.

@@ -4,9 +4,7 @@
 package parse
 
 import (
-	"cmp"
 	"slices"
-	"unicode"
 
 	"github.com/tom96da/re7/internal/ast"
 )
@@ -83,7 +81,7 @@ func (p *parser) classAtom() (classItem, error) {
 	switch escape.Kind {
 	case EscapeSet:
 		if escape.Negate {
-			return classItem{set: complement(p.setOf(escape)), isSet: true}, nil
+			return classItem{set: Complement(p.setOf(escape)), isSet: true}, nil
 		}
 		return classItem{set: p.setOf(escape), isSet: true}, nil
 	case EscapeRune:
@@ -95,6 +93,9 @@ func (p *parser) classAtom() (classItem, error) {
 	case EscapeRead:
 		r, err := p.read(escape)
 		return classItem{r: r}, err
+	case EscapeReadSet:
+		set, err := p.readSet(escape)
+		return classItem{set: set, isSet: true}, err
 	case EscapeAssert:
 		return classItem{}, p.Fail("assertion in a character class")
 	}
@@ -127,6 +128,12 @@ func (p *parser) escape() (*ast.Node, error) {
 			return nil, err
 		}
 		return &ast.Node{Kind: ast.KindRune, Rune: r}, nil
+	case EscapeReadSet:
+		set, err := p.readSet(escape)
+		if err != nil {
+			return nil, err
+		}
+		return &ast.Node{Kind: ast.KindClass, Ranges: set}, nil
 	}
 	return nil, p.Fail("unknown escape")
 }
@@ -146,6 +153,13 @@ func (p *parser) setOf(escape *Escape) []ast.Range {
 	return escape.Set
 }
 
+func (p *parser) readSet(escape *Escape) ([]ast.Range, error) {
+	cursor := p.Cursor
+	set, err := escape.ReadSet(&cursor)
+	p.Cursor = cursor
+	return set, err
+}
+
 // lookUp returns nil for a character that stands for itself.
 func (p *parser) lookUp(inClass int) (*Escape, error) {
 	if p.pos >= len(p.src) {
@@ -157,21 +171,4 @@ func (p *parser) lookUp(inClass int) (*Escape, error) {
 		p.pos++
 	}
 	return escape, nil
-}
-
-func complement(ranges []ast.Range) []ast.Range {
-	sorted := slices.Clone(ranges)
-	slices.SortFunc(sorted, func(a, b ast.Range) int { return cmp.Compare(a.Lo, b.Lo) })
-	var out []ast.Range
-	var start rune
-	for _, r := range sorted {
-		if r.Lo > start {
-			out = append(out, ast.Range{Lo: start, Hi: r.Lo - 1})
-		}
-		start = max(start, r.Hi+1)
-	}
-	if start <= unicode.MaxRune {
-		out = append(out, ast.Range{Lo: start, Hi: unicode.MaxRune})
-	}
-	return out
 }

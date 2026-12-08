@@ -150,5 +150,5 @@ func (p *parser) anyCharacter() *ast.Node {
 	if p.options.has(DotAll) {
 		return &ast.Node{Kind: ast.KindAny}
 	}
-	return &ast.Node{Kind: ast.KindClass, Ranges: p.syntax.LineTerminators(), Negate: true}
+	return &ast.Node{Kind: ast.KindClass, Ranges: p.syntax.LineTerminators, Negate: true}
 }

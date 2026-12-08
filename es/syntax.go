@@ -56,6 +56,8 @@ func newSpec(unicodeMode bool) *parse.Spec {
 		definition.Syntax.Escape = strictEscape
 		definition.Syntax.Strict = true
 		definition.Rules.FoldedWordBoundary = true
+	} else {
+		definition.Rules.Canonicalize, definition.Rules.Irregular = canonicalize, irregular
 	}
 	return parse.NewSpec(definition)
 }

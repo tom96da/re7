@@ -94,6 +94,7 @@ type compiler struct {
 	rules       ast.Rules
 	terminators int // Index in Sets of the line terminators, -1 until an assertion needs them.
 	emptyLoops  int // Depth of loops with a nullable body.
+	closures    map[*ast.Node][]ast.Range
 }
 
 func Compile(tree *ast.Tree, rules ast.Rules) (*Prog, error) {
@@ -142,16 +143,11 @@ func (c *compiler) node(n *ast.Node) error {
 	switch n.Kind {
 	case ast.KindEmpty:
 	case ast.KindRune:
-		op := OpRune
-		if n.Fold {
-			op = OpRuneFold
-		}
-		c.emit(Inst{Op: op, Rune: n.Rune})
+		c.character(n)
 	case ast.KindAny:
 		c.emit(Inst{Op: OpAny})
 	case ast.KindClass:
-		c.prog.Sets = append(c.prog.Sets, Set{Ranges: n.Ranges, Negate: n.Negate, Fold: n.Fold})
-		c.emit(Inst{Op: OpClass, Arg: len(c.prog.Sets) - 1})
+		c.class(n)
 	case ast.KindAssert:
 		c.emit(Inst{Op: OpAssert, Assert: c.assertion(n), Arg: c.lineTerminators()})
 	case ast.KindConcat:

@@ -56,6 +56,22 @@ type Rules struct {
 	LineTerminators       []Range // Empty means the newline alone.
 	// FoldedWordBoundary counts as a word character, where case is ignored, what has a case variant that is one.
 	FoldedWordBoundary bool
+	// Nil means simple case folding, and what it maps together are simple case variants.
+	Canonicalize func(r rune) rune
+	// Not found while compiling, because finding takes a pass over every cased character.
+	Irregular func() *Irregular
+}
+
+// Irregular is the characters that a class cannot be closed over a range at a time for.
+type Irregular struct {
+	Apart  []Range  // All of them, in order.
+	Linked []Linked // Those that match other characters.
+}
+
+// Linked is a character with the others that it matches.
+type Linked struct {
+	Rune     rune
+	Variants []rune
 }
 
 type Tree struct {

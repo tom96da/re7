@@ -12412,6 +12412,39 @@ var listedExtensions = []ast.Range{
 // ListedExtensions returns the code points whose extensions are not their script alone.
 func ListedExtensions() []ast.Range { return listedExtensions }
 
+var multiUpper = []ast.Range{
+	{Lo: 0xdf, Hi: 0xdf},
+	{Lo: 0x149, Hi: 0x149},
+	{Lo: 0x1f0, Hi: 0x1f0},
+	{Lo: 0x390, Hi: 0x390},
+	{Lo: 0x3b0, Hi: 0x3b0},
+	{Lo: 0x587, Hi: 0x587},
+	{Lo: 0x1e96, Hi: 0x1e9a},
+	{Lo: 0x1f50, Hi: 0x1f50},
+	{Lo: 0x1f52, Hi: 0x1f52},
+	{Lo: 0x1f54, Hi: 0x1f54},
+	{Lo: 0x1f56, Hi: 0x1f56},
+	{Lo: 0x1f80, Hi: 0x1faf},
+	{Lo: 0x1fb2, Hi: 0x1fb4},
+	{Lo: 0x1fb6, Hi: 0x1fb7},
+	{Lo: 0x1fbc, Hi: 0x1fbc},
+	{Lo: 0x1fc2, Hi: 0x1fc4},
+	{Lo: 0x1fc6, Hi: 0x1fc7},
+	{Lo: 0x1fcc, Hi: 0x1fcc},
+	{Lo: 0x1fd2, Hi: 0x1fd3},
+	{Lo: 0x1fd6, Hi: 0x1fd7},
+	{Lo: 0x1fe2, Hi: 0x1fe4},
+	{Lo: 0x1fe6, Hi: 0x1fe7},
+	{Lo: 0x1ff2, Hi: 0x1ff4},
+	{Lo: 0x1ff6, Hi: 0x1ff7},
+	{Lo: 0x1ffc, Hi: 0x1ffc},
+	{Lo: 0xfb00, Hi: 0xfb06},
+	{Lo: 0xfb13, Hi: 0xfb17},
+}
+
+// MultiUpper returns the characters whose uppercase is more than one character.
+func MultiUpper() []ast.Range { return multiUpper }
+
 // PropertyName returns the long name for another name of a property.
 func PropertyName(other string) (string, bool) {
 	switch other {

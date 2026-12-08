@@ -30,6 +30,8 @@ const (
 	base    = "https://www.unicode.org/Public/"
 	timeout = 2 * time.Minute
 	mode    = 0o644
+	// The count of fields of an unconditional line of SpecialCasing.txt, its empty last one included.
+	casingFields = 5
 )
 
 var errChanged = errors.New("the file is not the one this program was written against")
@@ -80,6 +82,7 @@ func sums() map[string]string {
 		"15.0.0/PropertyAliases.txt":                   "e4935149af407fa455901832b710bccb63d2453e46d09190e234d019bcfbba45",
 		"15.0.0/PropertyValueAliases.txt":              "13a7666843abea5c6b7eb8c057c57ab9bb2ba96cfc936e204224dd67d71cafad",
 		"15.0.0/ScriptExtensions.txt":                  "7e07313d9d0bee42220c476b64485995130ae30917bbcf7780b602d677d7e33f",
+		"15.0.0/SpecialCasing.txt":                     "78b29c64b5840d25c11a9f31b665ee551b8a499eca6c70d770fcad7dd710f494",
 		"17.0.0/DerivedCoreProperties.txt":             "24c7fed1195c482faaefd5c1e7eb821c5ee1fb6de07ecdbaa64b56a99da22c08",
 		"17.0.0/DerivedNormalizationProps.txt":         "71fd6a206a2c0cdd41feb6b7f656aa31091db45e9cedc926985d718397f9e488",
 		"17.0.0/extracted/DerivedBinaryProperties.txt": "13dd09d35a9377e33eb388a01e6581d4bfec6b2685316078c341982fa444071a",
@@ -87,19 +90,21 @@ func sums() map[string]string {
 		"17.0.0/PropertyAliases.txt":                   "4441f573caf952ffece1d7c892e7715bd7136dfc26f96eb6f268bf1e474715fb",
 		"17.0.0/PropertyValueAliases.txt":              "64e9a5f76f7a1e8b5a47d6a1f9a26522a251208f5276bdfa1559dac7cf2e827a",
 		"17.0.0/ScriptExtensions.txt":                  "ec2107e58825a1586acee8e0911ce18260394ac8b87e535ca325f1ccbeb06bc6",
+		"17.0.0/SpecialCasing.txt":                     "efc25faf19de21b92c1194c111c932e03d2a5eaf18194e33f1156e96de4c9588",
 	}
 }
 
 func run(version, tag, out string) error {
-	g := &generator{version: version, files: map[string][]byte{}}
+	gen := &generator{version: version, files: map[string][]byte{}}
 	names := slices.Collect(maps.Keys(binaryFiles()))
-	names = append(names, "PropertyAliases.txt", "PropertyValueAliases.txt", "ScriptExtensions.txt")
+	names = append(names, "PropertyAliases.txt", "PropertyValueAliases.txt", "ScriptExtensions.txt",
+		"SpecialCasing.txt")
 	for _, name := range names {
-		if err := g.fetch(name); err != nil {
+		if err := gen.fetch(name); err != nil {
 			return fmt.Errorf("%s: %w", name, err)
 		}
 	}
-	source, err := format.Source(g.render(tag))
+	source, err := format.Source(gen.render(tag))
 	if err != nil {
 		return fmt.Errorf("format: %w", err)
 	}
@@ -246,9 +251,24 @@ func (g *generator) render(tag string) []byte {
 	writeRanges(&b, "listedExtensions", merge(listed))
 	b.WriteString("// ListedExtensions returns the code points whose extensions are not their script alone.\n")
 	b.WriteString("func ListedExtensions() []ast.Range { return listedExtensions }\n\n")
+	g.writeMultiUpper(&b)
 	writeNames(&b, "PropertyName", "PropertyName returns the long name for another name of a property.", properties)
 	writeNames(&b, "ScriptName", "ScriptName returns the long name of a script for another of its names.", scripts)
 	return b.Bytes()
+}
+
+// writeMultiUpper writes the characters whose uppercase, in any context, is more than one character.
+func (g *generator) writeMultiUpper(b *bytes.Buffer) {
+	var spans []span
+	g.records("SpecialCasing.txt", func(fields []string) {
+		// A fifth field that is not empty is a condition.
+		if len(fields) == casingFields && fields[casingFields-1] == "" && len(strings.Fields(fields[3])) > 1 {
+			spans = append(spans, parseSpan(fields[0]))
+		}
+	})
+	writeRanges(b, "multiUpper", merge(spans))
+	b.WriteString("// MultiUpper returns the characters whose uppercase is more than one character.\n")
+	b.WriteString("func MultiUpper() []ast.Range { return multiUpper }\n\n")
 }
 
 // writeRanges writes a variable, not a function that builds it, so that the data is static.

@@ -11,22 +11,22 @@ import (
 // Program is a compiled pattern ready to be searched with, and safe for concurrent use. It has no
 // exported field or method, as a user outside the module can do nothing with it.
 type Program struct {
-	prog *Prog
+	code *Code
 	pool sync.Pool // Pool of *Machine, so that matching does not allocate.
 }
 
 // Init fills p in place. A Program returned by value would need an allocation of its own.
-func Init(p *Program, prog *Prog) { p.prog = prog }
+func Init(p *Program, code *Code) { p.code = code }
 
 // NumGroups does not count group 0.
-func NumGroups(p *Program) int { return p.prog.NumGroups }
+func NumGroups(p *Program) int { return p.code.NumGroups }
 
 // Names returns the names by group number, which are not to be changed, or nil if no group is named.
 func Names(p *Program) []string {
-	if p.prog.names == nil {
+	if p.code.Names == nil {
 		return nil
 	}
-	return *p.prog.names
+	return *p.code.Names
 }
 
 // A choice of the encoding at run time would link the code of every encoding into each program.
@@ -34,7 +34,7 @@ func Names(p *Program) []string {
 // Match reports whether s contains a match anywhere.
 func Match[T Unit](p *Program, s []T) bool {
 	m := p.acquire()
-	ok := Exec(p.prog, m, s, 0)
+	ok := Exec(p.code, m, s, 0)
 	p.pool.Put(m)
 	return ok
 }
@@ -42,26 +42,26 @@ func Match[T Unit](p *Program, s []T) bool {
 // AppendSubmatchIndex appends to dst the start and end of the leftmost match at from or later and of
 // each group, and reports whether there is a match. Without one dst is returned as it was.
 func AppendSubmatchIndex[T Unit](dst []int, p *Program, s []T, from int) ([]int, bool) {
-	return appendCaps(dst, p, s, from, slotsPerGroup*(p.prog.NumGroups+1))
+	return appendCaps(dst, p, s, from, SlotsPerGroup*(p.code.NumGroups+1))
 }
 
 // SubmatchIndex returns the start and end of the leftmost match at from or later and of each group,
 // or nil.
 func SubmatchIndex[T Unit](p *Program, s []T, from int) []int {
-	out, _ := appendCaps(nil, p, s, from, slotsPerGroup*(p.prog.NumGroups+1))
+	out, _ := appendCaps(nil, p, s, from, SlotsPerGroup*(p.code.NumGroups+1))
 	return out
 }
 
 // Index returns the start and end of the leftmost match at from or later, or nil.
 func Index[T Unit](p *Program, s []T, from int) []int {
-	out, _ := appendCaps(nil, p, s, from, slotsPerGroup)
+	out, _ := appendCaps(nil, p, s, from, SlotsPerGroup)
 	return out
 }
 
 func appendCaps[T Unit](dst []int, p *Program, s []T, from, n int) ([]int, bool) {
 	m := p.acquire()
 	defer p.pool.Put(m)
-	if !Exec(p.prog, m, s, from) {
+	if !Exec(p.code, m, s, from) {
 		return dst, false
 	}
 	return append(dst, m.Caps()[:n]...), true
@@ -85,5 +85,37 @@ func (p *Program) acquire() *Machine {
 	if m, ok := p.pool.Get().(*Machine); ok {
 		return m
 	}
-	return NewMachine(p.prog)
+	return NewMachine(p.code)
+}
+
+// All calls yield with the caps of each successive match in s, at most limit of them unless limit is
+// negative. The slice is only valid during the call.
+func All[T Unit](p *Program, s []T, limit int, yield func(caps []int)) {
+	m := p.acquire()
+	defer p.pool.Put(m)
+	// Latin-1 has no character that is two code units.
+	if p.code.CodeUnits && !isLatin1[T]() {
+		successive[codeUnits](p.code, m, s, limit, yield)
+		return
+	}
+	successive[codePoints](p.code, m, s, limit, yield)
+}
+
+func successive[M mode, T Unit](p *Code, m *Machine, s []T, limit int, yield func(caps []int)) {
+	for pos, previousEnd := 0, unset; limit != 0 && search[M](p, m, s, pos); {
+		start, end := m.caps[0], m.caps[1]
+		pos = end
+		counts := true
+		if start == end {
+			counts = p.EmptyAfterMatch || start != previousEnd
+			// A search from end would find the same empty match again.
+			_, width := next[M](s, end)
+			pos += max(width, 1)
+		}
+		previousEnd = end
+		if counts {
+			yield(m.caps)
+			limit--
+		}
+	}
 }

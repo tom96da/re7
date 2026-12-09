@@ -1,7 +1,7 @@
 // Copyright (c) 2026 tom96da
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-package engine
+package compile
 
 import "github.com/tom96da/re7/internal/ast"
 

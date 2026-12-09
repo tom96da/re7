@@ -1,7 +1,7 @@
 // Copyright (c) 2026 tom96da
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-package engine
+package compile
 
 import (
 	"slices"
@@ -9,6 +9,7 @@ import (
 	"unicode"
 
 	"github.com/tom96da/re7/internal/ast"
+	"github.com/tom96da/re7/internal/engine"
 )
 
 // eachVariant returns the count of simple case variants of r, and yields those that match it.
@@ -32,9 +33,9 @@ func eachVariant(r rune, canonicalize func(rune) rune, yield func(rune)) int {
 func (c *compiler) character(n *ast.Node) {
 	switch {
 	case !n.Fold:
-		c.emit(Inst{Op: OpRune, Rune: n.Rune})
+		c.emit(engine.Inst{Op: engine.OpRune, Rune: n.Rune})
 	case c.rules.Canonicalize == nil:
-		c.emit(Inst{Op: OpRuneFold, Rune: n.Rune})
+		c.emit(engine.Inst{Op: engine.OpRuneFold, Rune: n.Rune})
 	default:
 		c.canonicalCharacter(n.Rune)
 	}
@@ -45,27 +46,27 @@ func (c *compiler) canonicalCharacter(r rune) {
 	total := eachVariant(r, c.rules.Canonicalize, func(f rune) { matching = append(matching, f) })
 	switch len(matching) {
 	case 0:
-		c.emit(Inst{Op: OpRune, Rune: r})
+		c.emit(engine.Inst{Op: engine.OpRune, Rune: r})
 	case total:
-		c.emit(Inst{Op: OpRuneFold, Rune: r})
+		c.emit(engine.Inst{Op: engine.OpRuneFold, Rune: r})
 	default:
 		matching = append(matching, r)
 		slices.Sort(matching)
-		c.set(Set{Ranges: single(matching)})
+		c.set(engine.Set{Ranges: single(matching)})
 	}
 }
 
 func (c *compiler) class(n *ast.Node) {
-	set := Set{Ranges: n.Ranges, Negate: n.Negate, Fold: n.Fold}
+	set := engine.Set{Ranges: n.Ranges, Negate: n.Negate, Fold: n.Fold}
 	if n.Fold && c.rules.Canonicalize != nil {
 		set.Ranges, set.Fold = c.closedOnce(n), false
 	}
 	c.set(set)
 }
 
-func (c *compiler) set(set Set) {
-	c.prog.Sets = append(c.prog.Sets, set)
-	c.emit(Inst{Op: OpClass, Arg: len(c.prog.Sets) - 1})
+func (c *compiler) set(set engine.Set) {
+	c.code.Sets = append(c.code.Sets, set)
+	c.emit(engine.Inst{Op: engine.OpClass, Arg: len(c.code.Sets) - 1})
 }
 
 // FindIrregular returns the characters whose case partners and matches differ.

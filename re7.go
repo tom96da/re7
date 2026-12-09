@@ -12,6 +12,7 @@ import (
 	_ "unicode/utf16"
 	_ "unicode/utf8"
 
+	"github.com/tom96da/re7/internal/compile"
 	"github.com/tom96da/re7/internal/engine"
 	"github.com/tom96da/re7/internal/parse"
 	"github.com/tom96da/re7/internal/standard"
@@ -50,8 +51,8 @@ func build(pattern Pattern) (*Regexp, error) {
 	if err != nil {
 		return nil, err //nolint:wrapcheck // the parser's error already names the pattern
 	}
-	prog, err := engine.Compile(&tree, spec.Rules)
-	if errors.Is(err, engine.ErrTooLarge) {
+	prog, err := compile.Compile(&tree, spec.Rules)
+	if errors.Is(err, compile.ErrTooLarge) {
 		return nil, fmt.Errorf("re7: compile %q: %w", pattern, ErrTooLarge)
 	}
 	if err != nil {

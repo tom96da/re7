@@ -33,10 +33,10 @@ type Machine struct {
 	stack []frame
 }
 
-func NewMachine(p *Prog) *Machine {
+func NewMachine(p *Code) *Machine {
 	return &Machine{
-		caps: make([]int, slotsPerGroup*(p.NumGroups+1)),
-		regs: make([]int, p.numRegs),
+		caps: make([]int, SlotsPerGroup*(p.NumGroups+1)),
+		regs: make([]int, p.NumRegs),
 	}
 }
 
@@ -46,15 +46,15 @@ func (m *Machine) Caps() []int { return m.caps }
 
 // Exec looks for the leftmost match in s that starts at from or later, whose positions are then in m.Caps().
 // A from outside s finds nothing.
-func Exec[T Unit](p *Prog, m *Machine, s []T, from int) bool {
+func Exec[T Unit](p *Code, m *Machine, s []T, from int) bool {
 	// Latin-1 has no character that is two code units.
-	if p.codeUnits && !isLatin1[T]() {
+	if p.CodeUnits && !isLatin1[T]() {
 		return search[codeUnits](p, m, s, from)
 	}
 	return search[codePoints](p, m, s, from)
 }
 
-func search[M mode, T Unit](p *Prog, m *Machine, s []T, from int) bool {
+func search[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
 	if from < 0 || from > len(s) {
 		return false
 	}
@@ -79,7 +79,7 @@ func search[M mode, T Unit](p *Prog, m *Machine, s []T, from int) bool {
 // run tries to match at start. A failed run leaves m.caps as it found them.
 //
 //nolint:cyclop,funlen // one switch over the opcodes keeps dispatch in one place
-func run[M mode, T Unit](m *Machine, p *Prog, s []T, start int) bool {
+func run[M mode, T Unit](m *Machine, p *Code, s []T, start int) bool {
 	m.stack = m.stack[:0]
 	pc, pos := 0, start
 	for {
@@ -139,7 +139,7 @@ func run[M mode, T Unit](m *Machine, p *Prog, s []T, start int) bool {
 			pc, pos, ok = m.look(inst, pc, pos)
 		case OpBack:
 			pos, ok = behind[M](p, &p.Insts[pc+1], m.caps, s, pos)
-			pc += backInsts
+			pc += BackInsts
 		}
 		if !ok {
 			var more bool

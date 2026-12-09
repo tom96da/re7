@@ -3,38 +3,25 @@
 
 package engine
 
-import "github.com/tom96da/re7/internal/ast"
-
-func (c *compiler) backref(n *ast.Node) {
-	in := Inst{Op: OpBackref, Arg: n.Index}
-	if n.Fold {
-		in.Op = OpBackrefFold
-	}
-	if n.Duplicated {
-		in.Arg2 = 1
-	}
-	c.emit(in)
-}
-
 // held returns what the group of a back reference holds, which is empty if the group holds nothing.
-func (p *Prog) held(inst *Inst, caps []int) (int, int) {
+func (p *Code) held(inst *Inst, caps []int) (int, int) {
 	group := inst.Arg
 	if inst.Arg2 != 0 {
 		group = p.participant(group, caps)
 	}
-	from, end := caps[slotsPerGroup*group], caps[slotsPerGroup*group+1]
+	from, end := caps[SlotsPerGroup*group], caps[SlotsPerGroup*group+1]
 	if from == unset || end == unset {
 		return 0, 0
 	}
 	return from, end
 }
 
-func (p *Prog) same(inst *Inst, a, b rune) bool {
+func (p *Code) same(inst *Inst, a, b rune) bool {
 	return a == b || inst.Op == OpBackrefFold && p.sameFolded(a, b)
 }
 
 // matchAgain reads at pos what the group of a back reference holds, and returns where that ends.
-func matchAgain[M mode, T Unit](p *Prog, inst *Inst, caps []int, s []T, pos int) (int, bool) {
+func matchAgain[M mode, T Unit](p *Code, inst *Inst, caps []int, s []T, pos int) (int, bool) {
 	from, end := p.held(inst, caps)
 	// Equal units are not enough, as a character of the text can start with the units of the group.
 	for from < end {
@@ -50,7 +37,7 @@ func matchAgain[M mode, T Unit](p *Prog, inst *Inst, caps []int, s []T, pos int)
 }
 
 // matchAgainBehind compares from the end of the group with what ends at pos, and returns where that starts.
-func matchAgainBehind[M mode, T Unit](p *Prog, inst *Inst, caps []int, s []T, pos int) (int, bool) {
+func matchAgainBehind[M mode, T Unit](p *Code, inst *Inst, caps []int, s []T, pos int) (int, bool) {
 	from, end := p.held(inst, caps)
 	for from < end {
 		if pos == 0 {
@@ -68,19 +55,19 @@ func matchAgainBehind[M mode, T Unit](p *Prog, inst *Inst, caps []int, s []T, po
 }
 
 // participant returns the group that holds something among those with the name of group first.
-func (p *Prog) participant(first int, caps []int) int {
-	names := *p.names
+func (p *Code) participant(first int, caps []int) int {
+	names := *p.Names
 	for group := first; group < len(names); group++ {
-		if names[group] == names[first] && caps[slotsPerGroup*group] != unset && caps[slotsPerGroup*group+1] != unset {
+		if names[group] == names[first] && caps[SlotsPerGroup*group] != unset && caps[SlotsPerGroup*group+1] != unset {
 			return group
 		}
 	}
 	return first
 }
 
-func (p *Prog) sameFolded(a, b rune) bool {
-	if p.canonicalize == nil {
+func (p *Code) sameFolded(a, b rune) bool {
+	if p.Canonicalize == nil {
 		return foldEqual(a, b)
 	}
-	return p.canonicalize(a) == p.canonicalize(b)
+	return p.Canonicalize(a) == p.Canonicalize(b)
 }

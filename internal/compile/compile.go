@@ -1,0 +1,252 @@
+// Copyright (c) 2026 tom96da
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+// Package compile turns a syntax tree into the program that the engine runs.
+package compile
+
+import (
+	"errors"
+
+	"github.com/tom96da/re7/internal/ast"
+	"github.com/tom96da/re7/internal/engine"
+)
+
+const (
+	// The instructions around the whole pattern.
+	frameInsts = 3
+	// The split and the jump of an alternative or a loop.
+	branchInsts = 2
+	// The instructions that make an iteration fail when it matches the empty string.
+	guardInsts = 2
+	// The instructions at the start and the end of a lookaround.
+	lookInsts = 2
+)
+
+// ErrTooLarge reports that a pattern compiles to more instructions than the engine accepts.
+var ErrTooLarge = errors.New("compile: program too large")
+
+const slotsPerGroup = engine.SlotsPerGroup
+
+// maxInsts bounds the program size so that a counted repetition cannot exhaust memory.
+const maxInsts = 1 << 16
+
+type compiler struct {
+	code        *engine.Code
+	rules       ast.Rules
+	terminators int // Index in Sets of the line terminators, -1 until an assertion needs them.
+	emptyLoops  int // Depth of loops with a nullable body.
+	closures    map[*ast.Node][]ast.Range
+	copied      bool // A repetition compiles its body more than once.
+	backward    bool // What is being compiled is read from right to left.
+}
+
+func Compile(tree *ast.Tree, rules ast.Rules) (*engine.Code, error) {
+	code := &engine.Code{NumGroups: tree.NumGroups, CodeUnits: rules.CodeUnits, Canonicalize: rules.Canonicalize}
+	code.EmptyAfterMatch = rules.EmptyAfterMatch
+	c := &compiler{code: code, rules: rules, terminators: -1}
+	if tree.Names != nil {
+		names := tree.Names
+		code.Names = &names
+	}
+	// Avoids growing the list again and again.
+	code.Insts = make([]engine.Inst, 0, c.size(tree.Root)+frameInsts)
+	root := tree.Root
+	// Avoids pruning a tree that has no copies.
+	if c.copied {
+		if root = prune(tree.Root); root == nil {
+			root = emptied(tree.Root)
+		}
+	}
+	c.emit(engine.Inst{Op: engine.OpSave, Arg: 0})
+	if err := c.node(root); err != nil {
+		return nil, err
+	}
+	c.emit(engine.Inst{Op: engine.OpSave, Arg: 1})
+	c.emit(engine.Inst{Op: engine.OpMatch})
+	return c.code, nil
+}
+
+// Avoids a flag that the machine would read at each boundary.
+func (c *compiler) assertion(n *ast.Node) ast.Assertion {
+	folded := n.Fold && c.rules.FoldedWordBoundary
+	switch {
+	case folded && n.Assert == ast.AssertWordBoundary:
+		return ast.AssertFoldedWordBoundary
+	case folded && n.Assert == ast.AssertNotWordBoundary:
+		return ast.AssertNotFoldedWordBoundary
+	}
+	return n.Assert
+}
+
+func (c *compiler) lineTerminators() int {
+	// Avoids allocating the set for a pattern without assertions.
+	if c.terminators < 0 {
+		ranges := c.rules.LineTerminators
+		if len(ranges) == 0 {
+			ranges = []ast.Range{{Lo: '\n', Hi: '\n'}}
+		}
+		c.code.Sets = append(c.code.Sets, engine.Set{Ranges: ranges})
+		c.terminators = len(c.code.Sets) - 1
+	}
+	return c.terminators
+}
+
+func (c *compiler) emit(in engine.Inst) int {
+	c.code.Insts = append(c.code.Insts, in)
+	return len(c.code.Insts) - 1
+}
+
+func (c *compiler) pc() int { return len(c.code.Insts) }
+
+// size returns about how many instructions n compiles to, and no more than maxInsts.
+// A rough count is enough, as a list of instructions that is too short only grows.
+func (c *compiler) size(n *ast.Node) int {
+	total := 0
+	switch n.Kind {
+	case ast.KindEmpty:
+	case ast.KindRune, ast.KindAny, ast.KindClass, ast.KindAssert, ast.KindBackref:
+		total = 1
+	case ast.KindConcat, ast.KindAlt:
+		for _, sub := range n.Subs {
+			total = min(total+c.size(sub), maxInsts)
+		}
+		if n.Kind == ast.KindAlt {
+			total += branchInsts * (len(n.Subs) - 1)
+		}
+	case ast.KindRepeat:
+		total = c.repeatSize(n)
+	case ast.KindGroup:
+		total = slotsPerGroup + c.size(n.Subs[0])
+	case ast.KindLook:
+		total = lookInsts + c.size(n.Subs[0])
+	}
+	return min(total, maxInsts)
+}
+
+func (c *compiler) node(n *ast.Node) error {
+	switch n.Kind {
+	case ast.KindEmpty:
+	case ast.KindRune:
+		c.back()
+		c.character(n)
+	case ast.KindAny:
+		c.back()
+		c.emit(engine.Inst{Op: engine.OpAny})
+	case ast.KindClass:
+		c.back()
+		c.class(n)
+	case ast.KindAssert:
+		c.emit(engine.Inst{Op: engine.OpAssert, Assert: c.assertion(n), Arg: c.lineTerminators()})
+	case ast.KindConcat:
+		return c.concat(n.Subs)
+	case ast.KindAlt:
+		return c.alt(n.Subs)
+	case ast.KindRepeat:
+		return c.repeat(n)
+	case ast.KindGroup:
+		if err := c.group(n); err != nil {
+			return err
+		}
+	case ast.KindBackref:
+		c.back()
+		c.backref(n)
+	case ast.KindLook:
+		return c.look(n)
+	}
+	if c.pc() > maxInsts {
+		return ErrTooLarge
+	}
+	return nil
+}
+
+func (c *compiler) concat(subs []*ast.Node) error {
+	for i, sub := range subs {
+		if c.backward {
+			sub = subs[len(subs)-1-i]
+		}
+		if err := c.node(sub); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (c *compiler) alt(subs []*ast.Node) error {
+	if subs = factored(subs); len(subs) == 1 {
+		return c.node(subs[0])
+	}
+	var jumps []int
+	for i, sub := range subs {
+		last := i == len(subs)-1
+		split := -1
+		if !last {
+			split = c.split()
+			c.code.Insts[split].Out = split + 1
+		}
+		if err := c.node(sub); err != nil {
+			return err
+		}
+		if last {
+			break
+		}
+		jumps = append(jumps, c.emit(engine.Inst{Op: engine.OpJmp}))
+		c.code.Insts[split].Alt = c.pc()
+	}
+	for _, j := range jumps {
+		c.code.Insts[j].Out = c.pc()
+	}
+	return nil
+}
+
+func (c *compiler) group(n *ast.Node) error {
+	first, second := slotsPerGroup*n.Index, slotsPerGroup*n.Index+1
+	// A body read backward reaches the end of the group first.
+	if c.backward {
+		first, second = second, first
+	}
+	c.emit(engine.Inst{Op: engine.OpSave, Arg: first})
+	if err := c.node(n.Subs[0]); err != nil {
+		return err
+	}
+	c.emit(engine.Inst{Op: engine.OpSave, Arg: second})
+	return nil
+}
+
+func (c *compiler) backref(n *ast.Node) {
+	in := engine.Inst{Op: engine.OpBackref, Arg: n.Index}
+	if n.Fold {
+		in.Op = engine.OpBackrefFold
+	}
+	if n.Duplicated {
+		in.Arg2 = 1
+	}
+	c.emit(in)
+}
+
+// look emits a body that consumes nothing.
+func (c *compiler) look(n *ast.Node) error {
+	open, end := engine.OpLook, engine.OpLookEnd
+	if n.Negate {
+		open, end = engine.OpNot, engine.OpNotEnd
+	}
+	// The end of the body learns from these how deep the stack was and where the body started.
+	reg := c.register()
+	c.register()
+	outer := c.backward
+	c.backward = n.Behind
+	defer func() { c.backward = outer }()
+	start := c.emit(engine.Inst{Op: open, Arg: reg})
+	if err := c.node(n.Subs[0]); err != nil {
+		return err
+	}
+	c.emit(engine.Inst{Op: end, Arg: reg})
+	c.code.Insts[start].Out = c.pc()
+	return nil
+}
+
+// back marks the next instruction to match what ends at the position, if the body is read backward.
+func (c *compiler) back() {
+	if c.backward {
+		c.emit(engine.Inst{Op: engine.OpBack})
+	}
+}

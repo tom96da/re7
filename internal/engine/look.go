@@ -3,29 +3,6 @@
 
 package engine
 
-import "github.com/tom96da/re7/internal/ast"
-
-// look emits a body that consumes nothing.
-func (c *compiler) look(n *ast.Node) error {
-	open, end := OpLook, OpLookEnd
-	if n.Negate {
-		open, end = OpNot, OpNotEnd
-	}
-	// The end of the body learns from these how deep the stack was and where the body started.
-	reg := c.register()
-	c.register()
-	outer := c.backward
-	c.backward = n.Behind
-	defer func() { c.backward = outer }()
-	start := c.emit(Inst{Op: open, Arg: reg})
-	if err := c.node(n.Subs[0]); err != nil {
-		return err
-	}
-	c.emit(Inst{Op: end, Arg: reg})
-	c.prog.Insts[start].Out = c.pc()
-	return nil
-}
-
 // Reuses the kinds of frame to keep lookaround out of backtracking.
 func (m *Machine) look(inst *Inst, pc, pos int) (int, int, bool) {
 	// A body cannot be entered again before it ends, so no frame has to restore its registers.
@@ -74,4 +51,30 @@ func (m *Machine) undo(base int) {
 		}
 	}
 	m.stack = m.stack[:base]
+}
+
+// behind matches inst against what ends at pos, and returns where that starts.
+func behind[M mode, T Unit](p *Code, inst *Inst, caps []int, s []T, pos int) (int, bool) {
+	if inst.Op == OpBackref || inst.Op == OpBackrefFold {
+		return matchAgainBehind[M](p, inst, caps, s, pos)
+	}
+	if pos == 0 {
+		return pos, false
+	}
+	r, width := prev[M](s, pos)
+	return pos - width, p.accepts(inst, r)
+}
+
+// accepts reports whether an instruction that consumes one character takes r.
+func (p *Code) accepts(inst *Inst, r rune) bool {
+	switch inst.Op { //nolint:exhaustive // only the opcodes that consume one character come here
+	case OpRune:
+		return r == inst.Rune
+	case OpRuneFold:
+		return foldEqual(r, inst.Rune)
+	case OpClass:
+		return p.Sets[inst.Arg].Contains(r)
+	default:
+		return true
+	}
 }

@@ -1,0 +1,226 @@
+// Copyright (c) 2026 tom96da
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+package compile
+
+import (
+	"slices"
+
+	"github.com/tom96da/re7/internal/ast"
+	"github.com/tom96da/re7/internal/engine"
+)
+
+func (c *compiler) repeat(n *ast.Node) error {
+	sub := n.Subs[0]
+	switch {
+	case n.Hi >= 0:
+		return c.bounded(sub, n.Lo, n.Hi, n.Lazy)
+	case c.rules.RejectEmptyIterations:
+		if err := c.copies(sub, n.Lo); err != nil {
+			return err
+		}
+		return c.star(sub, n.Lazy)
+	case n.Lo == 0 && !nullable(sub):
+		return c.star(sub, n.Lazy)
+	case n.Lo == 0:
+		// A star would lose the one empty pass.
+		c.emptyLoops++
+		defer func() { c.emptyLoops-- }()
+		skip := c.split()
+		if err := c.plus(sub, n.Lazy); err != nil {
+			return err
+		}
+		c.branch(skip, c.pc(), n.Lazy)
+		return nil
+	default:
+		if err := c.copies(sub, n.Lo-1); err != nil {
+			return err
+		}
+		return c.plus(sub, n.Lazy)
+	}
+}
+
+func (c *compiler) repeatSize(n *ast.Node) int {
+	c.copied = c.copied || n.Lo > 1 || n.Hi > 1
+	body := c.size(n.Subs[0])
+	if first, end := groupSlots(n.Subs[0]); c.rules.ResetCaptures && first < end {
+		body++
+	}
+	guard := 0
+	if c.rules.RejectEmptyIterations {
+		guard = guardInsts
+	}
+	required := times(n.Lo, body)
+	switch {
+	case n.Hi >= 0:
+		return required + times(n.Hi-n.Lo, body+guard+1)
+	case !c.rules.RejectEmptyIterations && n.Lo > 0:
+		return required + 1
+	default:
+		return required + body + guard + branchInsts
+	}
+}
+
+func (c *compiler) copies(sub *ast.Node, count int) error {
+	for range count {
+		start := c.pc()
+		if err := c.iteration(sub); err != nil {
+			return err
+		}
+		if c.pc() == start {
+			// Copies of nothing never reach the limit on instructions.
+			break
+		}
+	}
+	return nil
+}
+
+func (c *compiler) bounded(sub *ast.Node, low, high int, lazy bool) error {
+	if err := c.copies(sub, low); err != nil {
+		return err
+	}
+	var splits []int
+	for range high - low {
+		splits = append(splits, c.split())
+		var err error
+		if c.rules.RejectEmptyIterations {
+			err = c.checked(sub)
+		} else {
+			err = c.iteration(sub)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	for _, split := range splits {
+		c.branch(split, c.pc(), lazy)
+	}
+	return nil
+}
+
+func (c *compiler) star(sub *ast.Node, lazy bool) error {
+	loop := c.pc()
+	split := c.split()
+	var err error
+	if c.rules.RejectEmptyIterations {
+		err = c.checked(sub)
+	} else {
+		err = c.iteration(sub)
+	}
+	if err != nil {
+		return err
+	}
+	c.emit(engine.Inst{Op: engine.OpJmp, Out: loop})
+	c.branch(split, c.pc(), lazy)
+	return nil
+}
+
+func (c *compiler) plus(sub *ast.Node, lazy bool) error {
+	if nullable(sub) {
+		c.emptyLoops++
+		defer func() { c.emptyLoops-- }()
+	}
+	body := c.pc()
+	if err := c.iteration(sub); err != nil {
+		return err
+	}
+	split := c.split()
+	again, exit := body, c.pc()
+	if lazy {
+		again, exit = exit, again
+	}
+	c.code.Insts[split].Out, c.code.Insts[split].Alt = again, exit
+	return nil
+}
+
+func (c *compiler) split() int {
+	// Guarding only the loop head gives other captures than Go's regexp.
+	if !c.rules.RejectEmptyIterations && c.emptyLoops > 0 {
+		reg := c.register()
+		c.emit(engine.Inst{Op: engine.OpLoopCheck, Arg: reg})
+		c.emit(engine.Inst{Op: engine.OpLoopMark, Arg: reg})
+	}
+	return c.emit(engine.Inst{Op: engine.OpSplit})
+}
+
+// branch makes the split choose between the code that follows it and exit.
+func (c *compiler) branch(split, exit int, lazy bool) {
+	body := split + 1
+	if lazy {
+		body, exit = exit, body
+	}
+	c.code.Insts[split].Out, c.code.Insts[split].Alt = body, exit
+}
+
+func (c *compiler) register() int {
+	c.code.NumRegs++
+	return int(c.code.NumRegs) - 1
+}
+
+func (c *compiler) iteration(sub *ast.Node) error {
+	if first, end := groupSlots(sub); c.rules.ResetCaptures && first < end {
+		c.emit(engine.Inst{Op: engine.OpResetCaps, Arg: first, Arg2: end})
+	}
+	return c.node(sub)
+}
+
+// checked emits an iteration that fails when it matches the empty string.
+func (c *compiler) checked(sub *ast.Node) error {
+	reg := c.register()
+	c.emit(engine.Inst{Op: engine.OpLoopMark, Arg: reg})
+	if err := c.iteration(sub); err != nil {
+		return err
+	}
+	c.emit(engine.Inst{Op: engine.OpLoopCheck, Arg: reg})
+	return nil
+}
+
+// nullable reports whether n can match the empty string.
+func nullable(n *ast.Node) bool {
+	switch n.Kind {
+	case ast.KindEmpty, ast.KindAssert, ast.KindBackref, ast.KindLook:
+		return true
+	case ast.KindRune, ast.KindAny, ast.KindClass:
+		return false
+	case ast.KindConcat:
+		return !slices.ContainsFunc(n.Subs, func(sub *ast.Node) bool { return !nullable(sub) })
+	case ast.KindAlt:
+		return slices.ContainsFunc(n.Subs, nullable)
+	case ast.KindRepeat:
+		return n.Lo == 0 || nullable(n.Subs[0])
+	case ast.KindGroup:
+		return nullable(n.Subs[0])
+	}
+	return false
+}
+
+// groupSlots returns the capture slots [first, end) used by the groups inside n.
+func groupSlots(n *ast.Node) (int, int) {
+	first, end := -1, -1
+	var walk func(*ast.Node)
+	walk = func(n *ast.Node) {
+		if n.Kind == ast.KindGroup {
+			if first < 0 || slotsPerGroup*n.Index < first {
+				first = slotsPerGroup * n.Index
+			}
+			end = max(end, slotsPerGroup*(n.Index+1))
+		}
+		for _, sub := range n.Subs {
+			walk(sub)
+		}
+	}
+	walk(n)
+	if first < 0 {
+		return 0, 0
+	}
+	return first, end
+}
+
+// times is count*each, but no more than maxInsts.
+func times(count, each int) int {
+	// The product could overflow.
+	if each > 0 && count > maxInsts/each {
+		return maxInsts
+	}
+	return count * each
+}

@@ -10,7 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/tom96da/re7/internal/ast"
-	"github.com/tom96da/re7/internal/engine"
+	"github.com/tom96da/re7/internal/compile"
 	"github.com/tom96da/re7/internal/ucd"
 )
 
@@ -39,7 +39,7 @@ func irregular() *ast.Irregular {
 	if known := lazyIrregular.Load(); known != nil {
 		return known
 	}
-	lazyIrregular.CompareAndSwap(nil, engine.FindIrregular(canonicalize))
+	lazyIrregular.CompareAndSwap(nil, compile.FindIrregular(canonicalize))
 	return lazyIrregular.Load()
 }
 

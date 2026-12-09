@@ -64,6 +64,10 @@ func search[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
 	for i := range m.regs {
 		m.regs[i] = unset
 	}
+	// Avoids a check at each position.
+	if p.Prefix != "" {
+		return searchPrefixed[M](p, m, s, from)
+	}
 	for pos := from; ; {
 		if run[M](m, p, s, pos) {
 			return true

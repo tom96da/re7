@@ -5,6 +5,7 @@
 package engine
 
 import (
+	"sync/atomic"
 	"unicode"
 
 	"github.com/tom96da/re7/internal/ast"
@@ -66,6 +67,9 @@ type Code struct {
 	NumRegs         int32
 	CodeUnits       bool
 	EmptyAfterMatch bool
+	Whole           bool   // The pattern is the prefix and nothing else.
+	Prefix          string // What every match starts with, as UTF-8.
+	encoded         atomic.Pointer[encodings]
 }
 
 func (s *Set) Contains(r rune) bool {

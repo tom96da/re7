@@ -43,6 +43,7 @@ type compiler struct {
 func Compile(tree *ast.Tree, rules ast.Rules) (*engine.Code, error) {
 	code := &engine.Code{NumGroups: tree.NumGroups, CodeUnits: rules.CodeUnits, Canonicalize: rules.Canonicalize}
 	code.EmptyAfterMatch = rules.EmptyAfterMatch
+	setPrefix(code, tree, &rules)
 	c := &compiler{code: code, rules: rules, terminators: -1}
 	if tree.Names != nil {
 		names := tree.Names

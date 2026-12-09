@@ -1,0 +1,105 @@
+// Copyright (c) 2026 tom96da
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+package engine
+
+import (
+	"slices"
+	"strings"
+	"unicode/utf16"
+	"unsafe"
+)
+
+// encodings is the prefix as it is in Latin-1 and in UTF-16.
+type encodings struct {
+	narrow   string // As Latin-1.
+	narrowOK bool   // False if no Latin-1 text can have the prefix.
+	wide     []uint16
+}
+
+func (p *Code) encodings() *encodings {
+	if known := p.encoded.Load(); known != nil {
+		return known
+	}
+	forms := &encodings{narrowOK: true}
+	var narrow []byte
+	for _, r := range p.Prefix {
+		if r > 0xff { //nolint:mnd // what a byte holds
+			forms.narrowOK = false
+		} else {
+			narrow = append(narrow, byte(r)) //nolint:gosec // r is at most 0xff
+		}
+		forms.wide = utf16.AppendRune(forms.wide, r)
+	}
+	forms.narrow = string(narrow)
+	p.encoded.CompareAndSwap(nil, forms)
+	return p.encoded.Load()
+}
+
+// skipTo returns where the prefix first starts at pos or later, and its length in units, or -1 if nowhere.
+func skipTo[T Unit](p *Code, s []T, pos int) (int, int) {
+	switch {
+	case isUTF8[T]():
+		return found(pos, strings.Index(text(s[pos:]), p.Prefix), len(p.Prefix))
+	case isLatin1[T]():
+		forms := p.encodings()
+		if !forms.narrowOK {
+			return -1, 0
+		}
+		return found(pos, strings.Index(text(s[pos:]), forms.narrow), len(forms.narrow))
+	}
+	wide := p.encodings().wide
+	return found(pos, indexUnits(utf16Units(s[pos:]), wide), len(wide))
+}
+
+func found(pos, offset, length int) (int, int) {
+	if offset < 0 {
+		return -1, 0
+	}
+	return pos + offset, length
+}
+
+func text[T Unit](s []T) string {
+	// Avoids copying the text to search it as a string.
+	return unsafe.String((*byte)(unsafe.Pointer(unsafe.SliceData(s))), len(s)) //nolint:gosec // only read
+}
+
+func utf16Units[T Unit](s []T) []uint16 {
+	return *(*[]uint16)(unsafe.Pointer(&s)) //nolint:gosec // the same layout, where T is UTF-16
+}
+
+func indexUnits(s, want []uint16) int {
+	for from := 0; from+len(want) <= len(s); from++ {
+		i := slices.Index(s[from:len(s)-len(want)+1], want[0])
+		if i < 0 {
+			return -1
+		}
+		from += i
+		if slices.Equal(s[from:from+len(want)], want) {
+			return from
+		}
+	}
+	return -1
+}
+
+// searchPrefixed is for a program whose matches all start with its prefix.
+func searchPrefixed[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
+	for pos := from; ; {
+		start, length := skipTo(p, s, pos)
+		if start < 0 {
+			return false
+		}
+		if p.Whole {
+			m.caps[0], m.caps[1] = start, start+length
+			return true
+		}
+		if run[M](m, p, s, start) {
+			return true
+		}
+		if start >= len(s) {
+			return false
+		}
+		_, w := next[M](s, start)
+		pos = start + w
+	}
+}

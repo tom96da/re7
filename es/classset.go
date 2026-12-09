@@ -6,10 +6,12 @@ package es
 import (
 	"slices"
 	"strings"
+	"sync"
 	"unicode/utf8"
 
 	"github.com/tom96da/re7/internal/ast"
 	"github.com/tom96da/re7/internal/parse"
+	"github.com/tom96da/re7/internal/ucd"
 )
 
 // maxClassDepth bounds how deep classes are nested.
@@ -51,41 +53,7 @@ func unionStrings(a, b []string) []string {
 	return slices.Compact(all)
 }
 
-// node is the class as a tree: the longer strings first, then the characters, then the empty string.
-func (a classSet) node(fold bool) *ast.Node {
-	var alts []*ast.Node
-	strs := slices.Clone(a.strings)
-	slices.SortStableFunc(strs, func(x, y string) int { return utf8.RuneCountInString(y) - utf8.RuneCountInString(x) })
-	empty := false
-	for _, s := range strs {
-		if s == "" {
-			empty = true
-			continue
-		}
-		var items []*ast.Node
-		for _, r := range s {
-			items = append(items, &ast.Node{Kind: ast.KindRune, Rune: r, Fold: fold})
-		}
-		alts = append(alts, &ast.Node{Kind: ast.KindConcat, Subs: items})
-	}
-	if len(alts) == 0 && !empty {
-		return &ast.Node{Kind: ast.KindClass, Ranges: a.ranges}
-	}
-	if len(a.ranges) > 0 {
-		alts = append(alts, &ast.Node{Kind: ast.KindClass, Ranges: a.ranges})
-	}
-	if empty {
-		alts = append(alts, &ast.Node{Kind: ast.KindEmpty})
-	}
-	if len(alts) == 1 && alts[0].Kind == ast.KindEmpty {
-		// A quantifier can follow only a node that is not empty.
-		return &ast.Node{Kind: ast.KindConcat, Subs: alts}
-	}
-	if len(alts) == 1 {
-		return alts[0]
-	}
-	return &ast.Node{Kind: ast.KindAlt, Subs: alts}
-}
+func (a classSet) node(fold bool) *ast.Node { return parse.SetNode(a.ranges, a.strings, fold) }
 
 // classReader reads a class of the v flag, whose sets can be nested and have operations and strings.
 // With case ignored every set is closed over case first, as the specification does before it operates.
@@ -247,8 +215,17 @@ func (r *classReader) escapedSet() (classSet, bool, bool, error) {
 		return r.set(escape.Set, escape.Negate), false, true, nil
 	case 'p', 'P':
 		r.c.Rune()
-		ranges, err := setOfProperty(r.c)
-		return r.set(ranges, next == 'P'), false, true, err
+		set, strs, err := setOfProperty(r.c)
+		switch {
+		case err != nil:
+			return classSet{}, false, true, err
+		case strs && next == 'P':
+			return classSet{}, false, true, r.fail("negated property of strings")
+		case strs:
+			set.ranges = r.set(set.ranges, false).ranges
+			return set, true, true, nil
+		}
+		return r.set(set.ranges, next == 'P'), false, true, nil
 	}
 	r.c.Reset(pos)
 	return classSet{}, false, false, nil
@@ -355,34 +332,66 @@ func (r *classReader) escaped() (rune, error) {
 	return 0, r.fail("invalid escape in class")
 }
 
-// stringProperty reports whether name is a property of strings, whose data re7 does not have.
-func stringProperty(name string) bool {
-	switch name {
-	case "Basic_Emoji", "Emoji_Keycap_Sequence", "RGI_Emoji", "RGI_Emoji_Flag_Sequence",
-		"RGI_Emoji_Modifier_Sequence", "RGI_Emoji_Tag_Sequence", "RGI_Emoji_ZWJ_Sequence":
-		return true
+// propertyOfStrings is what a property of strings holds, or false if name is not one.
+func propertyOfStrings(name string) (classSet, bool) {
+	if known, found := lazyStringProperties.Load(name); found {
+		return known.(classSet), true //nolint:forcetypeassert // only this function stores
 	}
-	return false
+	var sequences []string
+	if name == "RGI_Emoji" {
+		for _, kind := range []string{
+			"Basic_Emoji", "Emoji_Keycap_Sequence", "RGI_Emoji_Flag_Sequence", "RGI_Emoji_Modifier_Sequence",
+			"RGI_Emoji_Tag_Sequence", "RGI_Emoji_ZWJ_Sequence",
+		} {
+			more, _ := ucd.Sequences(kind)
+			sequences = append(sequences, more...)
+		}
+	} else {
+		var found bool
+		if sequences, found = ucd.Sequences(name); !found {
+			return classSet{}, false
+		}
+	}
+	var set classSet
+	for _, sequence := range sequences {
+		if char, width := utf8.DecodeRuneInString(sequence); width == len(sequence) {
+			set.ranges = append(set.ranges, ast.Range{Lo: char, Hi: char})
+		} else {
+			set.strings = append(set.strings, sequence)
+		}
+	}
+	set.ranges = parse.Union(set.ranges)
+	known, _ := lazyStringProperties.LoadOrStore(name, set)
+	return known.(classSet), true //nolint:forcetypeassert // only this function stores
 }
 
-// setOfProperty reads what follows \p, which can name a property of strings.
-func setOfProperty(c *parse.Cursor) ([]ast.Range, error) {
+//nolint:gochecknoglobals // not built for each pattern
+var lazyStringProperties sync.Map
+
+// setOfProperty reads what follows \p. The flag tells whether it is a property of strings.
+func setOfProperty(c *parse.Cursor) (classSet, bool, error) {
 	pos := c.Pos()
 	named, found := c.Property()
 	c.Reset(pos)
-	if found && !named.HasValue && stringProperty(named.Name) {
-		return nil, c.Unsupported("property of strings") //nolint:wrapcheck // already a *re7.SyntaxError
+	if found && !named.HasValue {
+		if set, ok := propertyOfStrings(named.Name); ok {
+			c.Property()
+			return set, true, nil
+		}
 	}
 	escape, err := property(c)
-	return escape.Set, err
+	return classSet{ranges: escape.Set}, false, err
 }
 
-// setsEscape reads an escape as the v flag does, where \p and \P can name a property of strings.
+// setsEscape reads an escape as the v flag does, where \p can name a property of strings but \P cannot.
 func setsEscape(c byte, inClass bool) (parse.Escape, bool) {
 	if c == 'p' || c == 'P' {
 		read := func(cursor *parse.Cursor) (parse.Escape, error) {
-			ranges, err := setOfProperty(cursor)
-			return parse.Escape{Set: ranges, Negate: c == 'P'}, err
+			set, strs, err := setOfProperty(cursor)
+			if strs && c == 'P' {
+				return parse.Escape{}, cursor.Fail("negated property of strings")
+			}
+			return parse.Escape{Set: set.ranges, Strings: set.strings, Negate: c == 'P'}, err
 		}
 		return parse.Escape{Kind: parse.EscapeReadSet, ReadSet: read}, true
 	}

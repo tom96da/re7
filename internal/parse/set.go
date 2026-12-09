@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"slices"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/tom96da/re7/internal/ast"
 )
@@ -92,4 +93,41 @@ func Complement(ranges []ast.Range) []ast.Range {
 		out = append(out, ast.Range{Lo: start, Hi: unicode.MaxRune})
 	}
 	return out
+}
+
+// SetNode is a set of characters and strings as a tree: the longer strings first, then the characters, then the
+// empty string.
+func SetNode(ranges []ast.Range, strs []string, fold bool) *ast.Node {
+	var alts []*ast.Node
+	strs = slices.Clone(strs)
+	slices.SortStableFunc(strs, func(x, y string) int { return utf8.RuneCountInString(y) - utf8.RuneCountInString(x) })
+	empty := false
+	for _, s := range strs {
+		if s == "" {
+			empty = true
+			continue
+		}
+		var items []*ast.Node
+		for _, r := range s {
+			items = append(items, &ast.Node{Kind: ast.KindRune, Rune: r, Fold: fold})
+		}
+		alts = append(alts, &ast.Node{Kind: ast.KindConcat, Subs: items})
+	}
+	if len(alts) == 0 && !empty {
+		return &ast.Node{Kind: ast.KindClass, Ranges: ranges}
+	}
+	if len(ranges) > 0 {
+		alts = append(alts, &ast.Node{Kind: ast.KindClass, Ranges: ranges})
+	}
+	if empty {
+		alts = append(alts, &ast.Node{Kind: ast.KindEmpty})
+	}
+	if len(alts) == 1 && alts[0].Kind == ast.KindEmpty {
+		// A quantifier can follow only a node that is not empty.
+		return &ast.Node{Kind: ast.KindConcat, Subs: alts}
+	}
+	if len(alts) == 1 {
+		return alts[0]
+	}
+	return &ast.Node{Kind: ast.KindAlt, Subs: alts}
 }

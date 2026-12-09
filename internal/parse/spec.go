@@ -97,10 +97,12 @@ const (
 )
 
 type Escape struct {
-	Kind   EscapeKind
-	Rune   rune
-	Set    []ast.Range
-	Negate bool
+	Kind EscapeKind
+	Rune rune
+	Set  []ast.Range
+	// Strings is what a set holds besides the characters of Set, each string of none or of two or more characters.
+	Strings []string
+	Negate  bool
 	// FoldSet, when not nil, takes the place of Set while case is ignored.
 	FoldSet []ast.Range
 	Assert  ast.Assertion

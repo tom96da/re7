@@ -162,6 +162,9 @@ func (p *parser) escape() (*ast.Node, error) {
 		if err != nil {
 			return nil, err
 		}
+		if len(set.Strings) > 0 {
+			return SetNode(p.setOf(&set), set.Strings, p.options.has(FoldCase)), nil
+		}
 		return &ast.Node{Kind: ast.KindClass, Ranges: p.setOf(&set), Negate: set.Negate}, nil
 	case EscapeQuote:
 		return p.quote(escape.Name), nil

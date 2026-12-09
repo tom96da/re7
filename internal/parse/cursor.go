@@ -92,11 +92,6 @@ func (c *Cursor) Fail(msg string) error {
 	return &SyntaxError{Pattern: c.src, Offset: c.pos, Msg: msg}
 }
 
-// Unsupported returns a *SyntaxError for a feature that the syntax has and re7 does not implement yet.
-func (c *Cursor) Unsupported(msg string) error {
-	return &SyntaxError{Pattern: c.src, Offset: c.pos, Msg: msg, Err: ErrUnsupported}
-}
-
 func (c *Cursor) codeUnit() rune {
 	r, width := unit.Decode([]byte(c.src), c.pos)
 	c.pos += width

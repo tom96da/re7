@@ -12,7 +12,30 @@ import (
 // factored returns the alternatives with what neighbors share taken out in front of them, and with
 // neighbors that are one character merged into one class. Both keep the order of the alternatives.
 func factored(subs []*ast.Node) []*ast.Node {
-	return merged(prefixed(subs))
+	return merged(prefixed(unwrapped(subs)))
+}
+
+// unwrapped returns the alternatives without the sequence of one that a group without capture leaves around
+// what it holds.
+func unwrapped(subs []*ast.Node) []*ast.Node {
+	var out []*ast.Node
+	for i, sub := range subs {
+		bare := sub
+		for bare.Kind == ast.KindConcat && len(bare.Subs) == 1 {
+			bare = bare.Subs[0]
+		}
+		// Avoids copying the alternatives when none is wrapped.
+		if bare != sub && out == nil {
+			out = slices.Clone(subs)
+		}
+		if out != nil {
+			out[i] = bare
+		}
+	}
+	if out == nil {
+		return subs
+	}
+	return out
 }
 
 func prefixed(subs []*ast.Node) []*ast.Node {

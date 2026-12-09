@@ -132,6 +132,8 @@ type Spec struct {
 	Syntax   Syntax
 	Rules    ast.Rules
 	Template func(c *TemplateCursor)
+	// A nil Split leaves the whole text as one part.
+	Split func(s *Splitter)
 }
 
 // NewSpec prepares what Parse needs, so a Spec is to be made here and then not changed.

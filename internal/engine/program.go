@@ -119,3 +119,14 @@ func successive[M mode, T Unit](p *Code, m *Machine, s []T, limit int, yield fun
 		}
 	}
 }
+
+// Step returns the position after the character at pos. At the end it is one past pos.
+func Step[T Unit](p *Program, s []T, pos int) int {
+	// Latin-1 has no character that is two code units.
+	if p.code.CodeUnits && !isLatin1[T]() {
+		_, width := next[codeUnits](s, pos)
+		return pos + max(width, 1)
+	}
+	_, width := next[codePoints](s, pos)
+	return pos + max(width, 1)
+}

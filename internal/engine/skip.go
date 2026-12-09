@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"unicode/utf16"
+	"unicode/utf8"
 	"unsafe"
 )
 
@@ -102,4 +103,32 @@ func searchPrefixed[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
 		_, w := next[M](s, start)
 		pos = start + w
 	}
+}
+
+// searchFirst is for a program whose matches start with one of a few units.
+func searchFirst[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
+	for pos := from; ; {
+		if pos = candidate(&p.First, s, pos); pos < 0 {
+			return false
+		}
+		if run[M](m, p, s, pos) {
+			return true
+		}
+		_, w := next[M](s, pos)
+		pos += w
+	}
+}
+
+const wordBits = 64
+
+// candidate returns the first position at or after pos where a match can start, or -1 if nowhere.
+// A match is not empty, so there is none at the end.
+func candidate[T Unit](first *[4]uint64, s []T, pos int) int {
+	for ; pos < len(s); pos++ {
+		// A unit that is not a byte, or that begins a character of UTF-8, may start a match.
+		if r := value(s[pos]); r >= utf8.RuneSelf && (isUTF8[T]() || r > 0xff) || first[r/wordBits]&(1<<(r%wordBits)) != 0 {
+			return pos
+		}
+	}
+	return -1
 }

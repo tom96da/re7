@@ -68,6 +68,9 @@ func search[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
 	if p.Prefix != "" {
 		return searchPrefixed[M](p, m, s, from)
 	}
+	if p.Jumps {
+		return searchFirst[M](p, m, s, from)
+	}
 	for pos := from; ; {
 		if run[M](m, p, s, pos) {
 			return true

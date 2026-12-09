@@ -64,6 +64,7 @@ func Compile(tree *ast.Tree, rules ast.Rules) (*engine.Code, error) {
 	}
 	c.emit(engine.Inst{Op: engine.OpSave, Arg: 1})
 	c.emit(engine.Inst{Op: engine.OpMatch})
+	setFirst(code)
 	return c.code, nil
 }
 

@@ -69,7 +69,11 @@ type Code struct {
 	EmptyAfterMatch bool
 	Whole           bool   // The pattern is the prefix and nothing else.
 	Prefix          string // What every match starts with, as UTF-8.
-	encoded         atomic.Pointer[encodings]
+	// First is which of the units below 256 a match can start with, if Jumps is set.
+	First [4]uint64
+	// Jumps tells that a search can jump over the units that First leaves out.
+	Jumps   bool
+	encoded atomic.Pointer[encodings]
 }
 
 func (s *Set) Contains(r rune) bool {

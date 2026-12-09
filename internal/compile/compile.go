@@ -6,6 +6,7 @@ package compile
 
 import (
 	"errors"
+	"unsafe"
 
 	"github.com/tom96da/re7/internal/ast"
 	"github.com/tom96da/re7/internal/engine"
@@ -28,7 +29,11 @@ var ErrTooLarge = errors.New("compile: program too large")
 const slotsPerGroup = engine.SlotsPerGroup
 
 // maxInsts bounds the program size so that a counted repetition cannot exhaust memory.
-const maxInsts = 1 << 16
+// The memory is what Go's regexp allows.
+const maxInsts = 128 << 20 / int(unsafe.Sizeof(engine.Inst{}))
+
+// preallocated is how many instructions are made room for at once.
+const preallocated = 1 << 16
 
 type compiler struct {
 	code        *engine.Code
@@ -49,8 +54,8 @@ func Compile(tree *ast.Tree, rules ast.Rules) (*engine.Code, error) {
 		names := tree.Names
 		code.Names = &names
 	}
-	// Avoids growing the list again and again.
-	code.Insts = make([]engine.Inst, 0, c.size(tree.Root)+frameInsts)
+	// Avoids growing the list again and again, and a large list that a pattern too large for it never fills.
+	code.Insts = make([]engine.Inst, 0, min(c.size(tree.Root), preallocated)+frameInsts)
 	root := tree.Root
 	// Avoids pruning a tree that has no copies.
 	if c.copied {

@@ -207,6 +207,12 @@ func (p *parser) atom(depth int) (*ast.Node, error) {
 		return p.anyCharacter(), nil
 	case tokenClass:
 		p.pos++
+		if p.syntax.ClassReader != nil {
+			cursor := p.lend()
+			node, err := p.syntax.ClassReader(cursor, p.options.has(FoldCase))
+			p.Cursor = *cursor
+			return node, err
+		}
 		return p.class()
 	case tokenEscape:
 		p.pos++

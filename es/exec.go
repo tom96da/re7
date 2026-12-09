@@ -1,0 +1,300 @@
+// Copyright (c) 2026 tom96da
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+package es
+
+import (
+	"iter"
+
+	"github.com/tom96da/re7"
+	"github.com/tom96da/re7/internal/engine"
+)
+
+// View is a Regexp for strings of one encoding, whose units are of type S.
+// Positions, and lastIndex, are in units.
+type View[E engine.Unit, S byte | uint16] struct {
+	r    *Regexp
+	base re7.View[E, S]
+}
+
+type (
+	Latin1View = View[engine.Latin1, byte]
+	UTF16View  = View[uint16, uint16]
+)
+
+func (r *Regexp) Latin1() Latin1View { return Latin1View{r, r.re.Latin1()} }
+
+func (r *Regexp) UTF16() UTF16View { return UTF16View{r, r.re.UTF16()} }
+
+// run is RegExpBuiltinExec, with lastIndex set as ECMAScript says.
+func (v View[E, S]) run(dst []int, text []S) ([]int, bool) {
+	r := v.r
+	counts := r.flags.has(Global) || r.flags.has(Sticky)
+	last := r.lastIndex
+	if !counts {
+		last = 0
+	}
+	if r.flags.has(Unicode) || r.flags.has(UnicodeSets) {
+		last = pairStart(text, last)
+	}
+	var found bool
+	if last <= len(text) {
+		units := engine.Units[E](text)
+		if r.flags.has(Sticky) {
+			dst, found = engine.AppendSubmatchIndexAt(dst, r.re.Program(), units, last)
+		} else {
+			dst, found = engine.AppendSubmatchIndex(dst, r.re.Program(), units, last)
+		}
+	}
+	switch {
+	case found && counts:
+		r.lastIndex = dst[1]
+	case !found && counts:
+		r.lastIndex = 0
+	}
+	return dst, found
+}
+
+func (v View[E, S]) array(caps []int, text []S) *ExecArray[S] {
+	groups := len(caps) / positionsPerGroup
+	out := &ExecArray[S]{Items: make([][]S, groups), Index: caps[0], Input: text}
+	for group := range groups {
+		if from, to := caps[positionsPerGroup*group], caps[positionsPerGroup*group+1]; from >= 0 {
+			out.Items[group] = piece(text, from, to)
+		}
+	}
+	out.Groups = v.namedGroups(out.Items)
+	if v.r.flags.has(HasIndices) {
+		out.Indices = make([][2]int, groups)
+		for group := range groups {
+			out.Indices[group] = [2]int{caps[positionsPerGroup*group], caps[positionsPerGroup*group+1]}
+		}
+		out.IndexGroups = v.indexGroups(out.Indices)
+	}
+	return out
+}
+
+// namedGroups is the groups object, where the group of a name that took part counts.
+func (v View[E, S]) namedGroups(items [][]S) []Group[S] {
+	if len(v.r.groups) == 0 {
+		return nil
+	}
+	out := make([]Group[S], len(v.r.groups))
+	for i, group := range v.r.groups {
+		out[i].Name = group.name
+		for _, number := range group.numbers {
+			if items[number] != nil {
+				out[i].Value = items[number]
+				break
+			}
+		}
+	}
+	return out
+}
+
+func (v View[E, S]) indexGroups(indices [][2]int) []IndexGroup {
+	if len(v.r.groups) == 0 {
+		return nil
+	}
+	out := make([]IndexGroup, len(v.r.groups))
+	for i, group := range v.r.groups {
+		out[i] = IndexGroup{Name: group.name, Start: -1, End: -1}
+		for _, number := range group.numbers {
+			if indices[number][0] >= 0 {
+				out[i].Start, out[i].End = indices[number][0], indices[number][1]
+				break
+			}
+		}
+	}
+	return out
+}
+
+// scan is run with the positions in the buffer of r, which stay until the next scan.
+func (v View[E, S]) scan(text []S) ([]int, bool) {
+	caps, found := v.run(v.r.scratch[:0], text)
+	v.r.scratch = caps
+	return caps, found
+}
+
+// Exec looks for a match, from lastIndex if r is global or sticky, and returns nil for none.
+func (v View[E, S]) Exec(text []S) *ExecArray[S] {
+	caps, found := v.scan(text)
+	if !found {
+		return nil
+	}
+	return v.array(caps, text)
+}
+
+// Test reports whether Exec would find a match.
+func (v View[E, S]) Test(text []S) bool {
+	_, found := v.scan(text)
+	return found
+}
+
+func (v View[E, S]) advance(text []S, pos int) int {
+	return engine.Step(v.r.re.Program(), engine.Units[E](text), pos)
+}
+
+// Match is what Symbol.match does: the first match, or all of them for a global r. It returns nil for none.
+func (v View[E, S]) Match(text []S) *MatchArray[S] {
+	if !v.r.flags.has(Global) {
+		if first := v.Exec(text); first != nil {
+			return (*MatchArray[S])(first)
+		}
+		return nil
+	}
+	v.r.lastIndex = 0
+	out := &MatchArray[S]{Index: -1}
+	for caps, found := v.run(nil, text); found; caps, found = v.run(caps[:0], text) {
+		matched := piece(text, caps[0], caps[1])
+		out.Items = append(out.Items, matched)
+		if len(matched) == 0 {
+			v.r.lastIndex = v.advance(text, v.r.lastIndex)
+		}
+	}
+	if out.Items == nil {
+		return nil
+	}
+	return out
+}
+
+// MatchAll is what Symbol.matchAll does, on a copy of r so that its lastIndex stays.
+// A Regexp that is not global gives only the first.
+func (v View[E, S]) MatchAll(text []S) iter.Seq[*ExecArray[S]] {
+	return func(yield func(*ExecArray[S]) bool) {
+		clone := *v.r
+		clone.scratch = nil
+		matcher := View[E, S]{&clone, v.base}
+		for {
+			found := matcher.Exec(text)
+			if found == nil || !yield(found) {
+				return
+			}
+			if !clone.flags.has(Global) {
+				return
+			}
+			if len(found.Items[0]) == 0 {
+				clone.lastIndex = matcher.advance(text, clone.lastIndex)
+			}
+		}
+	}
+}
+
+// Search gives the position of the first match from 0, or -1, and leaves lastIndex as it was.
+func (v View[E, S]) Search(text []S) int {
+	previous := v.r.lastIndex
+	v.r.lastIndex = 0
+	caps, found := v.scan(text)
+	v.r.lastIndex = previous
+	if !found {
+		return -1
+	}
+	return caps[0]
+}
+
+// Split is what Symbol.split does, with a negative limit for none. It leaves lastIndex as it was.
+func (v View[E, S]) Split(text []S, limit int) [][]S { return v.base.Split(text, limit) }
+
+func (v View[E, S]) matches(text []S) [][]int {
+	var out [][]int
+	if v.r.flags.has(Global) {
+		v.r.lastIndex = 0
+	}
+	for {
+		caps, found := v.run(nil, text)
+		if !found {
+			return out
+		}
+		out = append(out, caps)
+		if !v.r.flags.has(Global) {
+			return out
+		}
+		if caps[0] == caps[1] {
+			v.r.lastIndex = v.advance(text, v.r.lastIndex)
+		}
+	}
+}
+
+// Replace is what Symbol.replace does with a string, whose $ patterns stand for the match and its groups.
+func (v View[E, S]) Replace(text, replacement []S) []S {
+	return v.substitute(text, func(out []S, caps []int) []S {
+		return v.base.Expand(out, replacement, text, caps)
+	})
+}
+
+// ReplaceFunc takes the replacement of each match from a function.
+func (v View[E, S]) ReplaceFunc(text []S, replacer func(Replacement[S]) []S) []S {
+	return v.substitute(text, func(out []S, caps []int) []S {
+		array := v.array(caps, text)
+		return append(out, replacer(Replacement[S]{
+			Match: array.Items[0], Captures: array.Items[1:], Offset: array.Index, Input: text, Groups: array.Groups,
+		})...)
+	})
+}
+
+func (v View[E, S]) substitute(text []S, replacement func(out []S, caps []int) []S) []S {
+	var out []S
+	next := 0
+	for _, caps := range v.matches(text) {
+		if caps[0] >= next {
+			out = append(out, text[next:caps[0]]...)
+			out = replacement(out, caps)
+			next = caps[1]
+		}
+	}
+	return append(out, text[next:]...)
+}
+
+// piece is the text between two positions, and is not nil even when empty, as nil is undefined.
+func piece[S any](text []S, from, to int) []S {
+	if from == to {
+		return []S{}
+	}
+	return text[from:to:to]
+}
+
+// pairStart is where the character that includes the unit at pos starts, which is before pos in the middle of a pair.
+func pairStart[S byte | uint16](text []S, pos int) int {
+	if pos > 0 && pos < len(text) {
+		high, low := rune(text[pos-1]), rune(text[pos])
+		if high >= 0xd800 && high < 0xdc00 && low >= 0xdc00 && low <= 0xdfff {
+			return pos - 1
+		}
+	}
+	return pos
+}
+
+// Group is a named group of a match. A nil Value is undefined.
+type Group[S any] struct {
+	Name  string
+	Value []S
+}
+
+// IndexGroup is where a named group is. Start and End are -1 for no text.
+type IndexGroup struct {
+	Name       string
+	Start, End int
+}
+
+// ExecArray is RegExpExecArray of TypeScript. A group with no text is nil in Items.
+// Groups is nil unless a group has a name. Indices and IndexGroups are nil unless the d flag is set.
+type ExecArray[S any] struct {
+	Items       [][]S
+	Index       int
+	Input       []S
+	Groups      []Group[S]
+	Indices     [][2]int
+	IndexGroups []IndexGroup
+}
+
+// MatchArray is RegExpMatchArray of TypeScript. For a global Regexp it holds all the matches, and Index is -1.
+type MatchArray[S any] ExecArray[S]
+
+// Replacement is the arguments of a function that makes a replacement.
+type Replacement[S any] struct {
+	Match    []S
+	Captures [][]S
+	Offset   int
+	Input    []S
+	Groups   []Group[S]
+}

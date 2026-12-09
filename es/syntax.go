@@ -20,24 +20,40 @@ const (
 	hexUnitLen = 4
 )
 
-//nolint:gochecknoglobals // avoids allocating a Spec for each call
-var lazySpec, lazyUnicodeSpec atomic.Pointer[parse.Spec]
+// grammar is which grammar of a pattern is read, as the u flag and the v flag select another.
+type grammar uint8
 
-// The u flag selects another grammar, so it cannot be an option of one Spec.
-func spec(unicodeMode bool) *parse.Spec {
-	cache := &lazySpec
-	if unicodeMode {
-		cache = &lazyUnicodeSpec
+const (
+	grammarLegacy grammar = iota
+	grammarUnicode
+	grammarSets
+	grammars
+)
+
+func grammarOf(flags Flag) grammar {
+	switch {
+	case flags.has(UnicodeSets):
+		return grammarSets
+	case flags.has(Unicode):
+		return grammarUnicode
 	}
+	return grammarLegacy
+}
+
+//nolint:gochecknoglobals // avoids allocating a Spec for each call
+var lazySpecs [grammars]atomic.Pointer[parse.Spec]
+
+func spec(kind grammar) *parse.Spec {
+	cache := &lazySpecs[kind]
 	if known := cache.Load(); known != nil {
 		return known
 	}
 	// From knows the patterns of this package by their Spec, so the first one stored stays.
-	cache.CompareAndSwap(nil, newSpec(unicodeMode))
+	cache.CompareAndSwap(nil, newSpec(kind))
 	return cache.Load()
 }
 
-func newSpec(unicodeMode bool) *parse.Spec {
+func newSpec(kind grammar) *parse.Spec {
 	terminators := lineTerminatorRanges()
 	definition := parse.Spec{
 		Syntax: parse.Syntax{
@@ -45,7 +61,7 @@ func newSpec(unicodeMode bool) *parse.Spec {
 			Star: '*', Plus: '+', Quest: '?', Lazy: '?',
 			RepeatOpen: '{', RepeatClose: '}',
 			GroupExtension:  '?',
-			Escape:          escape,
+			Escape:          readEscape,
 			Extension:       extension,
 			GroupName:       groupName,
 			UniqueNames:     true,
@@ -56,15 +72,19 @@ func newSpec(unicodeMode bool) *parse.Spec {
 			ResetCaptures: true, RejectEmptyIterations: true, EmptyAfterMatch: true, LineTerminators: terminators,
 		},
 		Template: template,
-		Split:    split,
+		Split:    splitText,
 	}
-	if unicodeMode {
-		definition.Syntax.Escape = strictEscape
-		definition.Syntax.Strict = true
-		definition.Rules.FoldedWordBoundary = true
-	} else {
+	if kind == grammarLegacy {
 		definition.Rules.CodeUnits = true
 		definition.Rules.Canonicalize, definition.Rules.Irregular = canonicalize, irregular
+		return parse.NewSpec(definition)
+	}
+	definition.Syntax.Escape = strictEscape
+	definition.Syntax.Strict = true
+	definition.Rules.FoldedWordBoundary = true
+	if kind == grammarSets {
+		definition.Syntax.Escape = setsEscape
+		definition.Syntax.ClassReader = readClassSet
 	}
 	return parse.NewSpec(definition)
 }
@@ -107,7 +127,7 @@ func extension(rest string) (parse.Extension, int) {
 	return parse.Extension{}, 0
 }
 
-func escape(c byte, inClass bool) (parse.Escape, bool) {
+func readEscape(c byte, inClass bool) (parse.Escape, bool) {
 	if ranges, negate, ok := escapeSet(c); ok {
 		return parse.Escape{Kind: parse.EscapeSet, Set: ranges, Negate: negate}, true
 	}

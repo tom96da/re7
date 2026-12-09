@@ -38,6 +38,9 @@ type Syntax struct {
 	FreeModifiers bool
 
 	LeadingBracket bool // A ] that opens a class is a character.
+	// ClassReader reads a class from after its opening bracket to its closing one, in place of the usual way.
+	// Its second argument is whether case is ignored.
+	ClassReader func(c *Cursor, fold bool) (*ast.Node, error)
 	// Only a character starts a range, and only a character may end one.
 	CharacterRanges bool
 	// NamedClass is what [:name:] stands for in a class, where the name may start with ^.

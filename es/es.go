@@ -6,21 +6,23 @@ package es
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/tom96da/re7"
-	"github.com/tom96da/re7/internal/engine"
 	"github.com/tom96da/re7/internal/parse"
 )
 
-// Flag changes how a pattern matches.
+// Flag changes how a pattern matches, or how a Regexp is used.
 type Flag uint8
 
 const (
-	IgnoreCase Flag = 1 << iota // The i flag.
-	Multiline                   // The m flag.
-	DotAll                      // The s flag.
-	Unicode                     // The u flag. Without it a match in a string can split a 4-byte character.
+	IgnoreCase  Flag = 1 << iota // The i flag.
+	Multiline                    // The m flag.
+	DotAll                       // The s flag.
+	Unicode                      // The u flag. Without it a match in a string can split a 4-byte character.
+	Global                       // The g flag.
+	Sticky                       // The y flag.
+	HasIndices                   // The d flag.
+	UnicodeSets                  // The v flag, which reads a class as a set that has operations and strings.
 )
 
 const (
@@ -28,7 +30,14 @@ const (
 	M = Multiline
 	S = DotAll
 	U = Unicode
+	G = Global
+	Y = Sticky
+	D = HasIndices
+	V = UnicodeSets
 )
+
+// matching is the flags that change what a pattern matches.
+const matching = IgnoreCase | Multiline | DotAll | Unicode | UnicodeSets
 
 func (f Flag) has(flag Flag) bool { return f&flag != 0 }
 
@@ -39,28 +48,22 @@ type flagLetter struct {
 
 // flagLetters is in ECMAScript's canonical order.
 func flagLetters() []flagLetter {
-	return []flagLetter{{IgnoreCase, 'i'}, {Multiline, 'm'}, {DotAll, 's'}, {Unicode, 'u'}}
-}
-
-type Regexp struct {
-	*re7.Regexp
-
-	flags Flag
+	return []flagLetter{
+		{HasIndices, 'd'},
+		{Global, 'g'},
+		{IgnoreCase, 'i'},
+		{Multiline, 'm'},
+		{DotAll, 's'},
+		{Unicode, 'u'},
+		{UnicodeSets, 'v'},
+		{Sticky, 'y'},
+	}
 }
 
 // Pattern is an ECMAScript expression for re7.Compile.
 func Pattern(expr string, flags ...Flag) re7.Pattern {
 	set := union(flags)
-	return parse.NewPattern(expr, spec(set.has(Unicode)), options(set), uint32(set))
-}
-
-// Compile reads expr as ECMAScript and prepares it for matching.
-func Compile(expr string, flags ...Flag) (*Regexp, error) {
-	re, err := re7.Compile(Pattern(expr, flags...))
-	if err != nil {
-		return nil, err //nolint:wrapcheck // re7.Compile already adds the context
-	}
-	return &Regexp{Regexp: re, flags: union(flags)}, nil
+	return parse.NewPattern(expr, spec(grammarOf(set)), options(set), uint32(set))
 }
 
 func union(flags []Flag) Flag {
@@ -69,40 +72,6 @@ func union(flags []Flag) Flag {
 		set |= f
 	}
 	return set
-}
-
-// From returns the ECMAScript view of a Regexp that was compiled from a Pattern of this package,
-// or false for any other.
-func From(re *re7.Regexp) (*Regexp, bool) {
-	definition, ok := parse.SpecOf(re.Pattern())
-	if !ok || definition != lazySpec.Load() && definition != lazyUnicodeSpec.Load() {
-		return nil, false
-	}
-	flags := Flag(parse.SettingsOf(re.Pattern())) //nolint:gosec // NewPattern got it from a Flag
-	return &Regexp{Regexp: re, flags: flags}, true
-}
-
-// FindStringSubmatchIndexFrom is limited to matches at byte offset from or later, but ^ and \b see all of s.
-// It returns start and end pairs of the match and groups, -1 for an unused group, or nil.
-func (re *Regexp) FindStringSubmatchIndexFrom(s string, from int) []int {
-	return engine.SubmatchIndex(re.Program(), engine.Bytes(s), from)
-}
-
-// AppendStringSubmatchIndex appends start and end pairs of the match and groups from offset from on to dst,
-// -1 for an unused group, and reports whether there is a match.
-func (re *Regexp) AppendStringSubmatchIndex(dst []int, s string, from int) ([]int, bool) {
-	return engine.AppendSubmatchIndex(dst, re.Program(), engine.Bytes(s), from)
-}
-
-// Flags returns the flags as ECMAScript writes them.
-func (re *Regexp) Flags() string {
-	var out []rune
-	for _, f := range flagLetters() {
-		if re.flags.has(f.flag) {
-			out = append(out, f.letter)
-		}
-	}
-	return string(out)
 }
 
 // FlagError describes a flag string that ParseFlags rejects.
@@ -123,14 +92,15 @@ func ParseFlags(flags string) (Flag, error) {
 	for _, c := range flags {
 		flag, ok := flagOf(c)
 		switch {
-		case !ok && strings.ContainsRune("dgvy", c):
-			return 0, &FlagError{Flags: flags, Msg: "flag " + string(c) + " is not supported yet", Err: re7.ErrUnsupported}
 		case !ok:
 			return 0, &FlagError{Flags: flags, Msg: "unknown flag " + string(c)}
 		case set.has(flag):
 			return 0, &FlagError{Flags: flags, Msg: "repeated flag " + string(c)}
 		}
 		set |= flag
+	}
+	if set.has(Unicode) && set.has(UnicodeSets) {
+		return 0, &FlagError{Flags: flags, Msg: "flags u and v together"}
 	}
 	return set, nil
 }

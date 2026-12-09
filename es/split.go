@@ -33,9 +33,9 @@ func (p *parts) groups(caps []int) bool {
 	return false
 }
 
-// split is what the specification says of RegExp.prototype[Symbol.split], where a negative limit is none.
+// splitText is Symbol.split of the specification, where a negative limit is none.
 // A group that has no text is a part without text.
-func split(s *parse.Splitter) {
+func splitText(s *parse.Splitter) {
 	out := &parts{splitter: s, room: s.Limit}
 	if s.Limit < 0 {
 		out.room = math.MaxInt

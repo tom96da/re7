@@ -73,10 +73,10 @@ func Bytes(s string) []byte {
 	return unsafe.Slice(unsafe.StringData(s), len(s)) //nolint:gosec // the bytes are only read
 }
 
-// Latin1Units reads b as Latin-1 without copying it.
-func Latin1Units(b []byte) []Latin1 {
+// Units reads s as the units of E. E and S are of one size.
+func Units[E Unit, S byte | uint16](s []S) []E {
 	// A copy would allocate, and the two types have the same layout.
-	return *(*[]Latin1)(unsafe.Pointer(&b)) //nolint:gosec // the bytes are only read
+	return *(*[]E)(unsafe.Pointer(&s)) //nolint:gosec // the units are only read
 }
 
 func (p *Program) acquire() *Machine {

@@ -71,13 +71,14 @@ type Set struct {
 
 // Prog holds a pointer to the names and a narrow count of registers to stay in its allocation size.
 type Prog struct {
-	Insts        []Inst
-	Sets         []Set
-	NumGroups    int
-	names        *[]string // Nil if no group is named.
-	canonicalize func(rune) rune
-	numRegs      int32
-	codeUnits    bool
+	Insts           []Inst
+	Sets            []Set
+	NumGroups       int
+	names           *[]string // Nil if no group is named.
+	canonicalize    func(rune) rune
+	numRegs         int32
+	codeUnits       bool
+	emptyAfterMatch bool
 }
 
 func (s *Set) Contains(r rune) bool {
@@ -123,6 +124,7 @@ type compiler struct {
 
 func Compile(tree *ast.Tree, rules ast.Rules) (*Prog, error) {
 	prog := &Prog{NumGroups: tree.NumGroups, codeUnits: rules.CodeUnits, canonicalize: rules.Canonicalize}
+	prog.emptyAfterMatch = rules.EmptyAfterMatch
 	c := &compiler{prog: prog, rules: rules, terminators: -1}
 	if tree.Names != nil {
 		names := tree.Names

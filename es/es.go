@@ -88,34 +88,10 @@ func (re *Regexp) FindStringSubmatchIndexFrom(s string, from int) []int {
 	return engine.SubmatchIndex(re.Program(), engine.Bytes(s), from)
 }
 
-// FindLatin1SubmatchIndexFrom is limited to matches at offset from or later, but ^ and \b see all of b.
-// It returns start and end pairs of the match and groups, -1 for an unused group, or nil.
-func (re *Regexp) FindLatin1SubmatchIndexFrom(b []byte, from int) []int {
-	return engine.SubmatchIndex(re.Program(), engine.Latin1Units(b), from)
-}
-
-// FindUTF16SubmatchIndexFrom is limited to matches at offset from or later, but ^ and \b see all of u.
-// It returns start and end pairs, in code units, of the match and groups, -1 for an unused group, or nil.
-func (re *Regexp) FindUTF16SubmatchIndexFrom(u []uint16, from int) []int {
-	return engine.SubmatchIndex(re.Program(), u, from)
-}
-
 // AppendStringSubmatchIndex appends start and end pairs of the match and groups from offset from on to dst,
 // -1 for an unused group, and reports whether there is a match.
 func (re *Regexp) AppendStringSubmatchIndex(dst []int, s string, from int) ([]int, bool) {
 	return engine.AppendSubmatchIndex(dst, re.Program(), engine.Bytes(s), from)
-}
-
-// AppendLatin1SubmatchIndex appends start and end pairs of the match and groups in b, read as Latin-1,
-// from offset from on to dst, -1 for an unused group, and reports whether there is a match.
-func (re *Regexp) AppendLatin1SubmatchIndex(dst []int, b []byte, from int) ([]int, bool) {
-	return engine.AppendSubmatchIndex(dst, re.Program(), engine.Latin1Units(b), from)
-}
-
-// AppendUTF16SubmatchIndex appends start and end pairs, in code units, of the match and groups in u from
-// offset from on to dst, -1 for an unused group, and reports whether there is a match.
-func (re *Regexp) AppendUTF16SubmatchIndex(dst []int, u []uint16, from int) ([]int, bool) {
-	return engine.AppendSubmatchIndex(dst, re.Program(), u, from)
 }
 
 // Flags returns the flags as ECMAScript writes them.

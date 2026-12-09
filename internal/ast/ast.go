@@ -60,8 +60,10 @@ type Rules struct {
 	CodeUnits bool
 	// ResetCaptures clears the groups inside a repetition at the start of each iteration.
 	ResetCaptures         bool
-	RejectEmptyIterations bool    // Applies only past the minimum count.
-	LineTerminators       []Range // Empty means the newline alone.
+	RejectEmptyIterations bool // Applies only past the minimum count.
+	// EmptyAfterMatch counts, among successive matches, an empty one where another match ends.
+	EmptyAfterMatch bool
+	LineTerminators []Range // Empty means the newline alone.
 	// FoldedWordBoundary counts as a word character, where case is ignored, what has a case variant that is one.
 	FoldedWordBoundary bool
 	// Nil means simple case folding, and what it maps together are simple case variants.

@@ -55,6 +55,7 @@ func newSpec(unicodeMode bool) *parse.Spec {
 		Rules: ast.Rules{
 			ResetCaptures: true, RejectEmptyIterations: true, EmptyAfterMatch: true, LineTerminators: terminators,
 		},
+		Template: template,
 	}
 	if unicodeMode {
 		definition.Syntax.Escape = strictEscape

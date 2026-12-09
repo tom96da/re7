@@ -129,8 +129,9 @@ type Extension struct {
 
 // Spec is the definition of a dialect, the same for every pattern of it.
 type Spec struct {
-	Syntax Syntax
-	Rules  ast.Rules
+	Syntax   Syntax
+	Rules    ast.Rules
+	Template func(c *TemplateCursor)
 }
 
 // NewSpec prepares what Parse needs, so a Spec is to be made here and then not changed.

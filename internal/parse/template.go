@@ -1,0 +1,160 @@
+// Copyright (c) 2026 tom96da
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+package parse
+
+import (
+	"unicode/utf16"
+	"unicode/utf8"
+)
+
+type PartKind uint8
+
+const (
+	PartText PartKind = iota
+	PartGroup
+	PartName
+	PartBefore
+	PartAfter
+)
+
+type TemplatePart struct {
+	Kind     PartKind
+	From, To int
+	Group    int
+	Name     string
+}
+
+type encoding uint8
+
+const (
+	encodingUTF8 encoding = iota
+	encodingLatin1
+	encodingUTF16
+)
+
+const previewParts = 4
+
+// TemplateCursor reads a replacement template of any encoding as characters, with positions in units.
+// Reset takes a position that Pos returned or one after an ASCII character. Rune must not be called at the
+// end. Eat takes an ASCII token, Slice gives UTF-8, and group 0 is the match.
+type TemplateCursor struct {
+	Groups int // Does not count group 0.
+	Named  bool
+
+	narrow []byte
+	wide   []uint16
+	kind   encoding
+	end    int
+	pos    int
+	parts  []TemplatePart
+	room   [previewParts]TemplatePart
+}
+
+// ReadTemplate lets read say what the template stands for. A nil read makes it stand for itself.
+// The bytes are Latin-1 if latin1 is set. Otherwise they are UTF-8.
+func ReadTemplate[S byte | uint16](
+	read func(c *TemplateCursor), template []S, latin1 bool, groups int, named bool,
+) []TemplatePart {
+	c := &TemplateCursor{Groups: groups, Named: named, end: len(template)}
+	// Avoids allocating the parts of a short template.
+	c.parts = c.room[:0]
+	switch t := any(template).(type) {
+	case []uint16:
+		c.wide, c.kind = t, encodingUTF16
+	case []byte:
+		c.narrow = t
+		if latin1 {
+			c.kind = encodingLatin1
+		}
+	}
+	if read == nil {
+		c.Text(0, c.end)
+	} else {
+		read(c)
+	}
+	return c.parts
+}
+
+func (c *TemplateCursor) Done() bool { return c.pos >= c.end }
+
+func (c *TemplateCursor) Pos() int { return c.pos }
+
+func (c *TemplateCursor) Reset(pos int) { c.pos = pos }
+
+func (c *TemplateCursor) Peek() (rune, bool) {
+	r, width := c.at(c.pos)
+	return r, width > 0
+}
+
+func (c *TemplateCursor) Rune() rune {
+	r, width := c.at(c.pos)
+	c.pos += width
+	return r
+}
+
+func (c *TemplateCursor) Eat(token string) bool {
+	pos := c.pos
+	for i := range len(token) {
+		if r, width := c.at(pos); width == 0 || r != rune(token[i]) {
+			return false
+		}
+		pos++
+	}
+	c.pos = pos
+	return true
+}
+
+func (c *TemplateCursor) Slice(from, to int) string {
+	if c.kind == encodingUTF8 {
+		return string(c.narrow[from:to])
+	}
+	var out []byte
+	for pos := from; pos < to; {
+		r, width := c.at(pos)
+		out = utf8.AppendRune(out, r)
+		pos += width
+	}
+	return string(out)
+}
+
+func (c *TemplateCursor) Text(from, to int) {
+	if from < to {
+		c.parts = append(c.parts, TemplatePart{Kind: PartText, From: from, To: to})
+	}
+}
+
+func (c *TemplateCursor) Group(n int) {
+	c.parts = append(c.parts, TemplatePart{Kind: PartGroup, Group: n})
+}
+
+func (c *TemplateCursor) Name(name string) {
+	c.parts = append(c.parts, TemplatePart{Kind: PartName, Name: name})
+}
+
+func (c *TemplateCursor) Before() { c.parts = append(c.parts, TemplatePart{Kind: PartBefore}) }
+
+func (c *TemplateCursor) After() { c.parts = append(c.parts, TemplatePart{Kind: PartAfter}) }
+
+// at returns the character at pos and its width, which is 0 at the end.
+func (c *TemplateCursor) at(pos int) (rune, int) {
+	if pos >= c.end {
+		return 0, 0
+	}
+	switch c.kind {
+	case encodingUTF16:
+		r := rune(c.wide[pos])
+		if utf16.IsSurrogate(r) && pos+1 < c.end {
+			if joined := utf16.DecodeRune(r, rune(c.wide[pos+1])); joined != utf8.RuneError {
+				return joined, pairWidth
+			}
+		}
+		return r, 1
+	case encodingLatin1:
+		return rune(c.narrow[pos]), 1
+	case encodingUTF8:
+	}
+	return utf8.DecodeRune(c.narrow[pos:])
+}
+
+const pairWidth = 2

@@ -13,9 +13,10 @@ import (
 )
 
 const (
-	maxCount  = 1000
-	hexBase   = 16
-	octalBase = 8
+	maxCount    = 1000
+	hexBase     = 16
+	octalBase   = 8
+	decimalBase = 10
 	// The digits of an octal escape, counting the first one.
 	octalDigits = 3
 )
@@ -52,7 +53,7 @@ func newSpec() *parse.Spec {
 		GroupName:        groupName,
 		Modifier:         modifier,
 		LineTerminators:  []ast.Range{{Lo: '\n', Hi: '\n'}},
-	}})
+	}, Template: template})
 }
 
 func modifier(c byte) (parse.Options, bool) {

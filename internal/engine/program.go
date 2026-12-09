@@ -73,6 +73,8 @@ func Bytes(s string) []byte {
 	return unsafe.Slice(unsafe.StringData(s), len(s)) //nolint:gosec // the bytes are only read
 }
 
+func Latin1Text[E Unit]() bool { return isLatin1[E]() }
+
 // Units reads s as the units of E. E and S are of one size.
 func Units[E Unit, S byte | uint16](s []S) []E {
 	// A copy would allocate, and the two types have the same layout.

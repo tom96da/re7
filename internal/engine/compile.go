@@ -254,6 +254,9 @@ func (c *compiler) concat(subs []*ast.Node) error {
 }
 
 func (c *compiler) alt(subs []*ast.Node) error {
+	if subs = factored(subs); len(subs) == 1 {
+		return c.node(subs[0])
+	}
 	var jumps []int
 	for i, sub := range subs {
 		last := i == len(subs)-1

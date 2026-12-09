@@ -130,3 +130,13 @@ func Step[T Unit](p *Program, s []T, pos int) int {
 	_, width := next[codePoints](s, pos)
 	return pos + max(width, 1)
 }
+
+// AppendSubmatchIndexAt is AppendSubmatchIndex for a match that starts at pos and nowhere else.
+func AppendSubmatchIndexAt[T Unit](dst []int, p *Program, s []T, pos int) ([]int, bool) {
+	m := p.acquire()
+	defer p.pool.Put(m)
+	if !ExecAt(p.code, m, s, pos) {
+		return dst, false
+	}
+	return append(dst, m.Caps()...), true
+}

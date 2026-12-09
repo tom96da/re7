@@ -54,16 +54,34 @@ func Exec[T Unit](p *Code, m *Machine, s []T, from int) bool {
 	return search[codePoints](p, m, s, from)
 }
 
-func search[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
-	if from < 0 || from > len(s) {
+// ExecAt looks for a match in s that starts at pos and nowhere else, whose positions are then in m.Caps().
+// A pos outside s finds nothing.
+func ExecAt[T Unit](p *Code, m *Machine, s []T, pos int) bool {
+	if pos < 0 || pos > len(s) {
 		return false
 	}
+	m.reset()
+	// Latin-1 has no character that is two code units.
+	if p.CodeUnits && !isLatin1[T]() {
+		return run[codeUnits](m, p, s, pos)
+	}
+	return run[codePoints](m, p, s, pos)
+}
+
+func (m *Machine) reset() {
 	for i := range m.caps {
 		m.caps[i] = unset
 	}
 	for i := range m.regs {
 		m.regs[i] = unset
 	}
+}
+
+func search[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
+	if from < 0 || from > len(s) {
+		return false
+	}
+	m.reset()
 	// Avoids a check at each position.
 	if p.Prefix != "" {
 		return searchPrefixed[M](p, m, s, from)

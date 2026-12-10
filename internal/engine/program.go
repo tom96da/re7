@@ -102,7 +102,12 @@ func All[T Unit](p *Program, s []T, limit int, yield func(caps []int)) {
 }
 
 func successive[M mode, T Unit](p *Code, m *Machine, s []T, limit int, yield func(caps []int)) {
-	for pos, previousEnd := 0, unset; limit != 0 && search[M](p, m, s, pos); {
+	m.begin(p, len(s))
+	for pos, previousEnd := 0, unset; limit != 0; {
+		m.rearm(p, pos, len(s))
+		if !search[M](p, m, s, pos) {
+			break
+		}
 		start, end := m.caps[0], m.caps[1]
 		pos = end
 		counts := true

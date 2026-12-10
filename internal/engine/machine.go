@@ -28,9 +28,12 @@ type frame struct {
 // Machine holds the working state of a match. It is reused between matches so that matching does not
 // allocate. One Machine serves one match at a time.
 type Machine struct {
-	caps  []int
-	regs  []int
-	stack []frame
+	caps   []int
+	regs   []int
+	stack  []frame
+	memo   memo
+	budget int  // Backtracks left before failures are remembered.
+	retry  bool // The last run stopped as the allowance was used up.
 }
 
 func NewMachine(p *Code) *Machine {
@@ -47,6 +50,7 @@ func (m *Machine) Caps() []int { return m.caps }
 // Exec looks for the leftmost match in s that starts at from or later, whose positions are then in m.Caps().
 // A from outside s finds nothing.
 func Exec[T Unit](p *Code, m *Machine, s []T, from int) bool {
+	m.begin(p, len(s))
 	// Latin-1 has no character that is two code units.
 	if p.CodeUnits && !isLatin1[T]() {
 		return search[codeUnits](p, m, s, from)
@@ -60,6 +64,7 @@ func ExecAt[T Unit](p *Code, m *Machine, s []T, pos int) bool {
 	if pos < 0 || pos > len(s) {
 		return false
 	}
+	m.begin(p, len(s))
 	m.reset()
 	// Latin-1 has no character that is two code units.
 	if p.CodeUnits && !isLatin1[T]() {
@@ -102,9 +107,34 @@ func search[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
 }
 
 // run tries to match at start. A failed run leaves m.caps as it found them.
-//
-//nolint:cyclop,funlen // one switch over the opcodes keeps dispatch in one place
 func run[M mode, T Unit](m *Machine, p *Code, s []T, start int) bool {
+	// Avoids counting backtracks for a program that has no loop, which cannot take long to fail.
+	if !p.Cyclic {
+		return execute[M, uncounted](m, p, s, start)
+	}
+	return runCounted[M](m, p, s, start)
+}
+
+func runCounted[M mode, T Unit](m *Machine, p *Code, s []T, start int) bool {
+	if m.memo.on {
+		return execute[M, uncounted](m, p.remembering(), s, start)
+	}
+	if execute[M, counted](m, p, s, start) {
+		return true
+	}
+	if !m.retry {
+		return false
+	}
+	// A search that used up its allowance goes again from the same start, and it remembers failures if it can.
+	m.retry = false
+	if m.remember(p, len(s)) {
+		p = p.remembering()
+	}
+	return execute[M, uncounted](m, p, s, start)
+}
+
+//nolint:cyclop,funlen,gocognit // one switch over the opcodes keeps dispatch in one place
+func execute[M mode, B budgeting, T Unit](m *Machine, p *Code, s []T, start int) bool {
 	m.stack = m.stack[:0]
 	pc, pos := 0, start
 	for {
@@ -135,6 +165,15 @@ func run[M mode, T Unit](m *Machine, p *Code, s []T, start int) bool {
 		case OpSplit:
 			m.stack = append(m.stack, frame{frameBranch, inst.Alt, pos})
 			pc = inst.Out
+		case OpMark:
+			bit := inst.Arg*m.memo.stride + pos
+			m.memo.bits[bit/wordBits] |= 1 << (bit % wordBits)
+			ok = false
+		case OpSplitMemo:
+			if ok = m.enter(inst, pos); ok {
+				m.stack = append(m.stack, frame{frameBranch, inst.Alt, pos})
+				pc = inst.Out
+			}
 		case OpJmp:
 			pc = inst.Out
 		case OpSave:
@@ -167,6 +206,11 @@ func run[M mode, T Unit](m *Machine, p *Code, s []T, start int) bool {
 			pc += BackInsts
 		}
 		if !ok {
+			if counts[B]() && m.spent() {
+				m.unwind()
+				m.retry = true
+				return false
+			}
 			var more bool
 			if pc, pos, more = m.backtrack(); !more {
 				return false
@@ -187,15 +231,15 @@ func (m *Machine) setCap(slot, pos int) {
 // backtrack undoes changes back to the most recent branch and returns where to resume.
 func (m *Machine) backtrack() (int, int, bool) {
 	for len(m.stack) > 0 {
-		f := m.stack[len(m.stack)-1]
+		top := m.stack[len(m.stack)-1]
 		m.stack = m.stack[:len(m.stack)-1]
-		switch f.kind {
+		switch top.kind {
 		case frameBranch:
-			return f.a, f.b, true
+			return top.a, top.b, true
 		case frameCap:
-			m.caps[f.a] = f.b
+			m.caps[top.a] = top.b
 		case frameReg:
-			m.regs[f.a] = f.b
+			m.regs[top.a] = top.b
 		}
 	}
 	return 0, 0, false

@@ -140,6 +140,10 @@ func (c *compiler) split() int {
 		c.emit(engine.Inst{Op: engine.OpLoopCheck, Arg: reg})
 		c.emit(engine.Inst{Op: engine.OpLoopMark, Arg: reg})
 	}
+	// Avoids remembering failures of a branch read from right to left. An iteration there can come back to where it began.
+	if c.backward {
+		return c.emit(engine.Inst{Op: engine.OpSplit, Arg2: engine.Unremembered})
+	}
 	return c.emit(engine.Inst{Op: engine.OpSplit})
 }
 

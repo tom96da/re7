@@ -70,7 +70,29 @@ func Compile(tree *ast.Tree, rules ast.Rules) (*engine.Code, error) {
 	c.emit(engine.Inst{Op: engine.OpSave, Arg: 1})
 	c.emit(engine.Inst{Op: engine.OpMatch})
 	setFirst(code)
+	number(code)
 	return c.code, nil
+}
+
+// number numbers the branches, and finds out whether the program has a loop and whether failures can be remembered.
+func number(code *engine.Code) {
+	code.Memoizable = true
+	for i := range code.Insts {
+		switch inst := &code.Insts[i]; inst.Op { //nolint:exhaustive // only these matter here
+		case engine.OpJmp:
+			code.Cyclic = code.Cyclic || inst.Out <= i
+		case engine.OpSplit:
+			code.Cyclic = code.Cyclic || inst.Out <= i || inst.Alt <= i
+			inst.Arg = code.Splits
+			code.Splits++
+			// A loop head sets its register to the position just before the branch, and so it always holds it.
+			if i > 0 && inst.Arg2 == 0 && code.Insts[i-1].Op == engine.OpLoopMark {
+				inst.Arg2 = code.Insts[i-1].Arg + 1
+			}
+		case engine.OpBackref, engine.OpBackrefFold:
+			code.Memoizable = false
+		}
+	}
 }
 
 // Avoids a flag that the machine would read at each boundary.

@@ -1,0 +1,139 @@
+// Copyright (c) 2026 tom96da
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+package engine
+
+import (
+	"math"
+	"slices"
+	"unsafe"
+)
+
+// A search that backtracks past its allowance starts again on a copy of the program. The branches of the copy skip
+// the positions where they have failed. Some branches are left out, as a lookbehind reads leftward and a loop
+// register can decide a result. A pattern with a back reference has no copy.
+
+const (
+	// Avoids the table for a pattern that is fast, which stays below this many backtracks.
+	backtracksPerUnit = 16
+	backtracksBase    = 256
+	// Avoids a table of more than 128 MiB, so that a search that needs more goes on without one.
+	maxMemoBits = 1 << 30
+)
+
+type memo struct {
+	bits   []uint64
+	stride int  // Positions of the text, one more than its length.
+	marks  int  // Where the instructions that remember a failure begin, one for each branch.
+	on     bool // Failures are being remembered.
+}
+
+// Types, not values, to keep a branch on counting out of the code made for one.
+type budgeting interface {
+	counted | uncounted
+}
+
+type (
+	counted   bool
+	uncounted struct{}
+)
+
+func counts[B budgeting]() bool {
+	var zero B
+	return unsafe.Sizeof(zero) != 0
+}
+
+func (m *Machine) begin(p *Code, units int) {
+	// Avoids the allowance for a program that has no loop, which does not use it.
+	if p.Cyclic {
+		m.memo.on = false
+		m.rearm(p, 0, units)
+	}
+}
+
+func (m *Machine) rearm(p *Code, pos, units int) {
+	if p.Cyclic && !m.memo.on {
+		// A search that tries every branch once at each position stays below it, however many branches there are.
+		m.budget = (backtracksPerUnit+p.Splits)*(units-pos) + backtracksBase
+	}
+}
+
+func (m *Machine) spent() bool {
+	m.budget--
+	return m.budget < 0
+}
+
+func (m *Machine) remember(p *Code, units int) bool {
+	words := (p.Splits*(units+1) + wordBits - 1) / wordBits
+	if !p.Memoizable || words > maxMemoBits/wordBits {
+		m.budget = math.MaxInt
+		return false
+	}
+	if cap(m.memo.bits) < words {
+		m.memo.bits = make([]uint64, words)
+	}
+	m.memo.bits = m.memo.bits[:words]
+	// Avoids clearing a table that a search does not use, as one that stays below the allowance never does.
+	clear(m.memo.bits)
+	m.memo.stride = units + 1
+	m.memo.marks = len(p.Insts)
+	m.memo.on = true
+	m.budget = math.MaxInt
+	return true
+}
+
+// remembering returns the program that remembers the failures of its branches, which is made once.
+func (p *Code) remembering() *Code {
+	if known := p.memoized.Load(); known != nil {
+		return known
+	}
+	insts := slices.Clone(p.Insts)
+	for i := range insts {
+		if insts[i].Op == OpSplit {
+			insts[i].Op = OpSplitMemo
+		}
+	}
+	for ordinal := range p.Splits {
+		insts = append(insts, Inst{Op: OpMark, Arg: ordinal})
+	}
+	// Avoids copying the pointers that make the program safe for concurrent use.
+	copied := &Code{
+		Insts: insts, Sets: p.Sets, NumGroups: p.NumGroups, Names: p.Names, Canonicalize: p.Canonicalize,
+		NumRegs: p.NumRegs, CodeUnits: p.CodeUnits, EmptyAfterMatch: p.EmptyAfterMatch, Splits: p.Splits,
+	}
+	p.memoized.CompareAndSwap(nil, copied)
+	return p.memoized.Load()
+}
+
+// enter is for a branch at pos. It reports false if that has failed before, and otherwise leaves a frame that
+// records the failure when backtracking comes back through it.
+func (m *Machine) enter(inst *Inst, pos int) bool {
+	if inst.Arg2 == Unremembered {
+		return true
+	}
+	// Avoids a state that the table cannot tell apart, as a loop register at the position decides what follows.
+	for i, r := range m.regs {
+		if r == pos && i != inst.Arg2-1 {
+			return true
+		}
+	}
+	bit := inst.Arg*m.memo.stride + pos
+	if m.memo.bits[bit/wordBits]&(1<<(bit%wordBits)) != 0 {
+		return false
+	}
+	m.stack = append(m.stack, frame{frameBranch, m.memo.marks + inst.Arg, pos})
+	return true
+}
+
+func (m *Machine) unwind() {
+	for _, fr := range slices.Backward(m.stack) {
+		switch fr.kind {
+		case frameCap:
+			m.caps[fr.a] = fr.b
+		case frameReg:
+			m.regs[fr.a] = fr.b
+		case frameBranch:
+		}
+	}
+	m.stack = m.stack[:0]
+}

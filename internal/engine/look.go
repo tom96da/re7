@@ -31,7 +31,7 @@ func (m *Machine) look(inst *Inst, pc, pos int) (int, int, bool) {
 func (m *Machine) cut(base int) {
 	kept := base
 	for _, f := range m.stack[base+1:] {
-		if f.kind != frameBranch {
+		if f.kind == frameCap || f.kind == frameReg {
 			m.stack[kept] = f
 			kept++
 		}

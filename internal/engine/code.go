@@ -14,6 +14,9 @@ import (
 // SlotsPerGroup is the number of positions of a group, its start and its end.
 const SlotsPerGroup = 2
 
+// Unremembered is the Arg2 of a branch whose failures are not remembered.
+const Unremembered = -1
+
 // BackInsts is the length of OpBack with the instruction it applies to.
 const BackInsts = 2
 
@@ -25,6 +28,8 @@ const (
 	OpAny                   // Consume any code point.
 	OpClass                 // Consume a code point in Sets[Arg].
 	OpSplit                 // Try Out first, then Alt.
+	OpSplitMemo             // The same, and skip it where it has failed before.
+	OpMark                  // Remember that the branch Arg has failed at the position, and fail.
 	OpJmp                   // Continue at Out.
 	OpSave                  // Store the position in capture slot Arg.
 	OpAssert                // Check the assertion Assert, with the line terminators in Sets[Arg].
@@ -72,8 +77,12 @@ type Code struct {
 	// First is which of the units below 256 a match can start with, if Jumps is set.
 	First [4]uint64
 	// Jumps tells that a search can jump over the units that First leaves out.
-	Jumps   bool
-	encoded atomic.Pointer[encodings]
+	Jumps      bool
+	Splits     int  // How many branches there are, each numbered in Arg.
+	Cyclic     bool // A jump goes back.
+	Memoizable bool // False when a back reference reads the captures.
+	encoded    atomic.Pointer[encodings]
+	memoized   atomic.Pointer[Code] // The same with OpSplitMemo, made when a search first remembers failures.
 }
 
 func (s *Set) Contains(r rune) bool {

@@ -100,9 +100,14 @@ type Code struct {
 	Splits     int      // How many branches there are, each numbered in Arg.
 	Cyclic     bool     // A jump goes back.
 	Memoizable bool     // False when a back reference reads the captures.
-	encoded    atomic.Pointer[encodings]
-	requiredIn atomic.Pointer[encodings]
-	memoized   atomic.Pointer[Code] // The same with OpSplitMemo, made when a search first remembers failures.
+	// DFA tells that the program can be run as a DFA, which needs Reverse, the program read from right to left.
+	DFA         bool
+	Reverse     func() *Code
+	Terminators int // Index in Sets of the line terminators, or -1.
+	encoded     atomic.Pointer[encodings]
+	requiredIn  atomic.Pointer[encodings]
+	memoized    atomic.Pointer[Code] // The same with OpSplitMemo, made when a search first remembers failures.
+	backward    atomic.Pointer[Code]
 }
 
 func (s *Set) Contains(r rune) bool {

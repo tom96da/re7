@@ -113,9 +113,18 @@ func searchPrefixed[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
 
 // searchFirst is for a program whose matches start with one of a few units.
 func searchFirst[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
-	for pos := from; ; {
+	dfa := p.DFA
+	for pos, tries := from, 0; ; tries++ {
 		if pos = candidate(&p.First, s, pos); pos < 0 {
 			return false
+		}
+		// Avoids trying candidates that come so close that reading each character is cheaper, and gives the DFAs
+		// one chance.
+		if dfa && tries%dfaAfter == 0 && tries > 0 && pos-from < tries*denseGap {
+			dfa = false
+			if found, ok := searchDFA[M](p, m, s, pos); ok {
+				return found
+			}
 		}
 		if run[M](m, p, s, pos) {
 			return true
@@ -124,6 +133,9 @@ func searchFirst[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
 		pos += w
 	}
 }
+
+// denseGap is the mean distance between candidates, in units, below which a search gives the rest to the DFAs.
+const denseGap = 8
 
 const wordBits = 64
 

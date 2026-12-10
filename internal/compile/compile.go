@@ -74,7 +74,46 @@ func Compile(tree *ast.Tree, rules ast.Rules) (*engine.Code, error) {
 	setAnchored(code)
 	setInner(code, tree, &rules)
 	number(code)
+	code.Terminators = c.terminators
+	if code.DFA = forDFA(code); code.DFA {
+		code.Reverse = func() *engine.Code { return reverse(tree, rules) }
+	}
 	return c.code, nil
+}
+
+// maxDFAInsts bounds the programs that are run as a DFA, as each state can hold each instruction.
+const maxDFAInsts = 3000
+
+func forDFA(code *engine.Code) bool {
+	if len(code.Insts) > maxDFAInsts {
+		return false
+	}
+	for i := range code.Insts {
+		inst := &code.Insts[i]
+		switch inst.Op { //nolint:exhaustive // only these keep a program from the DFA
+		// An iteration that is to fail when it matches nothing depends on where it began, which no state holds.
+		case engine.OpLook, engine.OpLookEnd, engine.OpNot, engine.OpNotEnd, engine.OpBack, engine.OpBackref,
+			engine.OpBackrefFold, engine.OpLoopMark, engine.OpLoopCheck:
+			return false
+		case engine.OpAssert:
+			if inst.Assert == ast.AssertFoldedWordBoundary || inst.Assert == ast.AssertNotFoldedWordBoundary {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// reverse compiles the pattern read from right to left, for a DFA that finds where a match starts, or returns nil.
+func reverse(tree *ast.Tree, rules ast.Rules) *engine.Code {
+	code := &engine.Code{NumGroups: tree.NumGroups, CodeUnits: rules.CodeUnits, Canonicalize: rules.Canonicalize}
+	c := &compiler{code: code, rules: rules, terminators: -1, backward: true}
+	if err := c.node(tree.Root); err != nil {
+		return nil
+	}
+	c.emit(engine.Inst{Op: engine.OpMatch})
+	code.Terminators = c.terminators
+	return code
 }
 
 func setAnchored(code *engine.Code) {

@@ -35,6 +35,7 @@ type Machine struct {
 	budget   int  // Backtracks left before failures are remembered.
 	retry    bool // The last run stopped as the allowance was used up.
 	literals lookout
+	dfas     [2]*dfa // Forward and backward, made on first use.
 }
 
 func NewMachine(p *Code) *Machine {
@@ -115,7 +116,13 @@ func search[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
 }
 
 func searchPositions[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
-	for pos := from; ; {
+	for pos, tries := from, 0; ; tries++ {
+		// Avoids trying each position once a few have not matched.
+		if p.DFA && tries == dfaAfter {
+			if found, ok := searchDFA[M](p, m, s, pos); ok {
+				return found
+			}
+		}
 		if run[M](m, p, s, pos) {
 			return true
 		}

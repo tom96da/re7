@@ -15,7 +15,7 @@ import (
 
 const (
 	// Avoids the table for a pattern that is fast, which stays below this many backtracks.
-	backtracksPerUnit = 16
+	backtracksPerUnit = 4
 	backtracksBase    = 256
 	// Avoids a table of more than 128 MiB, so that a search that needs more goes on without one.
 	maxMemoBits = 1 << 30
@@ -53,7 +53,7 @@ func (m *Machine) begin(p *Code, units int) {
 
 func (m *Machine) rearm(p *Code, pos, units int) {
 	if p.Cyclic && !m.memo.on {
-		// A search that tries every branch once at each position stays below it, however many branches there are.
+		// Avoids the table for a program that tries each of its branches about once at each position.
 		m.budget = (backtracksPerUnit+p.Splits)*(units-pos) + backtracksBase
 	}
 }

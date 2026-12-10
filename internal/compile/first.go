@@ -12,7 +12,7 @@ import (
 )
 
 // maxFirst is how many units a match may start with for a search to jump over the others.
-const maxFirst = 16
+const maxFirst = 128
 
 const units = 256
 
@@ -149,6 +149,10 @@ func (b *bitset) orbit(c rune) {
 func (r *reach) members(set *engine.Set) bool {
 	var held bitset
 	for _, span := range set.Ranges {
+		// Avoids a call for a range of characters that no byte holds.
+		if span.Lo >= units && !set.Fold {
+			continue
+		}
 		if !held.span(span, set.Fold) {
 			return false
 		}

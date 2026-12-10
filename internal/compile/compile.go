@@ -49,6 +49,7 @@ func Compile(tree *ast.Tree, rules ast.Rules) (*engine.Code, error) {
 	code := &engine.Code{NumGroups: tree.NumGroups, CodeUnits: rules.CodeUnits, Canonicalize: rules.Canonicalize}
 	code.EmptyAfterMatch = rules.EmptyAfterMatch
 	setPrefix(code, tree, &rules)
+	setRequired(code, tree, &rules)
 	c := &compiler{code: code, rules: rules, terminators: -1}
 	if tree.Names != nil {
 		names := tree.Names
@@ -70,8 +71,17 @@ func Compile(tree *ast.Tree, rules ast.Rules) (*engine.Code, error) {
 	c.emit(engine.Inst{Op: engine.OpSave, Arg: 1})
 	c.emit(engine.Inst{Op: engine.OpMatch})
 	setFirst(code)
+	setAnchored(code)
 	number(code)
 	return c.code, nil
+}
+
+func setAnchored(code *engine.Code) {
+	// The program starts by saving the start of the match.
+	if len(code.Insts) > 1 {
+		first := &code.Insts[1]
+		code.Anchored = first.Op == engine.OpAssert && first.Assert == ast.AssertBeginText
+	}
 }
 
 // number numbers the branches, and finds out whether the program has a loop and whether failures can be remembered.

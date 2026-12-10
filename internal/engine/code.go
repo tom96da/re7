@@ -74,14 +74,17 @@ type Code struct {
 	EmptyAfterMatch bool
 	Whole           bool   // The pattern is the prefix and nothing else.
 	Prefix          string // What every match starts with, as UTF-8.
+	Required        string // What every match contains, as UTF-8, if Prefix is empty.
 	// First is which of the units below 256 a match can start with, if Jumps is set.
 	First [4]uint64
 	// Jumps tells that a search can jump over the units that First leaves out.
 	Jumps      bool
+	Anchored   bool // A match can start only at the beginning of the text.
 	Splits     int  // How many branches there are, each numbered in Arg.
 	Cyclic     bool // A jump goes back.
 	Memoizable bool // False when a back reference reads the captures.
 	encoded    atomic.Pointer[encodings]
+	requiredIn atomic.Pointer[encodings]
 	memoized   atomic.Pointer[Code] // The same with OpSplitMemo, made when a search first remembers failures.
 }
 

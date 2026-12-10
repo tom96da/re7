@@ -6,6 +6,7 @@ package engine
 import (
 	"slices"
 	"strings"
+	"sync/atomic"
 	"unicode/utf16"
 	"unicode/utf8"
 	"unsafe"
@@ -18,13 +19,13 @@ type encodings struct {
 	wide     []uint16
 }
 
-func (p *Code) encodings() *encodings {
-	if known := p.encoded.Load(); known != nil {
+func encode(literal string, cache *atomic.Pointer[encodings]) *encodings {
+	if known := cache.Load(); known != nil {
 		return known
 	}
 	forms := &encodings{narrowOK: true}
 	var narrow []byte
-	for _, r := range p.Prefix {
+	for _, r := range literal {
 		if r > 0xff { //nolint:mnd // what a byte holds
 			forms.narrowOK = false
 		} else {
@@ -33,23 +34,28 @@ func (p *Code) encodings() *encodings {
 		forms.wide = utf16.AppendRune(forms.wide, r)
 	}
 	forms.narrow = string(narrow)
-	p.encoded.CompareAndSwap(nil, forms)
-	return p.encoded.Load()
+	cache.CompareAndSwap(nil, forms)
+	return cache.Load()
 }
 
 // skipTo returns where the prefix first starts at pos or later, and its length in units, or -1 if nowhere.
 func skipTo[T Unit](p *Code, s []T, pos int) (int, int) {
+	return indexOf(p.Prefix, &p.encoded, s, pos)
+}
+
+// indexOf returns where literal first starts at pos or later, and its length in units, or -1 if nowhere.
+func indexOf[T Unit](literal string, cache *atomic.Pointer[encodings], s []T, pos int) (int, int) {
 	switch {
 	case isUTF8[T]():
-		return found(pos, strings.Index(text(s[pos:]), p.Prefix), len(p.Prefix))
+		return found(pos, strings.Index(text(s[pos:]), literal), len(literal))
 	case isLatin1[T]():
-		forms := p.encodings()
+		forms := encode(literal, cache)
 		if !forms.narrowOK {
 			return -1, 0
 		}
 		return found(pos, strings.Index(text(s[pos:]), forms.narrow), len(forms.narrow))
 	}
-	wide := p.encodings().wide
+	wide := encode(literal, cache).wide
 	return found(pos, indexUnits(utf16Units(s[pos:]), wide), len(wide))
 }
 

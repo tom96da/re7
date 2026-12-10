@@ -88,3 +88,51 @@ func fixed(n *ast.Node, rules *ast.Rules) bool {
 	// A case variant could be the other character.
 	return !n.Fold || r < utf8.RuneSelf && !unicode.IsLetter(r)
 }
+
+// setRequired finds the longest text that every match contains, for a search that has no prefix to look for.
+func setRequired(code *engine.Code, tree *ast.Tree, rules *ast.Rules) {
+	if code.Prefix != "" {
+		return
+	}
+	var found containing
+	found.walk(tree.Root, rules)
+	found.flush()
+	code.Required = found.best
+}
+
+// containing collects text that a match has in one piece.
+type containing struct {
+	run  []rune
+	best string
+}
+
+func (c *containing) flush() {
+	if text := string(c.run); len(text) > len(c.best) {
+		c.best = text
+	}
+	c.run = c.run[:0]
+}
+
+func (c *containing) walk(n *ast.Node, rules *ast.Rules) {
+	switch n.Kind { //nolint:exhaustive // what consumes no text leaves the run as it is
+	case ast.KindEmpty, ast.KindAssert:
+	case ast.KindRune:
+		if fixed(n, rules) {
+			c.run = append(c.run, n.Rune)
+		} else {
+			c.flush()
+		}
+	case ast.KindConcat, ast.KindGroup:
+		for _, sub := range n.Subs {
+			c.walk(sub, rules)
+		}
+	case ast.KindRepeat:
+		c.flush()
+		if n.Lo >= 1 && n.Hi != 0 {
+			c.walk(n.Subs[0], rules)
+			c.flush()
+		}
+	default:
+		c.flush()
+	}
+}

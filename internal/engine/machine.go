@@ -87,6 +87,16 @@ func search[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
 		return false
 	}
 	m.reset()
+	// Avoids a try at each position of a match that can start only at the first.
+	if p.Anchored {
+		return from == 0 && run[M](m, p, s, 0)
+	}
+	// Avoids a try at each position when what every match contains is not there.
+	if p.Required != "" {
+		if at, _ := indexOf(p.Required, &p.requiredIn, s, from); at < 0 {
+			return false
+		}
+	}
 	// Avoids a check at each position.
 	if p.Prefix != "" {
 		return searchPrefixed[M](p, m, s, from)

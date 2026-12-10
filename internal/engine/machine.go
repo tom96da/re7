@@ -89,13 +89,19 @@ func search[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
 	m.reset()
 	// Avoids a try at each position of a match that can start only at the first.
 	if p.Anchored {
-		return from == 0 && run[M](m, p, s, 0)
-	}
-	// Avoids a try at each position when what every match contains is not there.
-	if p.Required != "" {
-		if at, _ := indexOf(p.Required, &p.requiredIn, s, from); at < 0 {
+		// Avoids the cost of a try for a short text that lacks what every match contains.
+		if p.Required != "" && len(s)-from <= shortText && !has(p, s, from) {
 			return false
 		}
+		return from == 0 && run[M](m, p, s, 0)
+	}
+	// Avoids a try at each position by looking for a literal that comes after where a match starts.
+	if p.Inner != nil {
+		return searchInner[M](p, m, s, from)
+	}
+	// Avoids a try at each position when what every match contains is not there.
+	if p.Required != "" && !has(p, s, from) {
+		return false
 	}
 	// Avoids a check at each position.
 	if p.Prefix != "" {
@@ -104,6 +110,10 @@ func search[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
 	if p.Jumps {
 		return searchFirst[M](p, m, s, from)
 	}
+	return searchPositions[M](p, m, s, from)
+}
+
+func searchPositions[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
 	for pos := from; ; {
 		if run[M](m, p, s, pos) {
 			return true
@@ -114,6 +124,14 @@ func search[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
 		_, w := next[M](s, pos)
 		pos += w
 	}
+}
+
+// shortText is the length of a text that is looked through for what every match contains before a try at one position.
+const shortText = 256
+
+func has[T Unit](p *Code, s []T, from int) bool {
+	at, _ := indexOf(p.Required, &p.requiredIn, s, from)
+	return at >= 0
 }
 
 // run tries to match at start. A failed run leaves m.caps as it found them.

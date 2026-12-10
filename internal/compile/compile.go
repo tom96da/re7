@@ -72,6 +72,7 @@ func Compile(tree *ast.Tree, rules ast.Rules) (*engine.Code, error) {
 	c.emit(engine.Inst{Op: engine.OpMatch})
 	setFirst(code)
 	setAnchored(code)
+	setInner(code, tree, &rules)
 	number(code)
 	return c.code, nil
 }

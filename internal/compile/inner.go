@@ -1,0 +1,211 @@
+// Copyright (c) 2026 tom96da
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+package compile
+
+import (
+	"math"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/tom96da/re7/internal/ast"
+	"github.com/tom96da/re7/internal/engine"
+)
+
+// setInner finds a literal that a search can look for ahead of where a match starts.
+func setInner(code *engine.Code, tree *ast.Tree, rules *ast.Rules) {
+	if code.Prefix != "" || code.Anchored {
+		return
+	}
+	var walk inner
+	walk.collect(tree.Root, rules)
+	walk.flush()
+	best := -1
+	for i := range walk.found {
+		c := &walk.found[i]
+		if c.usable(rules) && rare(c.literal) && (best < 0 || len(c.literal) > len(walk.found[best].literal)) {
+			best = i
+		}
+	}
+	if best < 0 {
+		return
+	}
+	c := walk.found[best]
+	found := &engine.Inner{Literal: c.literal, Min: c.min, Max: c.max, Run: engine.AnyRun}
+	if c.max < 0 && c.atom.Kind != ast.KindAny {
+		set := engine.Set{Ranges: c.atom.Ranges, Negate: c.atom.Negate, Fold: c.atom.Fold}
+		if c.atom.Kind == ast.KindRune {
+			set = engine.Set{Ranges: []ast.Range{{Lo: c.atom.Rune, Hi: c.atom.Rune}}}
+		}
+		code.Sets = append(code.Sets, set)
+		found.Run = len(code.Sets) - 1
+	}
+	code.Inner = found
+}
+
+// A candidate is a run of characters that every match has, and what comes before it.
+type candidate struct {
+	literal  string
+	min, max int // How many characters come before, and -1 where there is no bound.
+	atoms    int // How many characters, or repetitions of one, come before.
+	atom     *ast.Node
+}
+
+// usable tells whether a search can find where a match starts from the literal.
+func (c *candidate) usable(rules *ast.Rules) bool {
+	if c.max >= 0 {
+		return true
+	}
+	// A loop with no bound is read backward over the characters it takes, so it has to be all that comes before.
+	if c.atoms != 1 {
+		return false
+	}
+	switch c.atom.Kind { //nolint:exhaustive // only these are one character
+	case ast.KindAny:
+		return true
+	case ast.KindClass:
+		return !c.atom.Fold || rules.Canonicalize == nil
+	case ast.KindRune:
+		return !c.atom.Fold
+	}
+	return false
+}
+
+type inner struct {
+	found []candidate
+	run   []rune
+	start candidate // What came before the run.
+	min   int
+	max   int // -1 once a repetition has no bound.
+	atoms int
+	atom  *ast.Node
+	done  bool // Something that cannot be told the length of has come.
+}
+
+func (w *inner) flush() {
+	if len(w.run) > 0 {
+		w.start.literal = string(w.run)
+		w.found = append(w.found, w.start)
+		w.run = w.run[:0]
+	}
+}
+
+func (w *inner) collect(n *ast.Node, rules *ast.Rules) {
+	if w.done {
+		return
+	}
+	switch n.Kind { //nolint:exhaustive // what is not read here ends the walk
+	case ast.KindEmpty, ast.KindAssert:
+	case ast.KindConcat, ast.KindGroup:
+		for _, sub := range n.Subs {
+			w.collect(sub, rules)
+		}
+	case ast.KindRune:
+		w.character(n, rules)
+	case ast.KindClass, ast.KindAny:
+		w.flush()
+		w.take(n, 1, 1)
+	case ast.KindRepeat:
+		w.flush()
+		if one := repeated(n.Subs[0]); one != nil {
+			w.take(one, n.Lo, n.Hi)
+		} else {
+			w.done = true
+		}
+	default:
+		w.flush()
+		w.done = true
+	}
+}
+
+func (w *inner) character(n *ast.Node, rules *ast.Rules) {
+	switch {
+	case fixed(n, rules):
+		if len(w.run) == 0 {
+			w.start = candidate{min: w.min, max: w.max, atoms: w.atoms, atom: w.atom}
+		}
+		w.run = append(w.run, n.Rune)
+	case rules.CodeUnits && n.Rune > 0xffff:
+		// Two units are one character here.
+		w.flush()
+		w.done = true
+		return
+	default:
+		w.flush()
+	}
+	w.take(n, 1, 1)
+}
+
+func (w *inner) take(n *ast.Node, low, high int) {
+	w.atoms++
+	w.atom = n
+	w.min += low
+	if high < 0 || w.max < 0 {
+		w.max = -1
+		return
+	}
+	w.max += high
+}
+
+func repeated(n *ast.Node) *ast.Node {
+	for n.Kind == ast.KindGroup {
+		n = n.Subs[0]
+	}
+	switch n.Kind { //nolint:exhaustive // only these are one character
+	case ast.KindRune, ast.KindClass, ast.KindAny:
+		return n
+	}
+	return nil
+}
+
+// rareShare is the share of the text that a literal can take at most, for a search to look for it.
+const rareShare = 0.01
+
+// rare tells whether a literal is likely to be found at few places of a text, as the bytes of it are in English.
+func rare(literal string) bool {
+	share := 1.0
+	for i := range len(literal) {
+		share *= byteShare(literal[i])
+	}
+	return share <= rareShare
+}
+
+// byLetterShare lists the lowercase letters of English from the most common.
+const byLetterShare = "etaoinsrhdlucmfwgypbvkxjqz"
+
+// The shares of a byte in English text, and of the first letter, which fall by a fifth for each rank.
+const (
+	spaceShare   = .18
+	newlineShare = .02
+	commaShare   = .015
+	periodShare  = .012
+	digitShare   = .003
+	symbolShare  = .005
+	otherShare   = .0005
+	topLetter    = .12
+	letterFall   = .8
+	upperDivisor = 10
+)
+
+// byteShare is a rough share of a byte in the text that is searched, which is mostly English.
+func byteShare(b byte) float64 {
+	switch {
+	case b == ' ':
+		return spaceShare
+	case b == '\n':
+		return newlineShare
+	case b == ',':
+		return commaShare
+	case b == '.':
+		return periodShare
+	case 'a' <= b && b <= 'z':
+		return topLetter * math.Pow(letterFall, float64(strings.IndexByte(byLetterShare, b)))
+	case 'A' <= b && b <= 'Z':
+		return byteShare(b-'A'+'a') / upperDivisor
+	case '0' <= b && b <= '9':
+		return digitShare
+	case b < utf8.RuneSelf:
+		return symbolShare
+	}
+	return otherShare
+}

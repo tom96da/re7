@@ -61,6 +61,18 @@ type Set struct {
 	Fold   bool // Also match a code point whose case variant is in Ranges.
 }
 
+// AnyRun is the Run of an Inner whose characters before the literal can be any.
+const AnyRun = -1
+
+// Inner is a literal that every match has, with how many characters come before it in the match.
+// A search looks for the literal and tries the starts that are near enough.
+type Inner struct {
+	Literal  string
+	Min, Max int // Characters before the literal, and -1 if there is no bound.
+	Run      int // With no bound, the set that those characters are in, or AnyRun.
+	encoded  atomic.Pointer[encodings]
+}
+
 // Code is what the compiler makes of a pattern and the machine runs.
 // It holds a pointer to the names and a narrow count of registers to stay in its allocation size.
 type Code struct {
@@ -80,6 +92,7 @@ type Code struct {
 	// Jumps tells that a search can jump over the units that First leaves out.
 	Jumps      bool
 	Anchored   bool // A match can start only at the beginning of the text.
+	Inner      *Inner
 	Splits     int  // How many branches there are, each numbered in Arg.
 	Cyclic     bool // A jump goes back.
 	Memoizable bool // False when a back reference reads the captures.

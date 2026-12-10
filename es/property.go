@@ -19,6 +19,7 @@ const (
 	kindScript
 	kindScriptExtensions
 	kindBinary
+	kindStrings
 )
 
 // propertyKey holds the long name, so that the other names of a property share its ranges.
@@ -34,22 +35,39 @@ type propertyKey struct {
 var lazyPropertyRanges sync.Map
 
 // property reads what follows \p.
-func property(c *parse.Cursor) (parse.Escape, error) { return readProperty(c, false) }
+func property(c *parse.Cursor) (parse.Escape, error) { return readProperty(c, false, false) }
 
 // notProperty reads what follows \P.
-func notProperty(c *parse.Cursor) (parse.Escape, error) { return readProperty(c, true) }
+func notProperty(c *parse.Cursor) (parse.Escape, error) { return readProperty(c, true, false) }
+
+// setsProperty reads what follows \p with the v flag, which can name a property of strings.
+func setsProperty(c *parse.Cursor) (parse.Escape, error) { return readProperty(c, false, true) }
+
+// notSetsProperty reads what follows \P with the v flag.
+func notSetsProperty(c *parse.Cursor) (parse.Escape, error) { return readProperty(c, true, true) }
 
 // A negated property is complemented here, as negating the class would come after case is ignored.
-func readProperty(c *parse.Cursor, negated bool) (parse.Escape, error) {
+func readProperty(c *parse.Cursor, negated, ofStrings bool) (parse.Escape, error) {
 	named, ok := c.Property()
 	if ok {
 		var key propertyKey
-		if key, ok = resolve(named); ok {
+		if key, ok = resolve(named, ofStrings); ok {
+			if key.kind == kindStrings && negated {
+				return parse.Escape{}, c.Fail("negated property of strings") //nolint:wrapcheck // a *re7.SyntaxError
+			}
 			key.negated = negated
-			return parse.Escape{Set: rangesOf(key)}, nil
+			return parse.Escape{Set: rangesOf(key), Strings: stringsOf(key)}, nil
 		}
 	}
 	return parse.Escape{}, c.Fail("invalid property name") //nolint:wrapcheck // already a *re7.SyntaxError
+}
+
+func stringsOf(key propertyKey) []string {
+	if key.kind != kindStrings {
+		return nil
+	}
+	_, held, _ := ucd.OfStrings(key.name)
+	return held
 }
 
 func rangesOf(key propertyKey) []ast.Range {
@@ -76,14 +94,20 @@ func buildRanges(key propertyKey) []ast.Range {
 		return scriptExtensions(key.name)
 	case kindBinary:
 		return binaryRanges(key.name)
+	case kindStrings:
+		chars, _, _ := ucd.OfStrings(key.name)
+		return chars
 	}
 	return nil
 }
 
-func resolve(named parse.Property) (propertyKey, bool) {
+func resolve(named parse.Property, ofStrings bool) (propertyKey, bool) {
 	if !named.HasValue {
 		if key, ok := category(named.Name); ok {
 			return key, true
+		}
+		if _, _, ok := ucd.OfStrings(named.Name); ok && ofStrings {
+			return propertyKey{kind: kindStrings, name: named.Name}, true
 		}
 		return binaryProperty(named.Name)
 	}

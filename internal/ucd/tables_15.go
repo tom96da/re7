@@ -7,11 +7,7 @@
 
 package ucd
 
-import (
-	"strings"
-
-	"github.com/tom96da/re7/internal/ast"
-)
+import "github.com/tom96da/re7/internal/ast"
 
 // Version is the Unicode version of the tables.
 const Version = "15.0.0"
@@ -12314,33 +12310,2725 @@ func ScriptName(other string) (string, bool) {
 	return "", false
 }
 
-const sequencesBasicEmoji = "\u231a\n\u231b\n\u23e9\n\u23ea\n\u23eb\n\u23ec\n\u23f0\n\u23f3\n\u25fd\n\u25fe\n\u2614\n\u2615\n\u2648\n\u2649\n\u264a\n\u264b\n\u264c\n\u264d\n\u264e\n\u264f\n\u2650\n\u2651\n\u2652\n\u2653\n\u267f\n\u2693\n\u26a1\n\u26aa\n\u26ab\n\u26bd\n\u26be\n\u26c4\n\u26c5\n\u26ce\n\u26d4\n\u26ea\n\u26f2\n\u26f3\n\u26f5\n\u26fa\n\u26fd\n\u2705\n\u270a\n\u270b\n\u2728\n\u274c\n\u274e\n\u2753\n\u2754\n\u2755\n\u2757\n\u2795\n\u2796\n\u2797\n\u27b0\n\u27bf\n\u2b1b\n\u2b1c\n\u2b50\n\u2b55\n\U0001f004\n\U0001f0cf\n\U0001f18e\n\U0001f191\n\U0001f192\n\U0001f193\n\U0001f194\n\U0001f195\n\U0001f196\n\U0001f197\n\U0001f198\n\U0001f199\n\U0001f19a\n\U0001f201\n\U0001f21a\n\U0001f22f\n\U0001f232\n\U0001f233\n\U0001f234\n\U0001f235\n\U0001f236\n\U0001f238\n\U0001f239\n\U0001f23a\n\U0001f250\n\U0001f251\n\U0001f300\n\U0001f301\n\U0001f302\n\U0001f303\n\U0001f304\n\U0001f305\n\U0001f306\n\U0001f307\n\U0001f308\n\U0001f309\n\U0001f30a\n\U0001f30b\n\U0001f30c\n\U0001f30d\n\U0001f30e\n\U0001f30f\n\U0001f310\n\U0001f311\n\U0001f312\n\U0001f313\n\U0001f314\n\U0001f315\n\U0001f316\n\U0001f317\n\U0001f318\n\U0001f319\n\U0001f31a\n\U0001f31b\n\U0001f31c\n\U0001f31d\n\U0001f31e\n\U0001f31f\n\U0001f320\n\U0001f32d\n\U0001f32e\n\U0001f32f\n\U0001f330\n\U0001f331\n\U0001f332\n\U0001f333\n\U0001f334\n\U0001f335\n\U0001f337\n\U0001f338\n\U0001f339\n\U0001f33a\n\U0001f33b\n\U0001f33c\n\U0001f33d\n\U0001f33e\n\U0001f33f\n\U0001f340\n\U0001f341\n\U0001f342\n\U0001f343\n\U0001f344\n\U0001f345\n\U0001f346\n\U0001f347\n\U0001f348\n\U0001f349\n\U0001f34a\n\U0001f34b\n\U0001f34c\n\U0001f34d\n\U0001f34e\n\U0001f34f\n\U0001f350\n\U0001f351\n\U0001f352\n\U0001f353\n\U0001f354\n\U0001f355\n\U0001f356\n\U0001f357\n\U0001f358\n\U0001f359\n\U0001f35a\n\U0001f35b\n\U0001f35c\n\U0001f35d\n\U0001f35e\n\U0001f35f\n\U0001f360\n\U0001f361\n\U0001f362\n\U0001f363\n\U0001f364\n\U0001f365\n\U0001f366\n\U0001f367\n\U0001f368\n\U0001f369\n\U0001f36a\n\U0001f36b\n\U0001f36c\n\U0001f36d\n\U0001f36e\n\U0001f36f\n\U0001f370\n\U0001f371\n\U0001f372\n\U0001f373\n\U0001f374\n\U0001f375\n\U0001f376\n\U0001f377\n\U0001f378\n\U0001f379\n\U0001f37a\n\U0001f37b\n\U0001f37c\n\U0001f37e\n\U0001f37f\n\U0001f380\n\U0001f381\n\U0001f382\n\U0001f383\n\U0001f384\n\U0001f385\n\U0001f386\n\U0001f387\n\U0001f388\n\U0001f389\n\U0001f38a\n\U0001f38b\n\U0001f38c\n\U0001f38d\n\U0001f38e\n\U0001f38f\n\U0001f390\n\U0001f391\n\U0001f392\n\U0001f393\n\U0001f3a0\n\U0001f3a1\n\U0001f3a2\n\U0001f3a3\n\U0001f3a4\n\U0001f3a5\n\U0001f3a6\n\U0001f3a7\n\U0001f3a8\n\U0001f3a9\n\U0001f3aa\n\U0001f3ab\n\U0001f3ac\n\U0001f3ad\n\U0001f3ae\n\U0001f3af\n\U0001f3b0\n\U0001f3b1\n\U0001f3b2\n\U0001f3b3\n\U0001f3b4\n\U0001f3b5\n\U0001f3b6\n\U0001f3b7\n\U0001f3b8\n\U0001f3b9\n\U0001f3ba\n\U0001f3bb\n\U0001f3bc\n\U0001f3bd\n\U0001f3be\n\U0001f3bf\n\U0001f3c0\n\U0001f3c1\n\U0001f3c2\n\U0001f3c3\n\U0001f3c4\n\U0001f3c5\n\U0001f3c6\n\U0001f3c7\n\U0001f3c8\n\U0001f3c9\n\U0001f3ca\n\U0001f3cf\n\U0001f3d0\n\U0001f3d1\n\U0001f3d2\n\U0001f3d3\n\U0001f3e0\n\U0001f3e1\n\U0001f3e2\n\U0001f3e3\n\U0001f3e4\n\U0001f3e5\n\U0001f3e6\n\U0001f3e7\n\U0001f3e8\n\U0001f3e9\n\U0001f3ea\n\U0001f3eb\n\U0001f3ec\n\U0001f3ed\n\U0001f3ee\n\U0001f3ef\n\U0001f3f0\n\U0001f3f4\n\U0001f3f8\n\U0001f3f9\n\U0001f3fa\n\U0001f3fb\n\U0001f3fc\n\U0001f3fd\n\U0001f3fe\n\U0001f3ff\n\U0001f400\n\U0001f401\n\U0001f402\n\U0001f403\n\U0001f404\n\U0001f405\n\U0001f406\n\U0001f407\n\U0001f408\n\U0001f409\n\U0001f40a\n\U0001f40b\n\U0001f40c\n\U0001f40d\n\U0001f40e\n\U0001f40f\n\U0001f410\n\U0001f411\n\U0001f412\n\U0001f413\n\U0001f414\n\U0001f415\n\U0001f416\n\U0001f417\n\U0001f418\n\U0001f419\n\U0001f41a\n\U0001f41b\n\U0001f41c\n\U0001f41d\n\U0001f41e\n\U0001f41f\n\U0001f420\n\U0001f421\n\U0001f422\n\U0001f423\n\U0001f424\n\U0001f425\n\U0001f426\n\U0001f427\n\U0001f428\n\U0001f429\n\U0001f42a\n\U0001f42b\n\U0001f42c\n\U0001f42d\n\U0001f42e\n\U0001f42f\n\U0001f430\n\U0001f431\n\U0001f432\n\U0001f433\n\U0001f434\n\U0001f435\n\U0001f436\n\U0001f437\n\U0001f438\n\U0001f439\n\U0001f43a\n\U0001f43b\n\U0001f43c\n\U0001f43d\n\U0001f43e\n\U0001f440\n\U0001f442\n\U0001f443\n\U0001f444\n\U0001f445\n\U0001f446\n\U0001f447\n\U0001f448\n\U0001f449\n\U0001f44a\n\U0001f44b\n\U0001f44c\n\U0001f44d\n\U0001f44e\n\U0001f44f\n\U0001f450\n\U0001f451\n\U0001f452\n\U0001f453\n\U0001f454\n\U0001f455\n\U0001f456\n\U0001f457\n\U0001f458\n\U0001f459\n\U0001f45a\n\U0001f45b\n\U0001f45c\n\U0001f45d\n\U0001f45e\n\U0001f45f\n\U0001f460\n\U0001f461\n\U0001f462\n\U0001f463\n\U0001f464\n\U0001f465\n\U0001f466\n\U0001f467\n\U0001f468\n\U0001f469\n\U0001f46a\n\U0001f46b\n\U0001f46c\n\U0001f46d\n\U0001f46e\n\U0001f46f\n\U0001f470\n\U0001f471\n\U0001f472\n\U0001f473\n\U0001f474\n\U0001f475\n\U0001f476\n\U0001f477\n\U0001f478\n\U0001f479\n\U0001f47a\n\U0001f47b\n\U0001f47c\n\U0001f47d\n\U0001f47e\n\U0001f47f\n\U0001f480\n\U0001f481\n\U0001f482\n\U0001f483\n\U0001f484\n\U0001f485\n\U0001f486\n\U0001f487\n\U0001f488\n\U0001f489\n\U0001f48a\n\U0001f48b\n\U0001f48c\n\U0001f48d\n\U0001f48e\n\U0001f48f\n\U0001f490\n\U0001f491\n\U0001f492\n\U0001f493\n\U0001f494\n\U0001f495\n\U0001f496\n\U0001f497\n\U0001f498\n\U0001f499\n\U0001f49a\n\U0001f49b\n\U0001f49c\n\U0001f49d\n\U0001f49e\n\U0001f49f\n\U0001f4a0\n\U0001f4a1\n\U0001f4a2\n\U0001f4a3\n\U0001f4a4\n\U0001f4a5\n\U0001f4a6\n\U0001f4a7\n\U0001f4a8\n\U0001f4a9\n\U0001f4aa\n\U0001f4ab\n\U0001f4ac\n\U0001f4ad\n\U0001f4ae\n\U0001f4af\n\U0001f4b0\n\U0001f4b1\n\U0001f4b2\n\U0001f4b3\n\U0001f4b4\n\U0001f4b5\n\U0001f4b6\n\U0001f4b7\n\U0001f4b8\n\U0001f4b9\n\U0001f4ba\n\U0001f4bb\n\U0001f4bc\n\U0001f4bd\n\U0001f4be\n\U0001f4bf\n\U0001f4c0\n\U0001f4c1\n\U0001f4c2\n\U0001f4c3\n\U0001f4c4\n\U0001f4c5\n\U0001f4c6\n\U0001f4c7\n\U0001f4c8\n\U0001f4c9\n\U0001f4ca\n\U0001f4cb\n\U0001f4cc\n\U0001f4cd\n\U0001f4ce\n\U0001f4cf\n\U0001f4d0\n\U0001f4d1\n\U0001f4d2\n\U0001f4d3\n\U0001f4d4\n\U0001f4d5\n\U0001f4d6\n\U0001f4d7\n\U0001f4d8\n\U0001f4d9\n\U0001f4da\n\U0001f4db\n\U0001f4dc\n\U0001f4dd\n\U0001f4de\n\U0001f4df\n\U0001f4e0\n\U0001f4e1\n\U0001f4e2\n\U0001f4e3\n\U0001f4e4\n\U0001f4e5\n\U0001f4e6\n\U0001f4e7\n\U0001f4e8\n\U0001f4e9\n\U0001f4ea\n\U0001f4eb\n\U0001f4ec\n\U0001f4ed\n\U0001f4ee\n\U0001f4ef\n\U0001f4f0\n\U0001f4f1\n\U0001f4f2\n\U0001f4f3\n\U0001f4f4\n\U0001f4f5\n\U0001f4f6\n\U0001f4f7\n\U0001f4f8\n\U0001f4f9\n\U0001f4fa\n\U0001f4fb\n\U0001f4fc\n\U0001f4ff\n\U0001f500\n\U0001f501\n\U0001f502\n\U0001f503\n\U0001f504\n\U0001f505\n\U0001f506\n\U0001f507\n\U0001f508\n\U0001f509\n\U0001f50a\n\U0001f50b\n\U0001f50c\n\U0001f50d\n\U0001f50e\n\U0001f50f\n\U0001f510\n\U0001f511\n\U0001f512\n\U0001f513\n\U0001f514\n\U0001f515\n\U0001f516\n\U0001f517\n\U0001f518\n\U0001f519\n\U0001f51a\n\U0001f51b\n\U0001f51c\n\U0001f51d\n\U0001f51e\n\U0001f51f\n\U0001f520\n\U0001f521\n\U0001f522\n\U0001f523\n\U0001f524\n\U0001f525\n\U0001f526\n\U0001f527\n\U0001f528\n\U0001f529\n\U0001f52a\n\U0001f52b\n\U0001f52c\n\U0001f52d\n\U0001f52e\n\U0001f52f\n\U0001f530\n\U0001f531\n\U0001f532\n\U0001f533\n\U0001f534\n\U0001f535\n\U0001f536\n\U0001f537\n\U0001f538\n\U0001f539\n\U0001f53a\n\U0001f53b\n\U0001f53c\n\U0001f53d\n\U0001f54b\n\U0001f54c\n\U0001f54d\n\U0001f54e\n\U0001f550\n\U0001f551\n\U0001f552\n\U0001f553\n\U0001f554\n\U0001f555\n\U0001f556\n\U0001f557\n\U0001f558\n\U0001f559\n\U0001f55a\n\U0001f55b\n\U0001f55c\n\U0001f55d\n\U0001f55e\n\U0001f55f\n\U0001f560\n\U0001f561\n\U0001f562\n\U0001f563\n\U0001f564\n\U0001f565\n\U0001f566\n\U0001f567\n\U0001f57a\n\U0001f595\n\U0001f596\n\U0001f5a4\n\U0001f5fb\n\U0001f5fc\n\U0001f5fd\n\U0001f5fe\n\U0001f5ff\n\U0001f600\n\U0001f601\n\U0001f602\n\U0001f603\n\U0001f604\n\U0001f605\n\U0001f606\n\U0001f607\n\U0001f608\n\U0001f609\n\U0001f60a\n\U0001f60b\n\U0001f60c\n\U0001f60d\n\U0001f60e\n\U0001f60f\n\U0001f610\n\U0001f611\n\U0001f612\n\U0001f613\n\U0001f614\n\U0001f615\n\U0001f616\n\U0001f617\n\U0001f618\n\U0001f619\n\U0001f61a\n\U0001f61b\n\U0001f61c\n\U0001f61d\n\U0001f61e\n\U0001f61f\n\U0001f620\n\U0001f621\n\U0001f622\n\U0001f623\n\U0001f624\n\U0001f625\n\U0001f626\n\U0001f627\n\U0001f628\n\U0001f629\n\U0001f62a\n\U0001f62b\n\U0001f62c\n\U0001f62d\n\U0001f62e\n\U0001f62f\n\U0001f630\n\U0001f631\n\U0001f632\n\U0001f633\n\U0001f634\n\U0001f635\n\U0001f636\n\U0001f637\n\U0001f638\n\U0001f639\n\U0001f63a\n\U0001f63b\n\U0001f63c\n\U0001f63d\n\U0001f63e\n\U0001f63f\n\U0001f640\n\U0001f641\n\U0001f642\n\U0001f643\n\U0001f644\n\U0001f645\n\U0001f646\n\U0001f647\n\U0001f648\n\U0001f649\n\U0001f64a\n\U0001f64b\n\U0001f64c\n\U0001f64d\n\U0001f64e\n\U0001f64f\n\U0001f680\n\U0001f681\n\U0001f682\n\U0001f683\n\U0001f684\n\U0001f685\n\U0001f686\n\U0001f687\n\U0001f688\n\U0001f689\n\U0001f68a\n\U0001f68b\n\U0001f68c\n\U0001f68d\n\U0001f68e\n\U0001f68f\n\U0001f690\n\U0001f691\n\U0001f692\n\U0001f693\n\U0001f694\n\U0001f695\n\U0001f696\n\U0001f697\n\U0001f698\n\U0001f699\n\U0001f69a\n\U0001f69b\n\U0001f69c\n\U0001f69d\n\U0001f69e\n\U0001f69f\n\U0001f6a0\n\U0001f6a1\n\U0001f6a2\n\U0001f6a3\n\U0001f6a4\n\U0001f6a5\n\U0001f6a6\n\U0001f6a7\n\U0001f6a8\n\U0001f6a9\n\U0001f6aa\n\U0001f6ab\n\U0001f6ac\n\U0001f6ad\n\U0001f6ae\n\U0001f6af\n\U0001f6b0\n\U0001f6b1\n\U0001f6b2\n\U0001f6b3\n\U0001f6b4\n\U0001f6b5\n\U0001f6b6\n\U0001f6b7\n\U0001f6b8\n\U0001f6b9\n\U0001f6ba\n\U0001f6bb\n\U0001f6bc\n\U0001f6bd\n\U0001f6be\n\U0001f6bf\n\U0001f6c0\n\U0001f6c1\n\U0001f6c2\n\U0001f6c3\n\U0001f6c4\n\U0001f6c5\n\U0001f6cc\n\U0001f6d0\n\U0001f6d1\n\U0001f6d2\n\U0001f6d5\n\U0001f6d6\n\U0001f6d7\n\U0001f6dc\n\U0001f6dd\n\U0001f6de\n\U0001f6df\n\U0001f6eb\n\U0001f6ec\n\U0001f6f4\n\U0001f6f5\n\U0001f6f6\n\U0001f6f7\n\U0001f6f8\n\U0001f6f9\n\U0001f6fa\n\U0001f6fb\n\U0001f6fc\n\U0001f7e0\n\U0001f7e1\n\U0001f7e2\n\U0001f7e3\n\U0001f7e4\n\U0001f7e5\n\U0001f7e6\n\U0001f7e7\n\U0001f7e8\n\U0001f7e9\n\U0001f7ea\n\U0001f7eb\n\U0001f7f0\n\U0001f90c\n\U0001f90d\n\U0001f90e\n\U0001f90f\n\U0001f910\n\U0001f911\n\U0001f912\n\U0001f913\n\U0001f914\n\U0001f915\n\U0001f916\n\U0001f917\n\U0001f918\n\U0001f919\n\U0001f91a\n\U0001f91b\n\U0001f91c\n\U0001f91d\n\U0001f91e\n\U0001f91f\n\U0001f920\n\U0001f921\n\U0001f922\n\U0001f923\n\U0001f924\n\U0001f925\n\U0001f926\n\U0001f927\n\U0001f928\n\U0001f929\n\U0001f92a\n\U0001f92b\n\U0001f92c\n\U0001f92d\n\U0001f92e\n\U0001f92f\n\U0001f930\n\U0001f931\n\U0001f932\n\U0001f933\n\U0001f934\n\U0001f935\n\U0001f936\n\U0001f937\n\U0001f938\n\U0001f939\n\U0001f93a\n\U0001f93c\n\U0001f93d\n\U0001f93e\n\U0001f93f\n\U0001f940\n\U0001f941\n\U0001f942\n\U0001f943\n\U0001f944\n\U0001f945\n\U0001f947\n\U0001f948\n\U0001f949\n\U0001f94a\n\U0001f94b\n\U0001f94c\n\U0001f94d\n\U0001f94e\n\U0001f94f\n\U0001f950\n\U0001f951\n\U0001f952\n\U0001f953\n\U0001f954\n\U0001f955\n\U0001f956\n\U0001f957\n\U0001f958\n\U0001f959\n\U0001f95a\n\U0001f95b\n\U0001f95c\n\U0001f95d\n\U0001f95e\n\U0001f95f\n\U0001f960\n\U0001f961\n\U0001f962\n\U0001f963\n\U0001f964\n\U0001f965\n\U0001f966\n\U0001f967\n\U0001f968\n\U0001f969\n\U0001f96a\n\U0001f96b\n\U0001f96c\n\U0001f96d\n\U0001f96e\n\U0001f96f\n\U0001f970\n\U0001f971\n\U0001f972\n\U0001f973\n\U0001f974\n\U0001f975\n\U0001f976\n\U0001f977\n\U0001f978\n\U0001f979\n\U0001f97a\n\U0001f97b\n\U0001f97c\n\U0001f97d\n\U0001f97e\n\U0001f97f\n\U0001f980\n\U0001f981\n\U0001f982\n\U0001f983\n\U0001f984\n\U0001f985\n\U0001f986\n\U0001f987\n\U0001f988\n\U0001f989\n\U0001f98a\n\U0001f98b\n\U0001f98c\n\U0001f98d\n\U0001f98e\n\U0001f98f\n\U0001f990\n\U0001f991\n\U0001f992\n\U0001f993\n\U0001f994\n\U0001f995\n\U0001f996\n\U0001f997\n\U0001f998\n\U0001f999\n\U0001f99a\n\U0001f99b\n\U0001f99c\n\U0001f99d\n\U0001f99e\n\U0001f99f\n\U0001f9a0\n\U0001f9a1\n\U0001f9a2\n\U0001f9a3\n\U0001f9a4\n\U0001f9a5\n\U0001f9a6\n\U0001f9a7\n\U0001f9a8\n\U0001f9a9\n\U0001f9aa\n\U0001f9ab\n\U0001f9ac\n\U0001f9ad\n\U0001f9ae\n\U0001f9af\n\U0001f9b0\n\U0001f9b1\n\U0001f9b2\n\U0001f9b3\n\U0001f9b4\n\U0001f9b5\n\U0001f9b6\n\U0001f9b7\n\U0001f9b8\n\U0001f9b9\n\U0001f9ba\n\U0001f9bb\n\U0001f9bc\n\U0001f9bd\n\U0001f9be\n\U0001f9bf\n\U0001f9c0\n\U0001f9c1\n\U0001f9c2\n\U0001f9c3\n\U0001f9c4\n\U0001f9c5\n\U0001f9c6\n\U0001f9c7\n\U0001f9c8\n\U0001f9c9\n\U0001f9ca\n\U0001f9cb\n\U0001f9cc\n\U0001f9cd\n\U0001f9ce\n\U0001f9cf\n\U0001f9d0\n\U0001f9d1\n\U0001f9d2\n\U0001f9d3\n\U0001f9d4\n\U0001f9d5\n\U0001f9d6\n\U0001f9d7\n\U0001f9d8\n\U0001f9d9\n\U0001f9da\n\U0001f9db\n\U0001f9dc\n\U0001f9dd\n\U0001f9de\n\U0001f9df\n\U0001f9e0\n\U0001f9e1\n\U0001f9e2\n\U0001f9e3\n\U0001f9e4\n\U0001f9e5\n\U0001f9e6\n\U0001f9e7\n\U0001f9e8\n\U0001f9e9\n\U0001f9ea\n\U0001f9eb\n\U0001f9ec\n\U0001f9ed\n\U0001f9ee\n\U0001f9ef\n\U0001f9f0\n\U0001f9f1\n\U0001f9f2\n\U0001f9f3\n\U0001f9f4\n\U0001f9f5\n\U0001f9f6\n\U0001f9f7\n\U0001f9f8\n\U0001f9f9\n\U0001f9fa\n\U0001f9fb\n\U0001f9fc\n\U0001f9fd\n\U0001f9fe\n\U0001f9ff\n\U0001fa70\n\U0001fa71\n\U0001fa72\n\U0001fa73\n\U0001fa74\n\U0001fa75\n\U0001fa76\n\U0001fa77\n\U0001fa78\n\U0001fa79\n\U0001fa7a\n\U0001fa7b\n\U0001fa7c\n\U0001fa80\n\U0001fa81\n\U0001fa82\n\U0001fa83\n\U0001fa84\n\U0001fa85\n\U0001fa86\n\U0001fa87\n\U0001fa88\n\U0001fa90\n\U0001fa91\n\U0001fa92\n\U0001fa93\n\U0001fa94\n\U0001fa95\n\U0001fa96\n\U0001fa97\n\U0001fa98\n\U0001fa99\n\U0001fa9a\n\U0001fa9b\n\U0001fa9c\n\U0001fa9d\n\U0001fa9e\n\U0001fa9f\n\U0001faa0\n\U0001faa1\n\U0001faa2\n\U0001faa3\n\U0001faa4\n\U0001faa5\n\U0001faa6\n\U0001faa7\n\U0001faa8\n\U0001faa9\n\U0001faaa\n\U0001faab\n\U0001faac\n\U0001faad\n\U0001faae\n\U0001faaf\n\U0001fab0\n\U0001fab1\n\U0001fab2\n\U0001fab3\n\U0001fab4\n\U0001fab5\n\U0001fab6\n\U0001fab7\n\U0001fab8\n\U0001fab9\n\U0001faba\n\U0001fabb\n\U0001fabc\n\U0001fabd\n\U0001fabf\n\U0001fac0\n\U0001fac1\n\U0001fac2\n\U0001fac3\n\U0001fac4\n\U0001fac5\n\U0001face\n\U0001facf\n\U0001fad0\n\U0001fad1\n\U0001fad2\n\U0001fad3\n\U0001fad4\n\U0001fad5\n\U0001fad6\n\U0001fad7\n\U0001fad8\n\U0001fad9\n\U0001fada\n\U0001fadb\n\U0001fae0\n\U0001fae1\n\U0001fae2\n\U0001fae3\n\U0001fae4\n\U0001fae5\n\U0001fae6\n\U0001fae7\n\U0001fae8\n\U0001faf0\n\U0001faf1\n\U0001faf2\n\U0001faf3\n\U0001faf4\n\U0001faf5\n\U0001faf6\n\U0001faf7\n\U0001faf8\n\u00a9\ufe0f\n\u00ae\ufe0f\n\u203c\ufe0f\n\u2049\ufe0f\n\u2122\ufe0f\n\u2139\ufe0f\n\u2194\ufe0f\n\u2195\ufe0f\n\u2196\ufe0f\n\u2197\ufe0f\n\u2198\ufe0f\n\u2199\ufe0f\n\u21a9\ufe0f\n\u21aa\ufe0f\n\u2328\ufe0f\n\u23cf\ufe0f\n\u23ed\ufe0f\n\u23ee\ufe0f\n\u23ef\ufe0f\n\u23f1\ufe0f\n\u23f2\ufe0f\n\u23f8\ufe0f\n\u23f9\ufe0f\n\u23fa\ufe0f\n\u24c2\ufe0f\n\u25aa\ufe0f\n\u25ab\ufe0f\n\u25b6\ufe0f\n\u25c0\ufe0f\n\u25fb\ufe0f\n\u25fc\ufe0f\n\u2600\ufe0f\n\u2601\ufe0f\n\u2602\ufe0f\n\u2603\ufe0f\n\u2604\ufe0f\n\u260e\ufe0f\n\u2611\ufe0f\n\u2618\ufe0f\n\u261d\ufe0f\n\u2620\ufe0f\n\u2622\ufe0f\n\u2623\ufe0f\n\u2626\ufe0f\n\u262a\ufe0f\n\u262e\ufe0f\n\u262f\ufe0f\n\u2638\ufe0f\n\u2639\ufe0f\n\u263a\ufe0f\n\u2640\ufe0f\n\u2642\ufe0f\n\u265f\ufe0f\n\u2660\ufe0f\n\u2663\ufe0f\n\u2665\ufe0f\n\u2666\ufe0f\n\u2668\ufe0f\n\u267b\ufe0f\n\u267e\ufe0f\n\u2692\ufe0f\n\u2694\ufe0f\n\u2695\ufe0f\n\u2696\ufe0f\n\u2697\ufe0f\n\u2699\ufe0f\n\u269b\ufe0f\n\u269c\ufe0f\n\u26a0\ufe0f\n\u26a7\ufe0f\n\u26b0\ufe0f\n\u26b1\ufe0f\n\u26c8\ufe0f\n\u26cf\ufe0f\n\u26d1\ufe0f\n\u26d3\ufe0f\n\u26e9\ufe0f\n\u26f0\ufe0f\n\u26f1\ufe0f\n\u26f4\ufe0f\n\u26f7\ufe0f\n\u26f8\ufe0f\n\u26f9\ufe0f\n\u2702\ufe0f\n\u2708\ufe0f\n\u2709\ufe0f\n\u270c\ufe0f\n\u270d\ufe0f\n\u270f\ufe0f\n\u2712\ufe0f\n\u2714\ufe0f\n\u2716\ufe0f\n\u271d\ufe0f\n\u2721\ufe0f\n\u2733\ufe0f\n\u2734\ufe0f\n\u2744\ufe0f\n\u2747\ufe0f\n\u2763\ufe0f\n\u2764\ufe0f\n\u27a1\ufe0f\n\u2934\ufe0f\n\u2935\ufe0f\n\u2b05\ufe0f\n\u2b06\ufe0f\n\u2b07\ufe0f\n\u3030\ufe0f\n\u303d\ufe0f\n\u3297\ufe0f\n\u3299\ufe0f\n\U0001f170\ufe0f\n\U0001f171\ufe0f\n\U0001f17e\ufe0f\n\U0001f17f\ufe0f\n\U0001f202\ufe0f\n\U0001f237\ufe0f\n\U0001f321\ufe0f\n\U0001f324\ufe0f\n\U0001f325\ufe0f\n\U0001f326\ufe0f\n\U0001f327\ufe0f\n\U0001f328\ufe0f\n\U0001f329\ufe0f\n\U0001f32a\ufe0f\n\U0001f32b\ufe0f\n\U0001f32c\ufe0f\n\U0001f336\ufe0f\n\U0001f37d\ufe0f\n\U0001f396\ufe0f\n\U0001f397\ufe0f\n\U0001f399\ufe0f\n\U0001f39a\ufe0f\n\U0001f39b\ufe0f\n\U0001f39e\ufe0f\n\U0001f39f\ufe0f\n\U0001f3cb\ufe0f\n\U0001f3cc\ufe0f\n\U0001f3cd\ufe0f\n\U0001f3ce\ufe0f\n\U0001f3d4\ufe0f\n\U0001f3d5\ufe0f\n\U0001f3d6\ufe0f\n\U0001f3d7\ufe0f\n\U0001f3d8\ufe0f\n\U0001f3d9\ufe0f\n\U0001f3da\ufe0f\n\U0001f3db\ufe0f\n\U0001f3dc\ufe0f\n\U0001f3dd\ufe0f\n\U0001f3de\ufe0f\n\U0001f3df\ufe0f\n\U0001f3f3\ufe0f\n\U0001f3f5\ufe0f\n\U0001f3f7\ufe0f\n\U0001f43f\ufe0f\n\U0001f441\ufe0f\n\U0001f4fd\ufe0f\n\U0001f549\ufe0f\n\U0001f54a\ufe0f\n\U0001f56f\ufe0f\n\U0001f570\ufe0f\n\U0001f573\ufe0f\n\U0001f574\ufe0f\n\U0001f575\ufe0f\n\U0001f576\ufe0f\n\U0001f577\ufe0f\n\U0001f578\ufe0f\n\U0001f579\ufe0f\n\U0001f587\ufe0f\n\U0001f58a\ufe0f\n\U0001f58b\ufe0f\n\U0001f58c\ufe0f\n\U0001f58d\ufe0f\n\U0001f590\ufe0f\n\U0001f5a5\ufe0f\n\U0001f5a8\ufe0f\n\U0001f5b1\ufe0f\n\U0001f5b2\ufe0f\n\U0001f5bc\ufe0f\n\U0001f5c2\ufe0f\n\U0001f5c3\ufe0f\n\U0001f5c4\ufe0f\n\U0001f5d1\ufe0f\n\U0001f5d2\ufe0f\n\U0001f5d3\ufe0f\n\U0001f5dc\ufe0f\n\U0001f5dd\ufe0f\n\U0001f5de\ufe0f\n\U0001f5e1\ufe0f\n\U0001f5e3\ufe0f\n\U0001f5e8\ufe0f\n\U0001f5ef\ufe0f\n\U0001f5f3\ufe0f\n\U0001f5fa\ufe0f\n\U0001f6cb\ufe0f\n\U0001f6cd\ufe0f\n\U0001f6ce\ufe0f\n\U0001f6cf\ufe0f\n\U0001f6e0\ufe0f\n\U0001f6e1\ufe0f\n\U0001f6e2\ufe0f\n\U0001f6e3\ufe0f\n\U0001f6e4\ufe0f\n\U0001f6e5\ufe0f\n\U0001f6e9\ufe0f\n\U0001f6f0\ufe0f\n\U0001f6f3\ufe0f"
+var charsBasicEmoji = []ast.Range{
+	{Lo: 0x231a, Hi: 0x231b},
+	{Lo: 0x23e9, Hi: 0x23ec},
+	{Lo: 0x23f0, Hi: 0x23f0},
+	{Lo: 0x23f3, Hi: 0x23f3},
+	{Lo: 0x25fd, Hi: 0x25fe},
+	{Lo: 0x2614, Hi: 0x2615},
+	{Lo: 0x2648, Hi: 0x2653},
+	{Lo: 0x267f, Hi: 0x267f},
+	{Lo: 0x2693, Hi: 0x2693},
+	{Lo: 0x26a1, Hi: 0x26a1},
+	{Lo: 0x26aa, Hi: 0x26ab},
+	{Lo: 0x26bd, Hi: 0x26be},
+	{Lo: 0x26c4, Hi: 0x26c5},
+	{Lo: 0x26ce, Hi: 0x26ce},
+	{Lo: 0x26d4, Hi: 0x26d4},
+	{Lo: 0x26ea, Hi: 0x26ea},
+	{Lo: 0x26f2, Hi: 0x26f3},
+	{Lo: 0x26f5, Hi: 0x26f5},
+	{Lo: 0x26fa, Hi: 0x26fa},
+	{Lo: 0x26fd, Hi: 0x26fd},
+	{Lo: 0x2705, Hi: 0x2705},
+	{Lo: 0x270a, Hi: 0x270b},
+	{Lo: 0x2728, Hi: 0x2728},
+	{Lo: 0x274c, Hi: 0x274c},
+	{Lo: 0x274e, Hi: 0x274e},
+	{Lo: 0x2753, Hi: 0x2755},
+	{Lo: 0x2757, Hi: 0x2757},
+	{Lo: 0x2795, Hi: 0x2797},
+	{Lo: 0x27b0, Hi: 0x27b0},
+	{Lo: 0x27bf, Hi: 0x27bf},
+	{Lo: 0x2b1b, Hi: 0x2b1c},
+	{Lo: 0x2b50, Hi: 0x2b50},
+	{Lo: 0x2b55, Hi: 0x2b55},
+	{Lo: 0x1f004, Hi: 0x1f004},
+	{Lo: 0x1f0cf, Hi: 0x1f0cf},
+	{Lo: 0x1f18e, Hi: 0x1f18e},
+	{Lo: 0x1f191, Hi: 0x1f19a},
+	{Lo: 0x1f201, Hi: 0x1f201},
+	{Lo: 0x1f21a, Hi: 0x1f21a},
+	{Lo: 0x1f22f, Hi: 0x1f22f},
+	{Lo: 0x1f232, Hi: 0x1f236},
+	{Lo: 0x1f238, Hi: 0x1f23a},
+	{Lo: 0x1f250, Hi: 0x1f251},
+	{Lo: 0x1f300, Hi: 0x1f320},
+	{Lo: 0x1f32d, Hi: 0x1f335},
+	{Lo: 0x1f337, Hi: 0x1f37c},
+	{Lo: 0x1f37e, Hi: 0x1f393},
+	{Lo: 0x1f3a0, Hi: 0x1f3ca},
+	{Lo: 0x1f3cf, Hi: 0x1f3d3},
+	{Lo: 0x1f3e0, Hi: 0x1f3f0},
+	{Lo: 0x1f3f4, Hi: 0x1f3f4},
+	{Lo: 0x1f3f8, Hi: 0x1f43e},
+	{Lo: 0x1f440, Hi: 0x1f440},
+	{Lo: 0x1f442, Hi: 0x1f4fc},
+	{Lo: 0x1f4ff, Hi: 0x1f53d},
+	{Lo: 0x1f54b, Hi: 0x1f54e},
+	{Lo: 0x1f550, Hi: 0x1f567},
+	{Lo: 0x1f57a, Hi: 0x1f57a},
+	{Lo: 0x1f595, Hi: 0x1f596},
+	{Lo: 0x1f5a4, Hi: 0x1f5a4},
+	{Lo: 0x1f5fb, Hi: 0x1f64f},
+	{Lo: 0x1f680, Hi: 0x1f6c5},
+	{Lo: 0x1f6cc, Hi: 0x1f6cc},
+	{Lo: 0x1f6d0, Hi: 0x1f6d2},
+	{Lo: 0x1f6d5, Hi: 0x1f6d7},
+	{Lo: 0x1f6dc, Hi: 0x1f6df},
+	{Lo: 0x1f6eb, Hi: 0x1f6ec},
+	{Lo: 0x1f6f4, Hi: 0x1f6fc},
+	{Lo: 0x1f7e0, Hi: 0x1f7eb},
+	{Lo: 0x1f7f0, Hi: 0x1f7f0},
+	{Lo: 0x1f90c, Hi: 0x1f93a},
+	{Lo: 0x1f93c, Hi: 0x1f945},
+	{Lo: 0x1f947, Hi: 0x1f9ff},
+	{Lo: 0x1fa70, Hi: 0x1fa7c},
+	{Lo: 0x1fa80, Hi: 0x1fa88},
+	{Lo: 0x1fa90, Hi: 0x1fabd},
+	{Lo: 0x1fabf, Hi: 0x1fac5},
+	{Lo: 0x1face, Hi: 0x1fadb},
+	{Lo: 0x1fae0, Hi: 0x1fae8},
+	{Lo: 0x1faf0, Hi: 0x1faf8},
+}
 
-const sequencesEmojiKeycapSequence = "#\ufe0f\u20e3\n*\ufe0f\u20e3\n0\ufe0f\u20e3\n1\ufe0f\u20e3\n2\ufe0f\u20e3\n3\ufe0f\u20e3\n4\ufe0f\u20e3\n5\ufe0f\u20e3\n6\ufe0f\u20e3\n7\ufe0f\u20e3\n8\ufe0f\u20e3\n9\ufe0f\u20e3"
+var stringsBasicEmoji = []rune{
+	0xa9, 0xfe0f, 0, // copyright
+	0xae, 0xfe0f, 0, // registered
+	0x203c, 0xfe0f, 0, // double exclamation mark
+	0x2049, 0xfe0f, 0, // exclamation question mark
+	0x2122, 0xfe0f, 0, // trade mark
+	0x2139, 0xfe0f, 0, // information
+	0x2194, 0xfe0f, 0, // left-right arrow
+	0x2195, 0xfe0f, 0, // up-down arrow
+	0x2196, 0xfe0f, 0, // up-left arrow
+	0x2197, 0xfe0f, 0, // up-right arrow
+	0x2198, 0xfe0f, 0, // down-right arrow
+	0x2199, 0xfe0f, 0, // down-left arrow
+	0x21a9, 0xfe0f, 0, // right arrow curving left
+	0x21aa, 0xfe0f, 0, // left arrow curving right
+	0x2328, 0xfe0f, 0, // keyboard
+	0x23cf, 0xfe0f, 0, // eject button
+	0x23ed, 0xfe0f, 0, // next track button
+	0x23ee, 0xfe0f, 0, // last track button
+	0x23ef, 0xfe0f, 0, // play or pause button
+	0x23f1, 0xfe0f, 0, // stopwatch
+	0x23f2, 0xfe0f, 0, // timer clock
+	0x23f8, 0xfe0f, 0, // pause button
+	0x23f9, 0xfe0f, 0, // stop button
+	0x23fa, 0xfe0f, 0, // record button
+	0x24c2, 0xfe0f, 0, // circled M
+	0x25aa, 0xfe0f, 0, // black small square
+	0x25ab, 0xfe0f, 0, // white small square
+	0x25b6, 0xfe0f, 0, // play button
+	0x25c0, 0xfe0f, 0, // reverse button
+	0x25fb, 0xfe0f, 0, // white medium square
+	0x25fc, 0xfe0f, 0, // black medium square
+	0x2600, 0xfe0f, 0, // sun
+	0x2601, 0xfe0f, 0, // cloud
+	0x2602, 0xfe0f, 0, // umbrella
+	0x2603, 0xfe0f, 0, // snowman
+	0x2604, 0xfe0f, 0, // comet
+	0x260e, 0xfe0f, 0, // telephone
+	0x2611, 0xfe0f, 0, // check box with check
+	0x2618, 0xfe0f, 0, // shamrock
+	0x261d, 0xfe0f, 0, // index pointing up
+	0x2620, 0xfe0f, 0, // skull and crossbones
+	0x2622, 0xfe0f, 0, // radioactive
+	0x2623, 0xfe0f, 0, // biohazard
+	0x2626, 0xfe0f, 0, // orthodox cross
+	0x262a, 0xfe0f, 0, // star and crescent
+	0x262e, 0xfe0f, 0, // peace symbol
+	0x262f, 0xfe0f, 0, // yin yang
+	0x2638, 0xfe0f, 0, // wheel of dharma
+	0x2639, 0xfe0f, 0, // frowning face
+	0x263a, 0xfe0f, 0, // smiling face
+	0x2640, 0xfe0f, 0, // female sign
+	0x2642, 0xfe0f, 0, // male sign
+	0x265f, 0xfe0f, 0, // chess pawn
+	0x2660, 0xfe0f, 0, // spade suit
+	0x2663, 0xfe0f, 0, // club suit
+	0x2665, 0xfe0f, 0, // heart suit
+	0x2666, 0xfe0f, 0, // diamond suit
+	0x2668, 0xfe0f, 0, // hot springs
+	0x267b, 0xfe0f, 0, // recycling symbol
+	0x267e, 0xfe0f, 0, // infinity
+	0x2692, 0xfe0f, 0, // hammer and pick
+	0x2694, 0xfe0f, 0, // crossed swords
+	0x2695, 0xfe0f, 0, // medical symbol
+	0x2696, 0xfe0f, 0, // balance scale
+	0x2697, 0xfe0f, 0, // alembic
+	0x2699, 0xfe0f, 0, // gear
+	0x269b, 0xfe0f, 0, // atom symbol
+	0x269c, 0xfe0f, 0, // fleur-de-lis
+	0x26a0, 0xfe0f, 0, // warning
+	0x26a7, 0xfe0f, 0, // transgender symbol
+	0x26b0, 0xfe0f, 0, // coffin
+	0x26b1, 0xfe0f, 0, // funeral urn
+	0x26c8, 0xfe0f, 0, // cloud with lightning and rain
+	0x26cf, 0xfe0f, 0, // pick
+	0x26d1, 0xfe0f, 0, // rescue worker’s helmet
+	0x26d3, 0xfe0f, 0, // chains
+	0x26e9, 0xfe0f, 0, // shinto shrine
+	0x26f0, 0xfe0f, 0, // mountain
+	0x26f1, 0xfe0f, 0, // umbrella on ground
+	0x26f4, 0xfe0f, 0, // ferry
+	0x26f7, 0xfe0f, 0, // skier
+	0x26f8, 0xfe0f, 0, // ice skate
+	0x26f9, 0xfe0f, 0, // person bouncing ball
+	0x2702, 0xfe0f, 0, // scissors
+	0x2708, 0xfe0f, 0, // airplane
+	0x2709, 0xfe0f, 0, // envelope
+	0x270c, 0xfe0f, 0, // victory hand
+	0x270d, 0xfe0f, 0, // writing hand
+	0x270f, 0xfe0f, 0, // pencil
+	0x2712, 0xfe0f, 0, // black nib
+	0x2714, 0xfe0f, 0, // check mark
+	0x2716, 0xfe0f, 0, // multiply
+	0x271d, 0xfe0f, 0, // latin cross
+	0x2721, 0xfe0f, 0, // star of David
+	0x2733, 0xfe0f, 0, // eight-spoked asterisk
+	0x2734, 0xfe0f, 0, // eight-pointed star
+	0x2744, 0xfe0f, 0, // snowflake
+	0x2747, 0xfe0f, 0, // sparkle
+	0x2763, 0xfe0f, 0, // heart exclamation
+	0x2764, 0xfe0f, 0, // red heart
+	0x27a1, 0xfe0f, 0, // right arrow
+	0x2934, 0xfe0f, 0, // right arrow curving up
+	0x2935, 0xfe0f, 0, // right arrow curving down
+	0x2b05, 0xfe0f, 0, // left arrow
+	0x2b06, 0xfe0f, 0, // up arrow
+	0x2b07, 0xfe0f, 0, // down arrow
+	0x3030, 0xfe0f, 0, // wavy dash
+	0x303d, 0xfe0f, 0, // part alternation mark
+	0x3297, 0xfe0f, 0, // Japanese “congratulations” button
+	0x3299, 0xfe0f, 0, // Japanese “secret” button
+	0x1f170, 0xfe0f, 0, // A button (blood type)
+	0x1f171, 0xfe0f, 0, // B button (blood type)
+	0x1f17e, 0xfe0f, 0, // O button (blood type)
+	0x1f17f, 0xfe0f, 0, // P button
+	0x1f202, 0xfe0f, 0, // Japanese “service charge” button
+	0x1f237, 0xfe0f, 0, // Japanese “monthly amount” button
+	0x1f321, 0xfe0f, 0, // thermometer
+	0x1f324, 0xfe0f, 0, // sun behind small cloud
+	0x1f325, 0xfe0f, 0, // sun behind large cloud
+	0x1f326, 0xfe0f, 0, // sun behind rain cloud
+	0x1f327, 0xfe0f, 0, // cloud with rain
+	0x1f328, 0xfe0f, 0, // cloud with snow
+	0x1f329, 0xfe0f, 0, // cloud with lightning
+	0x1f32a, 0xfe0f, 0, // tornado
+	0x1f32b, 0xfe0f, 0, // fog
+	0x1f32c, 0xfe0f, 0, // wind face
+	0x1f336, 0xfe0f, 0, // hot pepper
+	0x1f37d, 0xfe0f, 0, // fork and knife with plate
+	0x1f396, 0xfe0f, 0, // military medal
+	0x1f397, 0xfe0f, 0, // reminder ribbon
+	0x1f399, 0xfe0f, 0, // studio microphone
+	0x1f39a, 0xfe0f, 0, // level slider
+	0x1f39b, 0xfe0f, 0, // control knobs
+	0x1f39e, 0xfe0f, 0, // film frames
+	0x1f39f, 0xfe0f, 0, // admission tickets
+	0x1f3cb, 0xfe0f, 0, // person lifting weights
+	0x1f3cc, 0xfe0f, 0, // person golfing
+	0x1f3cd, 0xfe0f, 0, // motorcycle
+	0x1f3ce, 0xfe0f, 0, // racing car
+	0x1f3d4, 0xfe0f, 0, // snow-capped mountain
+	0x1f3d5, 0xfe0f, 0, // camping
+	0x1f3d6, 0xfe0f, 0, // beach with umbrella
+	0x1f3d7, 0xfe0f, 0, // building construction
+	0x1f3d8, 0xfe0f, 0, // houses
+	0x1f3d9, 0xfe0f, 0, // cityscape
+	0x1f3da, 0xfe0f, 0, // derelict house
+	0x1f3db, 0xfe0f, 0, // classical building
+	0x1f3dc, 0xfe0f, 0, // desert
+	0x1f3dd, 0xfe0f, 0, // desert island
+	0x1f3de, 0xfe0f, 0, // national park
+	0x1f3df, 0xfe0f, 0, // stadium
+	0x1f3f3, 0xfe0f, 0, // white flag
+	0x1f3f5, 0xfe0f, 0, // rosette
+	0x1f3f7, 0xfe0f, 0, // label
+	0x1f43f, 0xfe0f, 0, // chipmunk
+	0x1f441, 0xfe0f, 0, // eye
+	0x1f4fd, 0xfe0f, 0, // film projector
+	0x1f549, 0xfe0f, 0, // om
+	0x1f54a, 0xfe0f, 0, // dove
+	0x1f56f, 0xfe0f, 0, // candle
+	0x1f570, 0xfe0f, 0, // mantelpiece clock
+	0x1f573, 0xfe0f, 0, // hole
+	0x1f574, 0xfe0f, 0, // person in suit levitating
+	0x1f575, 0xfe0f, 0, // detective
+	0x1f576, 0xfe0f, 0, // sunglasses
+	0x1f577, 0xfe0f, 0, // spider
+	0x1f578, 0xfe0f, 0, // spider web
+	0x1f579, 0xfe0f, 0, // joystick
+	0x1f587, 0xfe0f, 0, // linked paperclips
+	0x1f58a, 0xfe0f, 0, // pen
+	0x1f58b, 0xfe0f, 0, // fountain pen
+	0x1f58c, 0xfe0f, 0, // paintbrush
+	0x1f58d, 0xfe0f, 0, // crayon
+	0x1f590, 0xfe0f, 0, // hand with fingers splayed
+	0x1f5a5, 0xfe0f, 0, // desktop computer
+	0x1f5a8, 0xfe0f, 0, // printer
+	0x1f5b1, 0xfe0f, 0, // computer mouse
+	0x1f5b2, 0xfe0f, 0, // trackball
+	0x1f5bc, 0xfe0f, 0, // framed picture
+	0x1f5c2, 0xfe0f, 0, // card index dividers
+	0x1f5c3, 0xfe0f, 0, // card file box
+	0x1f5c4, 0xfe0f, 0, // file cabinet
+	0x1f5d1, 0xfe0f, 0, // wastebasket
+	0x1f5d2, 0xfe0f, 0, // spiral notepad
+	0x1f5d3, 0xfe0f, 0, // spiral calendar
+	0x1f5dc, 0xfe0f, 0, // clamp
+	0x1f5dd, 0xfe0f, 0, // old key
+	0x1f5de, 0xfe0f, 0, // rolled-up newspaper
+	0x1f5e1, 0xfe0f, 0, // dagger
+	0x1f5e3, 0xfe0f, 0, // speaking head
+	0x1f5e8, 0xfe0f, 0, // left speech bubble
+	0x1f5ef, 0xfe0f, 0, // right anger bubble
+	0x1f5f3, 0xfe0f, 0, // ballot box with ballot
+	0x1f5fa, 0xfe0f, 0, // world map
+	0x1f6cb, 0xfe0f, 0, // couch and lamp
+	0x1f6cd, 0xfe0f, 0, // shopping bags
+	0x1f6ce, 0xfe0f, 0, // bellhop bell
+	0x1f6cf, 0xfe0f, 0, // bed
+	0x1f6e0, 0xfe0f, 0, // hammer and wrench
+	0x1f6e1, 0xfe0f, 0, // shield
+	0x1f6e2, 0xfe0f, 0, // oil drum
+	0x1f6e3, 0xfe0f, 0, // motorway
+	0x1f6e4, 0xfe0f, 0, // railway track
+	0x1f6e5, 0xfe0f, 0, // motor boat
+	0x1f6e9, 0xfe0f, 0, // small airplane
+	0x1f6f0, 0xfe0f, 0, // satellite
+	0x1f6f3, 0xfe0f, 0, // passenger ship
+}
 
-const sequencesRGIEmojiFlagSequence = "\U0001f1e6\U0001f1e8\n\U0001f1e6\U0001f1e9\n\U0001f1e6\U0001f1ea\n\U0001f1e6\U0001f1eb\n\U0001f1e6\U0001f1ec\n\U0001f1e6\U0001f1ee\n\U0001f1e6\U0001f1f1\n\U0001f1e6\U0001f1f2\n\U0001f1e6\U0001f1f4\n\U0001f1e6\U0001f1f6\n\U0001f1e6\U0001f1f7\n\U0001f1e6\U0001f1f8\n\U0001f1e6\U0001f1f9\n\U0001f1e6\U0001f1fa\n\U0001f1e6\U0001f1fc\n\U0001f1e6\U0001f1fd\n\U0001f1e6\U0001f1ff\n\U0001f1e7\U0001f1e6\n\U0001f1e7\U0001f1e7\n\U0001f1e7\U0001f1e9\n\U0001f1e7\U0001f1ea\n\U0001f1e7\U0001f1eb\n\U0001f1e7\U0001f1ec\n\U0001f1e7\U0001f1ed\n\U0001f1e7\U0001f1ee\n\U0001f1e7\U0001f1ef\n\U0001f1e7\U0001f1f1\n\U0001f1e7\U0001f1f2\n\U0001f1e7\U0001f1f3\n\U0001f1e7\U0001f1f4\n\U0001f1e7\U0001f1f6\n\U0001f1e7\U0001f1f7\n\U0001f1e7\U0001f1f8\n\U0001f1e7\U0001f1f9\n\U0001f1e7\U0001f1fb\n\U0001f1e7\U0001f1fc\n\U0001f1e7\U0001f1fe\n\U0001f1e7\U0001f1ff\n\U0001f1e8\U0001f1e6\n\U0001f1e8\U0001f1e8\n\U0001f1e8\U0001f1e9\n\U0001f1e8\U0001f1eb\n\U0001f1e8\U0001f1ec\n\U0001f1e8\U0001f1ed\n\U0001f1e8\U0001f1ee\n\U0001f1e8\U0001f1f0\n\U0001f1e8\U0001f1f1\n\U0001f1e8\U0001f1f2\n\U0001f1e8\U0001f1f3\n\U0001f1e8\U0001f1f4\n\U0001f1e8\U0001f1f5\n\U0001f1e8\U0001f1f7\n\U0001f1e8\U0001f1fa\n\U0001f1e8\U0001f1fb\n\U0001f1e8\U0001f1fc\n\U0001f1e8\U0001f1fd\n\U0001f1e8\U0001f1fe\n\U0001f1e8\U0001f1ff\n\U0001f1e9\U0001f1ea\n\U0001f1e9\U0001f1ec\n\U0001f1e9\U0001f1ef\n\U0001f1e9\U0001f1f0\n\U0001f1e9\U0001f1f2\n\U0001f1e9\U0001f1f4\n\U0001f1e9\U0001f1ff\n\U0001f1ea\U0001f1e6\n\U0001f1ea\U0001f1e8\n\U0001f1ea\U0001f1ea\n\U0001f1ea\U0001f1ec\n\U0001f1ea\U0001f1ed\n\U0001f1ea\U0001f1f7\n\U0001f1ea\U0001f1f8\n\U0001f1ea\U0001f1f9\n\U0001f1ea\U0001f1fa\n\U0001f1eb\U0001f1ee\n\U0001f1eb\U0001f1ef\n\U0001f1eb\U0001f1f0\n\U0001f1eb\U0001f1f2\n\U0001f1eb\U0001f1f4\n\U0001f1eb\U0001f1f7\n\U0001f1ec\U0001f1e6\n\U0001f1ec\U0001f1e7\n\U0001f1ec\U0001f1e9\n\U0001f1ec\U0001f1ea\n\U0001f1ec\U0001f1eb\n\U0001f1ec\U0001f1ec\n\U0001f1ec\U0001f1ed\n\U0001f1ec\U0001f1ee\n\U0001f1ec\U0001f1f1\n\U0001f1ec\U0001f1f2\n\U0001f1ec\U0001f1f3\n\U0001f1ec\U0001f1f5\n\U0001f1ec\U0001f1f6\n\U0001f1ec\U0001f1f7\n\U0001f1ec\U0001f1f8\n\U0001f1ec\U0001f1f9\n\U0001f1ec\U0001f1fa\n\U0001f1ec\U0001f1fc\n\U0001f1ec\U0001f1fe\n\U0001f1ed\U0001f1f0\n\U0001f1ed\U0001f1f2\n\U0001f1ed\U0001f1f3\n\U0001f1ed\U0001f1f7\n\U0001f1ed\U0001f1f9\n\U0001f1ed\U0001f1fa\n\U0001f1ee\U0001f1e8\n\U0001f1ee\U0001f1e9\n\U0001f1ee\U0001f1ea\n\U0001f1ee\U0001f1f1\n\U0001f1ee\U0001f1f2\n\U0001f1ee\U0001f1f3\n\U0001f1ee\U0001f1f4\n\U0001f1ee\U0001f1f6\n\U0001f1ee\U0001f1f7\n\U0001f1ee\U0001f1f8\n\U0001f1ee\U0001f1f9\n\U0001f1ef\U0001f1ea\n\U0001f1ef\U0001f1f2\n\U0001f1ef\U0001f1f4\n\U0001f1ef\U0001f1f5\n\U0001f1f0\U0001f1ea\n\U0001f1f0\U0001f1ec\n\U0001f1f0\U0001f1ed\n\U0001f1f0\U0001f1ee\n\U0001f1f0\U0001f1f2\n\U0001f1f0\U0001f1f3\n\U0001f1f0\U0001f1f5\n\U0001f1f0\U0001f1f7\n\U0001f1f0\U0001f1fc\n\U0001f1f0\U0001f1fe\n\U0001f1f0\U0001f1ff\n\U0001f1f1\U0001f1e6\n\U0001f1f1\U0001f1e7\n\U0001f1f1\U0001f1e8\n\U0001f1f1\U0001f1ee\n\U0001f1f1\U0001f1f0\n\U0001f1f1\U0001f1f7\n\U0001f1f1\U0001f1f8\n\U0001f1f1\U0001f1f9\n\U0001f1f1\U0001f1fa\n\U0001f1f1\U0001f1fb\n\U0001f1f1\U0001f1fe\n\U0001f1f2\U0001f1e6\n\U0001f1f2\U0001f1e8\n\U0001f1f2\U0001f1e9\n\U0001f1f2\U0001f1ea\n\U0001f1f2\U0001f1eb\n\U0001f1f2\U0001f1ec\n\U0001f1f2\U0001f1ed\n\U0001f1f2\U0001f1f0\n\U0001f1f2\U0001f1f1\n\U0001f1f2\U0001f1f2\n\U0001f1f2\U0001f1f3\n\U0001f1f2\U0001f1f4\n\U0001f1f2\U0001f1f5\n\U0001f1f2\U0001f1f6\n\U0001f1f2\U0001f1f7\n\U0001f1f2\U0001f1f8\n\U0001f1f2\U0001f1f9\n\U0001f1f2\U0001f1fa\n\U0001f1f2\U0001f1fb\n\U0001f1f2\U0001f1fc\n\U0001f1f2\U0001f1fd\n\U0001f1f2\U0001f1fe\n\U0001f1f2\U0001f1ff\n\U0001f1f3\U0001f1e6\n\U0001f1f3\U0001f1e8\n\U0001f1f3\U0001f1ea\n\U0001f1f3\U0001f1eb\n\U0001f1f3\U0001f1ec\n\U0001f1f3\U0001f1ee\n\U0001f1f3\U0001f1f1\n\U0001f1f3\U0001f1f4\n\U0001f1f3\U0001f1f5\n\U0001f1f3\U0001f1f7\n\U0001f1f3\U0001f1fa\n\U0001f1f3\U0001f1ff\n\U0001f1f4\U0001f1f2\n\U0001f1f5\U0001f1e6\n\U0001f1f5\U0001f1ea\n\U0001f1f5\U0001f1eb\n\U0001f1f5\U0001f1ec\n\U0001f1f5\U0001f1ed\n\U0001f1f5\U0001f1f0\n\U0001f1f5\U0001f1f1\n\U0001f1f5\U0001f1f2\n\U0001f1f5\U0001f1f3\n\U0001f1f5\U0001f1f7\n\U0001f1f5\U0001f1f8\n\U0001f1f5\U0001f1f9\n\U0001f1f5\U0001f1fc\n\U0001f1f5\U0001f1fe\n\U0001f1f6\U0001f1e6\n\U0001f1f7\U0001f1ea\n\U0001f1f7\U0001f1f4\n\U0001f1f7\U0001f1f8\n\U0001f1f7\U0001f1fa\n\U0001f1f7\U0001f1fc\n\U0001f1f8\U0001f1e6\n\U0001f1f8\U0001f1e7\n\U0001f1f8\U0001f1e8\n\U0001f1f8\U0001f1e9\n\U0001f1f8\U0001f1ea\n\U0001f1f8\U0001f1ec\n\U0001f1f8\U0001f1ed\n\U0001f1f8\U0001f1ee\n\U0001f1f8\U0001f1ef\n\U0001f1f8\U0001f1f0\n\U0001f1f8\U0001f1f1\n\U0001f1f8\U0001f1f2\n\U0001f1f8\U0001f1f3\n\U0001f1f8\U0001f1f4\n\U0001f1f8\U0001f1f7\n\U0001f1f8\U0001f1f8\n\U0001f1f8\U0001f1f9\n\U0001f1f8\U0001f1fb\n\U0001f1f8\U0001f1fd\n\U0001f1f8\U0001f1fe\n\U0001f1f8\U0001f1ff\n\U0001f1f9\U0001f1e6\n\U0001f1f9\U0001f1e8\n\U0001f1f9\U0001f1e9\n\U0001f1f9\U0001f1eb\n\U0001f1f9\U0001f1ec\n\U0001f1f9\U0001f1ed\n\U0001f1f9\U0001f1ef\n\U0001f1f9\U0001f1f0\n\U0001f1f9\U0001f1f1\n\U0001f1f9\U0001f1f2\n\U0001f1f9\U0001f1f3\n\U0001f1f9\U0001f1f4\n\U0001f1f9\U0001f1f7\n\U0001f1f9\U0001f1f9\n\U0001f1f9\U0001f1fb\n\U0001f1f9\U0001f1fc\n\U0001f1f9\U0001f1ff\n\U0001f1fa\U0001f1e6\n\U0001f1fa\U0001f1ec\n\U0001f1fa\U0001f1f2\n\U0001f1fa\U0001f1f3\n\U0001f1fa\U0001f1f8\n\U0001f1fa\U0001f1fe\n\U0001f1fa\U0001f1ff\n\U0001f1fb\U0001f1e6\n\U0001f1fb\U0001f1e8\n\U0001f1fb\U0001f1ea\n\U0001f1fb\U0001f1ec\n\U0001f1fb\U0001f1ee\n\U0001f1fb\U0001f1f3\n\U0001f1fb\U0001f1fa\n\U0001f1fc\U0001f1eb\n\U0001f1fc\U0001f1f8\n\U0001f1fd\U0001f1f0\n\U0001f1fe\U0001f1ea\n\U0001f1fe\U0001f1f9\n\U0001f1ff\U0001f1e6\n\U0001f1ff\U0001f1f2\n\U0001f1ff\U0001f1fc"
+var splitBasicEmoji lazyStrings
 
-const sequencesRGIEmojiModifierSequence = "\u261d\U0001f3fb\n\u261d\U0001f3fc\n\u261d\U0001f3fd\n\u261d\U0001f3fe\n\u261d\U0001f3ff\n\u26f9\U0001f3fb\n\u26f9\U0001f3fc\n\u26f9\U0001f3fd\n\u26f9\U0001f3fe\n\u26f9\U0001f3ff\n\u270a\U0001f3fb\n\u270a\U0001f3fc\n\u270a\U0001f3fd\n\u270a\U0001f3fe\n\u270a\U0001f3ff\n\u270b\U0001f3fb\n\u270b\U0001f3fc\n\u270b\U0001f3fd\n\u270b\U0001f3fe\n\u270b\U0001f3ff\n\u270c\U0001f3fb\n\u270c\U0001f3fc\n\u270c\U0001f3fd\n\u270c\U0001f3fe\n\u270c\U0001f3ff\n\u270d\U0001f3fb\n\u270d\U0001f3fc\n\u270d\U0001f3fd\n\u270d\U0001f3fe\n\u270d\U0001f3ff\n\U0001f385\U0001f3fb\n\U0001f385\U0001f3fc\n\U0001f385\U0001f3fd\n\U0001f385\U0001f3fe\n\U0001f385\U0001f3ff\n\U0001f3c2\U0001f3fb\n\U0001f3c2\U0001f3fc\n\U0001f3c2\U0001f3fd\n\U0001f3c2\U0001f3fe\n\U0001f3c2\U0001f3ff\n\U0001f3c3\U0001f3fb\n\U0001f3c3\U0001f3fc\n\U0001f3c3\U0001f3fd\n\U0001f3c3\U0001f3fe\n\U0001f3c3\U0001f3ff\n\U0001f3c4\U0001f3fb\n\U0001f3c4\U0001f3fc\n\U0001f3c4\U0001f3fd\n\U0001f3c4\U0001f3fe\n\U0001f3c4\U0001f3ff\n\U0001f3c7\U0001f3fb\n\U0001f3c7\U0001f3fc\n\U0001f3c7\U0001f3fd\n\U0001f3c7\U0001f3fe\n\U0001f3c7\U0001f3ff\n\U0001f3ca\U0001f3fb\n\U0001f3ca\U0001f3fc\n\U0001f3ca\U0001f3fd\n\U0001f3ca\U0001f3fe\n\U0001f3ca\U0001f3ff\n\U0001f3cb\U0001f3fb\n\U0001f3cb\U0001f3fc\n\U0001f3cb\U0001f3fd\n\U0001f3cb\U0001f3fe\n\U0001f3cb\U0001f3ff\n\U0001f3cc\U0001f3fb\n\U0001f3cc\U0001f3fc\n\U0001f3cc\U0001f3fd\n\U0001f3cc\U0001f3fe\n\U0001f3cc\U0001f3ff\n\U0001f442\U0001f3fb\n\U0001f442\U0001f3fc\n\U0001f442\U0001f3fd\n\U0001f442\U0001f3fe\n\U0001f442\U0001f3ff\n\U0001f443\U0001f3fb\n\U0001f443\U0001f3fc\n\U0001f443\U0001f3fd\n\U0001f443\U0001f3fe\n\U0001f443\U0001f3ff\n\U0001f446\U0001f3fb\n\U0001f446\U0001f3fc\n\U0001f446\U0001f3fd\n\U0001f446\U0001f3fe\n\U0001f446\U0001f3ff\n\U0001f447\U0001f3fb\n\U0001f447\U0001f3fc\n\U0001f447\U0001f3fd\n\U0001f447\U0001f3fe\n\U0001f447\U0001f3ff\n\U0001f448\U0001f3fb\n\U0001f448\U0001f3fc\n\U0001f448\U0001f3fd\n\U0001f448\U0001f3fe\n\U0001f448\U0001f3ff\n\U0001f449\U0001f3fb\n\U0001f449\U0001f3fc\n\U0001f449\U0001f3fd\n\U0001f449\U0001f3fe\n\U0001f449\U0001f3ff\n\U0001f44a\U0001f3fb\n\U0001f44a\U0001f3fc\n\U0001f44a\U0001f3fd\n\U0001f44a\U0001f3fe\n\U0001f44a\U0001f3ff\n\U0001f44b\U0001f3fb\n\U0001f44b\U0001f3fc\n\U0001f44b\U0001f3fd\n\U0001f44b\U0001f3fe\n\U0001f44b\U0001f3ff\n\U0001f44c\U0001f3fb\n\U0001f44c\U0001f3fc\n\U0001f44c\U0001f3fd\n\U0001f44c\U0001f3fe\n\U0001f44c\U0001f3ff\n\U0001f44d\U0001f3fb\n\U0001f44d\U0001f3fc\n\U0001f44d\U0001f3fd\n\U0001f44d\U0001f3fe\n\U0001f44d\U0001f3ff\n\U0001f44e\U0001f3fb\n\U0001f44e\U0001f3fc\n\U0001f44e\U0001f3fd\n\U0001f44e\U0001f3fe\n\U0001f44e\U0001f3ff\n\U0001f44f\U0001f3fb\n\U0001f44f\U0001f3fc\n\U0001f44f\U0001f3fd\n\U0001f44f\U0001f3fe\n\U0001f44f\U0001f3ff\n\U0001f450\U0001f3fb\n\U0001f450\U0001f3fc\n\U0001f450\U0001f3fd\n\U0001f450\U0001f3fe\n\U0001f450\U0001f3ff\n\U0001f466\U0001f3fb\n\U0001f466\U0001f3fc\n\U0001f466\U0001f3fd\n\U0001f466\U0001f3fe\n\U0001f466\U0001f3ff\n\U0001f467\U0001f3fb\n\U0001f467\U0001f3fc\n\U0001f467\U0001f3fd\n\U0001f467\U0001f3fe\n\U0001f467\U0001f3ff\n\U0001f468\U0001f3fb\n\U0001f468\U0001f3fc\n\U0001f468\U0001f3fd\n\U0001f468\U0001f3fe\n\U0001f468\U0001f3ff\n\U0001f469\U0001f3fb\n\U0001f469\U0001f3fc\n\U0001f469\U0001f3fd\n\U0001f469\U0001f3fe\n\U0001f469\U0001f3ff\n\U0001f46b\U0001f3fb\n\U0001f46b\U0001f3fc\n\U0001f46b\U0001f3fd\n\U0001f46b\U0001f3fe\n\U0001f46b\U0001f3ff\n\U0001f46c\U0001f3fb\n\U0001f46c\U0001f3fc\n\U0001f46c\U0001f3fd\n\U0001f46c\U0001f3fe\n\U0001f46c\U0001f3ff\n\U0001f46d\U0001f3fb\n\U0001f46d\U0001f3fc\n\U0001f46d\U0001f3fd\n\U0001f46d\U0001f3fe\n\U0001f46d\U0001f3ff\n\U0001f46e\U0001f3fb\n\U0001f46e\U0001f3fc\n\U0001f46e\U0001f3fd\n\U0001f46e\U0001f3fe\n\U0001f46e\U0001f3ff\n\U0001f470\U0001f3fb\n\U0001f470\U0001f3fc\n\U0001f470\U0001f3fd\n\U0001f470\U0001f3fe\n\U0001f470\U0001f3ff\n\U0001f471\U0001f3fb\n\U0001f471\U0001f3fc\n\U0001f471\U0001f3fd\n\U0001f471\U0001f3fe\n\U0001f471\U0001f3ff\n\U0001f472\U0001f3fb\n\U0001f472\U0001f3fc\n\U0001f472\U0001f3fd\n\U0001f472\U0001f3fe\n\U0001f472\U0001f3ff\n\U0001f473\U0001f3fb\n\U0001f473\U0001f3fc\n\U0001f473\U0001f3fd\n\U0001f473\U0001f3fe\n\U0001f473\U0001f3ff\n\U0001f474\U0001f3fb\n\U0001f474\U0001f3fc\n\U0001f474\U0001f3fd\n\U0001f474\U0001f3fe\n\U0001f474\U0001f3ff\n\U0001f475\U0001f3fb\n\U0001f475\U0001f3fc\n\U0001f475\U0001f3fd\n\U0001f475\U0001f3fe\n\U0001f475\U0001f3ff\n\U0001f476\U0001f3fb\n\U0001f476\U0001f3fc\n\U0001f476\U0001f3fd\n\U0001f476\U0001f3fe\n\U0001f476\U0001f3ff\n\U0001f477\U0001f3fb\n\U0001f477\U0001f3fc\n\U0001f477\U0001f3fd\n\U0001f477\U0001f3fe\n\U0001f477\U0001f3ff\n\U0001f478\U0001f3fb\n\U0001f478\U0001f3fc\n\U0001f478\U0001f3fd\n\U0001f478\U0001f3fe\n\U0001f478\U0001f3ff\n\U0001f47c\U0001f3fb\n\U0001f47c\U0001f3fc\n\U0001f47c\U0001f3fd\n\U0001f47c\U0001f3fe\n\U0001f47c\U0001f3ff\n\U0001f481\U0001f3fb\n\U0001f481\U0001f3fc\n\U0001f481\U0001f3fd\n\U0001f481\U0001f3fe\n\U0001f481\U0001f3ff\n\U0001f482\U0001f3fb\n\U0001f482\U0001f3fc\n\U0001f482\U0001f3fd\n\U0001f482\U0001f3fe\n\U0001f482\U0001f3ff\n\U0001f483\U0001f3fb\n\U0001f483\U0001f3fc\n\U0001f483\U0001f3fd\n\U0001f483\U0001f3fe\n\U0001f483\U0001f3ff\n\U0001f485\U0001f3fb\n\U0001f485\U0001f3fc\n\U0001f485\U0001f3fd\n\U0001f485\U0001f3fe\n\U0001f485\U0001f3ff\n\U0001f486\U0001f3fb\n\U0001f486\U0001f3fc\n\U0001f486\U0001f3fd\n\U0001f486\U0001f3fe\n\U0001f486\U0001f3ff\n\U0001f487\U0001f3fb\n\U0001f487\U0001f3fc\n\U0001f487\U0001f3fd\n\U0001f487\U0001f3fe\n\U0001f487\U0001f3ff\n\U0001f48f\U0001f3fb\n\U0001f48f\U0001f3fc\n\U0001f48f\U0001f3fd\n\U0001f48f\U0001f3fe\n\U0001f48f\U0001f3ff\n\U0001f491\U0001f3fb\n\U0001f491\U0001f3fc\n\U0001f491\U0001f3fd\n\U0001f491\U0001f3fe\n\U0001f491\U0001f3ff\n\U0001f4aa\U0001f3fb\n\U0001f4aa\U0001f3fc\n\U0001f4aa\U0001f3fd\n\U0001f4aa\U0001f3fe\n\U0001f4aa\U0001f3ff\n\U0001f574\U0001f3fb\n\U0001f574\U0001f3fc\n\U0001f574\U0001f3fd\n\U0001f574\U0001f3fe\n\U0001f574\U0001f3ff\n\U0001f575\U0001f3fb\n\U0001f575\U0001f3fc\n\U0001f575\U0001f3fd\n\U0001f575\U0001f3fe\n\U0001f575\U0001f3ff\n\U0001f57a\U0001f3fb\n\U0001f57a\U0001f3fc\n\U0001f57a\U0001f3fd\n\U0001f57a\U0001f3fe\n\U0001f57a\U0001f3ff\n\U0001f590\U0001f3fb\n\U0001f590\U0001f3fc\n\U0001f590\U0001f3fd\n\U0001f590\U0001f3fe\n\U0001f590\U0001f3ff\n\U0001f595\U0001f3fb\n\U0001f595\U0001f3fc\n\U0001f595\U0001f3fd\n\U0001f595\U0001f3fe\n\U0001f595\U0001f3ff\n\U0001f596\U0001f3fb\n\U0001f596\U0001f3fc\n\U0001f596\U0001f3fd\n\U0001f596\U0001f3fe\n\U0001f596\U0001f3ff\n\U0001f645\U0001f3fb\n\U0001f645\U0001f3fc\n\U0001f645\U0001f3fd\n\U0001f645\U0001f3fe\n\U0001f645\U0001f3ff\n\U0001f646\U0001f3fb\n\U0001f646\U0001f3fc\n\U0001f646\U0001f3fd\n\U0001f646\U0001f3fe\n\U0001f646\U0001f3ff\n\U0001f647\U0001f3fb\n\U0001f647\U0001f3fc\n\U0001f647\U0001f3fd\n\U0001f647\U0001f3fe\n\U0001f647\U0001f3ff\n\U0001f64b\U0001f3fb\n\U0001f64b\U0001f3fc\n\U0001f64b\U0001f3fd\n\U0001f64b\U0001f3fe\n\U0001f64b\U0001f3ff\n\U0001f64c\U0001f3fb\n\U0001f64c\U0001f3fc\n\U0001f64c\U0001f3fd\n\U0001f64c\U0001f3fe\n\U0001f64c\U0001f3ff\n\U0001f64d\U0001f3fb\n\U0001f64d\U0001f3fc\n\U0001f64d\U0001f3fd\n\U0001f64d\U0001f3fe\n\U0001f64d\U0001f3ff\n\U0001f64e\U0001f3fb\n\U0001f64e\U0001f3fc\n\U0001f64e\U0001f3fd\n\U0001f64e\U0001f3fe\n\U0001f64e\U0001f3ff\n\U0001f64f\U0001f3fb\n\U0001f64f\U0001f3fc\n\U0001f64f\U0001f3fd\n\U0001f64f\U0001f3fe\n\U0001f64f\U0001f3ff\n\U0001f6a3\U0001f3fb\n\U0001f6a3\U0001f3fc\n\U0001f6a3\U0001f3fd\n\U0001f6a3\U0001f3fe\n\U0001f6a3\U0001f3ff\n\U0001f6b4\U0001f3fb\n\U0001f6b4\U0001f3fc\n\U0001f6b4\U0001f3fd\n\U0001f6b4\U0001f3fe\n\U0001f6b4\U0001f3ff\n\U0001f6b5\U0001f3fb\n\U0001f6b5\U0001f3fc\n\U0001f6b5\U0001f3fd\n\U0001f6b5\U0001f3fe\n\U0001f6b5\U0001f3ff\n\U0001f6b6\U0001f3fb\n\U0001f6b6\U0001f3fc\n\U0001f6b6\U0001f3fd\n\U0001f6b6\U0001f3fe\n\U0001f6b6\U0001f3ff\n\U0001f6c0\U0001f3fb\n\U0001f6c0\U0001f3fc\n\U0001f6c0\U0001f3fd\n\U0001f6c0\U0001f3fe\n\U0001f6c0\U0001f3ff\n\U0001f6cc\U0001f3fb\n\U0001f6cc\U0001f3fc\n\U0001f6cc\U0001f3fd\n\U0001f6cc\U0001f3fe\n\U0001f6cc\U0001f3ff\n\U0001f90c\U0001f3fb\n\U0001f90c\U0001f3fc\n\U0001f90c\U0001f3fd\n\U0001f90c\U0001f3fe\n\U0001f90c\U0001f3ff\n\U0001f90f\U0001f3fb\n\U0001f90f\U0001f3fc\n\U0001f90f\U0001f3fd\n\U0001f90f\U0001f3fe\n\U0001f90f\U0001f3ff\n\U0001f918\U0001f3fb\n\U0001f918\U0001f3fc\n\U0001f918\U0001f3fd\n\U0001f918\U0001f3fe\n\U0001f918\U0001f3ff\n\U0001f919\U0001f3fb\n\U0001f919\U0001f3fc\n\U0001f919\U0001f3fd\n\U0001f919\U0001f3fe\n\U0001f919\U0001f3ff\n\U0001f91a\U0001f3fb\n\U0001f91a\U0001f3fc\n\U0001f91a\U0001f3fd\n\U0001f91a\U0001f3fe\n\U0001f91a\U0001f3ff\n\U0001f91b\U0001f3fb\n\U0001f91b\U0001f3fc\n\U0001f91b\U0001f3fd\n\U0001f91b\U0001f3fe\n\U0001f91b\U0001f3ff\n\U0001f91c\U0001f3fb\n\U0001f91c\U0001f3fc\n\U0001f91c\U0001f3fd\n\U0001f91c\U0001f3fe\n\U0001f91c\U0001f3ff\n\U0001f91d\U0001f3fb\n\U0001f91d\U0001f3fc\n\U0001f91d\U0001f3fd\n\U0001f91d\U0001f3fe\n\U0001f91d\U0001f3ff\n\U0001f91e\U0001f3fb\n\U0001f91e\U0001f3fc\n\U0001f91e\U0001f3fd\n\U0001f91e\U0001f3fe\n\U0001f91e\U0001f3ff\n\U0001f91f\U0001f3fb\n\U0001f91f\U0001f3fc\n\U0001f91f\U0001f3fd\n\U0001f91f\U0001f3fe\n\U0001f91f\U0001f3ff\n\U0001f926\U0001f3fb\n\U0001f926\U0001f3fc\n\U0001f926\U0001f3fd\n\U0001f926\U0001f3fe\n\U0001f926\U0001f3ff\n\U0001f930\U0001f3fb\n\U0001f930\U0001f3fc\n\U0001f930\U0001f3fd\n\U0001f930\U0001f3fe\n\U0001f930\U0001f3ff\n\U0001f931\U0001f3fb\n\U0001f931\U0001f3fc\n\U0001f931\U0001f3fd\n\U0001f931\U0001f3fe\n\U0001f931\U0001f3ff\n\U0001f932\U0001f3fb\n\U0001f932\U0001f3fc\n\U0001f932\U0001f3fd\n\U0001f932\U0001f3fe\n\U0001f932\U0001f3ff\n\U0001f933\U0001f3fb\n\U0001f933\U0001f3fc\n\U0001f933\U0001f3fd\n\U0001f933\U0001f3fe\n\U0001f933\U0001f3ff\n\U0001f934\U0001f3fb\n\U0001f934\U0001f3fc\n\U0001f934\U0001f3fd\n\U0001f934\U0001f3fe\n\U0001f934\U0001f3ff\n\U0001f935\U0001f3fb\n\U0001f935\U0001f3fc\n\U0001f935\U0001f3fd\n\U0001f935\U0001f3fe\n\U0001f935\U0001f3ff\n\U0001f936\U0001f3fb\n\U0001f936\U0001f3fc\n\U0001f936\U0001f3fd\n\U0001f936\U0001f3fe\n\U0001f936\U0001f3ff\n\U0001f937\U0001f3fb\n\U0001f937\U0001f3fc\n\U0001f937\U0001f3fd\n\U0001f937\U0001f3fe\n\U0001f937\U0001f3ff\n\U0001f938\U0001f3fb\n\U0001f938\U0001f3fc\n\U0001f938\U0001f3fd\n\U0001f938\U0001f3fe\n\U0001f938\U0001f3ff\n\U0001f939\U0001f3fb\n\U0001f939\U0001f3fc\n\U0001f939\U0001f3fd\n\U0001f939\U0001f3fe\n\U0001f939\U0001f3ff\n\U0001f93d\U0001f3fb\n\U0001f93d\U0001f3fc\n\U0001f93d\U0001f3fd\n\U0001f93d\U0001f3fe\n\U0001f93d\U0001f3ff\n\U0001f93e\U0001f3fb\n\U0001f93e\U0001f3fc\n\U0001f93e\U0001f3fd\n\U0001f93e\U0001f3fe\n\U0001f93e\U0001f3ff\n\U0001f977\U0001f3fb\n\U0001f977\U0001f3fc\n\U0001f977\U0001f3fd\n\U0001f977\U0001f3fe\n\U0001f977\U0001f3ff\n\U0001f9b5\U0001f3fb\n\U0001f9b5\U0001f3fc\n\U0001f9b5\U0001f3fd\n\U0001f9b5\U0001f3fe\n\U0001f9b5\U0001f3ff\n\U0001f9b6\U0001f3fb\n\U0001f9b6\U0001f3fc\n\U0001f9b6\U0001f3fd\n\U0001f9b6\U0001f3fe\n\U0001f9b6\U0001f3ff\n\U0001f9b8\U0001f3fb\n\U0001f9b8\U0001f3fc\n\U0001f9b8\U0001f3fd\n\U0001f9b8\U0001f3fe\n\U0001f9b8\U0001f3ff\n\U0001f9b9\U0001f3fb\n\U0001f9b9\U0001f3fc\n\U0001f9b9\U0001f3fd\n\U0001f9b9\U0001f3fe\n\U0001f9b9\U0001f3ff\n\U0001f9bb\U0001f3fb\n\U0001f9bb\U0001f3fc\n\U0001f9bb\U0001f3fd\n\U0001f9bb\U0001f3fe\n\U0001f9bb\U0001f3ff\n\U0001f9cd\U0001f3fb\n\U0001f9cd\U0001f3fc\n\U0001f9cd\U0001f3fd\n\U0001f9cd\U0001f3fe\n\U0001f9cd\U0001f3ff\n\U0001f9ce\U0001f3fb\n\U0001f9ce\U0001f3fc\n\U0001f9ce\U0001f3fd\n\U0001f9ce\U0001f3fe\n\U0001f9ce\U0001f3ff\n\U0001f9cf\U0001f3fb\n\U0001f9cf\U0001f3fc\n\U0001f9cf\U0001f3fd\n\U0001f9cf\U0001f3fe\n\U0001f9cf\U0001f3ff\n\U0001f9d1\U0001f3fb\n\U0001f9d1\U0001f3fc\n\U0001f9d1\U0001f3fd\n\U0001f9d1\U0001f3fe\n\U0001f9d1\U0001f3ff\n\U0001f9d2\U0001f3fb\n\U0001f9d2\U0001f3fc\n\U0001f9d2\U0001f3fd\n\U0001f9d2\U0001f3fe\n\U0001f9d2\U0001f3ff\n\U0001f9d3\U0001f3fb\n\U0001f9d3\U0001f3fc\n\U0001f9d3\U0001f3fd\n\U0001f9d3\U0001f3fe\n\U0001f9d3\U0001f3ff\n\U0001f9d4\U0001f3fb\n\U0001f9d4\U0001f3fc\n\U0001f9d4\U0001f3fd\n\U0001f9d4\U0001f3fe\n\U0001f9d4\U0001f3ff\n\U0001f9d5\U0001f3fb\n\U0001f9d5\U0001f3fc\n\U0001f9d5\U0001f3fd\n\U0001f9d5\U0001f3fe\n\U0001f9d5\U0001f3ff\n\U0001f9d6\U0001f3fb\n\U0001f9d6\U0001f3fc\n\U0001f9d6\U0001f3fd\n\U0001f9d6\U0001f3fe\n\U0001f9d6\U0001f3ff\n\U0001f9d7\U0001f3fb\n\U0001f9d7\U0001f3fc\n\U0001f9d7\U0001f3fd\n\U0001f9d7\U0001f3fe\n\U0001f9d7\U0001f3ff\n\U0001f9d8\U0001f3fb\n\U0001f9d8\U0001f3fc\n\U0001f9d8\U0001f3fd\n\U0001f9d8\U0001f3fe\n\U0001f9d8\U0001f3ff\n\U0001f9d9\U0001f3fb\n\U0001f9d9\U0001f3fc\n\U0001f9d9\U0001f3fd\n\U0001f9d9\U0001f3fe\n\U0001f9d9\U0001f3ff\n\U0001f9da\U0001f3fb\n\U0001f9da\U0001f3fc\n\U0001f9da\U0001f3fd\n\U0001f9da\U0001f3fe\n\U0001f9da\U0001f3ff\n\U0001f9db\U0001f3fb\n\U0001f9db\U0001f3fc\n\U0001f9db\U0001f3fd\n\U0001f9db\U0001f3fe\n\U0001f9db\U0001f3ff\n\U0001f9dc\U0001f3fb\n\U0001f9dc\U0001f3fc\n\U0001f9dc\U0001f3fd\n\U0001f9dc\U0001f3fe\n\U0001f9dc\U0001f3ff\n\U0001f9dd\U0001f3fb\n\U0001f9dd\U0001f3fc\n\U0001f9dd\U0001f3fd\n\U0001f9dd\U0001f3fe\n\U0001f9dd\U0001f3ff\n\U0001fac3\U0001f3fb\n\U0001fac3\U0001f3fc\n\U0001fac3\U0001f3fd\n\U0001fac3\U0001f3fe\n\U0001fac3\U0001f3ff\n\U0001fac4\U0001f3fb\n\U0001fac4\U0001f3fc\n\U0001fac4\U0001f3fd\n\U0001fac4\U0001f3fe\n\U0001fac4\U0001f3ff\n\U0001fac5\U0001f3fb\n\U0001fac5\U0001f3fc\n\U0001fac5\U0001f3fd\n\U0001fac5\U0001f3fe\n\U0001fac5\U0001f3ff\n\U0001faf0\U0001f3fb\n\U0001faf0\U0001f3fc\n\U0001faf0\U0001f3fd\n\U0001faf0\U0001f3fe\n\U0001faf0\U0001f3ff\n\U0001faf1\U0001f3fb\n\U0001faf1\U0001f3fc\n\U0001faf1\U0001f3fd\n\U0001faf1\U0001f3fe\n\U0001faf1\U0001f3ff\n\U0001faf2\U0001f3fb\n\U0001faf2\U0001f3fc\n\U0001faf2\U0001f3fd\n\U0001faf2\U0001f3fe\n\U0001faf2\U0001f3ff\n\U0001faf3\U0001f3fb\n\U0001faf3\U0001f3fc\n\U0001faf3\U0001f3fd\n\U0001faf3\U0001f3fe\n\U0001faf3\U0001f3ff\n\U0001faf4\U0001f3fb\n\U0001faf4\U0001f3fc\n\U0001faf4\U0001f3fd\n\U0001faf4\U0001f3fe\n\U0001faf4\U0001f3ff\n\U0001faf5\U0001f3fb\n\U0001faf5\U0001f3fc\n\U0001faf5\U0001f3fd\n\U0001faf5\U0001f3fe\n\U0001faf5\U0001f3ff\n\U0001faf6\U0001f3fb\n\U0001faf6\U0001f3fc\n\U0001faf6\U0001f3fd\n\U0001faf6\U0001f3fe\n\U0001faf6\U0001f3ff\n\U0001faf7\U0001f3fb\n\U0001faf7\U0001f3fc\n\U0001faf7\U0001f3fd\n\U0001faf7\U0001f3fe\n\U0001faf7\U0001f3ff\n\U0001faf8\U0001f3fb\n\U0001faf8\U0001f3fc\n\U0001faf8\U0001f3fd\n\U0001faf8\U0001f3fe\n\U0001faf8\U0001f3ff"
+var charsEmojiKeycapSequence = []ast.Range{}
 
-const sequencesRGIEmojiTagSequence = "\U0001f3f4\U000e0067\U000e0062\U000e0065\U000e006e\U000e0067\U000e007f\n\U0001f3f4\U000e0067\U000e0062\U000e0073\U000e0063\U000e0074\U000e007f\n\U0001f3f4\U000e0067\U000e0062\U000e0077\U000e006c\U000e0073\U000e007f"
+var stringsEmojiKeycapSequence = []rune{
+	0x23, 0xfe0f, 0x20e3, 0, // keycap: \x{23}
+	0x2a, 0xfe0f, 0x20e3, 0, // keycap: *
+	0x30, 0xfe0f, 0x20e3, 0, // keycap: 0
+	0x31, 0xfe0f, 0x20e3, 0, // keycap: 1
+	0x32, 0xfe0f, 0x20e3, 0, // keycap: 2
+	0x33, 0xfe0f, 0x20e3, 0, // keycap: 3
+	0x34, 0xfe0f, 0x20e3, 0, // keycap: 4
+	0x35, 0xfe0f, 0x20e3, 0, // keycap: 5
+	0x36, 0xfe0f, 0x20e3, 0, // keycap: 6
+	0x37, 0xfe0f, 0x20e3, 0, // keycap: 7
+	0x38, 0xfe0f, 0x20e3, 0, // keycap: 8
+	0x39, 0xfe0f, 0x20e3, 0, // keycap: 9
+}
 
-const sequencesRGIEmojiZWJSequence = "\U0001f468\u200d\u2764\ufe0f\u200d\U0001f468\n\U0001f468\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\n\U0001f468\u200d\U0001f466\n\U0001f468\u200d\U0001f466\u200d\U0001f466\n\U0001f468\u200d\U0001f467\n\U0001f468\u200d\U0001f467\u200d\U0001f466\n\U0001f468\u200d\U0001f467\u200d\U0001f467\n\U0001f468\u200d\U0001f468\u200d\U0001f466\n\U0001f468\u200d\U0001f468\u200d\U0001f466\u200d\U0001f466\n\U0001f468\u200d\U0001f468\u200d\U0001f467\n\U0001f468\u200d\U0001f468\u200d\U0001f467\u200d\U0001f466\n\U0001f468\u200d\U0001f468\u200d\U0001f467\u200d\U0001f467\n\U0001f468\u200d\U0001f469\u200d\U0001f466\n\U0001f468\u200d\U0001f469\u200d\U0001f466\u200d\U0001f466\n\U0001f468\u200d\U0001f469\u200d\U0001f467\n\U0001f468\u200d\U0001f469\u200d\U0001f467\u200d\U0001f466\n\U0001f468\u200d\U0001f469\u200d\U0001f467\u200d\U0001f467\n\U0001f468\U0001f3fb\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3fb\n\U0001f468\U0001f3fb\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3fc\n\U0001f468\U0001f3fb\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3fd\n\U0001f468\U0001f3fb\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3fe\n\U0001f468\U0001f3fb\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3ff\n\U0001f468\U0001f3fb\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3fb\n\U0001f468\U0001f3fb\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3fc\n\U0001f468\U0001f3fb\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3fd\n\U0001f468\U0001f3fb\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3fe\n\U0001f468\U0001f3fb\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3ff\n\U0001f468\U0001f3fb\u200d\U0001f91d\u200d\U0001f468\U0001f3fc\n\U0001f468\U0001f3fb\u200d\U0001f91d\u200d\U0001f468\U0001f3fd\n\U0001f468\U0001f3fb\u200d\U0001f91d\u200d\U0001f468\U0001f3fe\n\U0001f468\U0001f3fb\u200d\U0001f91d\u200d\U0001f468\U0001f3ff\n\U0001f468\U0001f3fc\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3fb\n\U0001f468\U0001f3fc\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3fc\n\U0001f468\U0001f3fc\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3fd\n\U0001f468\U0001f3fc\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3fe\n\U0001f468\U0001f3fc\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3ff\n\U0001f468\U0001f3fc\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3fb\n\U0001f468\U0001f3fc\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3fc\n\U0001f468\U0001f3fc\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3fd\n\U0001f468\U0001f3fc\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3fe\n\U0001f468\U0001f3fc\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3ff\n\U0001f468\U0001f3fc\u200d\U0001f91d\u200d\U0001f468\U0001f3fb\n\U0001f468\U0001f3fc\u200d\U0001f91d\u200d\U0001f468\U0001f3fd\n\U0001f468\U0001f3fc\u200d\U0001f91d\u200d\U0001f468\U0001f3fe\n\U0001f468\U0001f3fc\u200d\U0001f91d\u200d\U0001f468\U0001f3ff\n\U0001f468\U0001f3fd\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3fb\n\U0001f468\U0001f3fd\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3fc\n\U0001f468\U0001f3fd\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3fd\n\U0001f468\U0001f3fd\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3fe\n\U0001f468\U0001f3fd\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3ff\n\U0001f468\U0001f3fd\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3fb\n\U0001f468\U0001f3fd\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3fc\n\U0001f468\U0001f3fd\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3fd\n\U0001f468\U0001f3fd\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3fe\n\U0001f468\U0001f3fd\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3ff\n\U0001f468\U0001f3fd\u200d\U0001f91d\u200d\U0001f468\U0001f3fb\n\U0001f468\U0001f3fd\u200d\U0001f91d\u200d\U0001f468\U0001f3fc\n\U0001f468\U0001f3fd\u200d\U0001f91d\u200d\U0001f468\U0001f3fe\n\U0001f468\U0001f3fd\u200d\U0001f91d\u200d\U0001f468\U0001f3ff\n\U0001f468\U0001f3fe\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3fb\n\U0001f468\U0001f3fe\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3fc\n\U0001f468\U0001f3fe\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3fd\n\U0001f468\U0001f3fe\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3fe\n\U0001f468\U0001f3fe\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3ff\n\U0001f468\U0001f3fe\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3fb\n\U0001f468\U0001f3fe\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3fc\n\U0001f468\U0001f3fe\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3fd\n\U0001f468\U0001f3fe\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3fe\n\U0001f468\U0001f3fe\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3ff\n\U0001f468\U0001f3fe\u200d\U0001f91d\u200d\U0001f468\U0001f3fb\n\U0001f468\U0001f3fe\u200d\U0001f91d\u200d\U0001f468\U0001f3fc\n\U0001f468\U0001f3fe\u200d\U0001f91d\u200d\U0001f468\U0001f3fd\n\U0001f468\U0001f3fe\u200d\U0001f91d\u200d\U0001f468\U0001f3ff\n\U0001f468\U0001f3ff\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3fb\n\U0001f468\U0001f3ff\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3fc\n\U0001f468\U0001f3ff\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3fd\n\U0001f468\U0001f3ff\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3fe\n\U0001f468\U0001f3ff\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3ff\n\U0001f468\U0001f3ff\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3fb\n\U0001f468\U0001f3ff\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3fc\n\U0001f468\U0001f3ff\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3fd\n\U0001f468\U0001f3ff\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3fe\n\U0001f468\U0001f3ff\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3ff\n\U0001f468\U0001f3ff\u200d\U0001f91d\u200d\U0001f468\U0001f3fb\n\U0001f468\U0001f3ff\u200d\U0001f91d\u200d\U0001f468\U0001f3fc\n\U0001f468\U0001f3ff\u200d\U0001f91d\u200d\U0001f468\U0001f3fd\n\U0001f468\U0001f3ff\u200d\U0001f91d\u200d\U0001f468\U0001f3fe\n\U0001f469\u200d\u2764\ufe0f\u200d\U0001f468\n\U0001f469\u200d\u2764\ufe0f\u200d\U0001f469\n\U0001f469\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\n\U0001f469\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f469\n\U0001f469\u200d\U0001f466\n\U0001f469\u200d\U0001f466\u200d\U0001f466\n\U0001f469\u200d\U0001f467\n\U0001f469\u200d\U0001f467\u200d\U0001f466\n\U0001f469\u200d\U0001f467\u200d\U0001f467\n\U0001f469\u200d\U0001f469\u200d\U0001f466\n\U0001f469\u200d\U0001f469\u200d\U0001f466\u200d\U0001f466\n\U0001f469\u200d\U0001f469\u200d\U0001f467\n\U0001f469\u200d\U0001f469\u200d\U0001f467\u200d\U0001f466\n\U0001f469\u200d\U0001f469\u200d\U0001f467\u200d\U0001f467\n\U0001f469\U0001f3fb\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3fb\n\U0001f469\U0001f3fb\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3fc\n\U0001f469\U0001f3fb\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3fd\n\U0001f469\U0001f3fb\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3fe\n\U0001f469\U0001f3fb\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3ff\n\U0001f469\U0001f3fb\u200d\u2764\ufe0f\u200d\U0001f469\U0001f3fb\n\U0001f469\U0001f3fb\u200d\u2764\ufe0f\u200d\U0001f469\U0001f3fc\n\U0001f469\U0001f3fb\u200d\u2764\ufe0f\u200d\U0001f469\U0001f3fd\n\U0001f469\U0001f3fb\u200d\u2764\ufe0f\u200d\U0001f469\U0001f3fe\n\U0001f469\U0001f3fb\u200d\u2764\ufe0f\u200d\U0001f469\U0001f3ff\n\U0001f469\U0001f3fb\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3fb\n\U0001f469\U0001f3fb\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3fc\n\U0001f469\U0001f3fb\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3fd\n\U0001f469\U0001f3fb\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3fe\n\U0001f469\U0001f3fb\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3ff\n\U0001f469\U0001f3fb\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f469\U0001f3fb\n\U0001f469\U0001f3fb\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f469\U0001f3fc\n\U0001f469\U0001f3fb\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f469\U0001f3fd\n\U0001f469\U0001f3fb\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f469\U0001f3fe\n\U0001f469\U0001f3fb\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f469\U0001f3ff\n\U0001f469\U0001f3fb\u200d\U0001f91d\u200d\U0001f468\U0001f3fc\n\U0001f469\U0001f3fb\u200d\U0001f91d\u200d\U0001f468\U0001f3fd\n\U0001f469\U0001f3fb\u200d\U0001f91d\u200d\U0001f468\U0001f3fe\n\U0001f469\U0001f3fb\u200d\U0001f91d\u200d\U0001f468\U0001f3ff\n\U0001f469\U0001f3fb\u200d\U0001f91d\u200d\U0001f469\U0001f3fc\n\U0001f469\U0001f3fb\u200d\U0001f91d\u200d\U0001f469\U0001f3fd\n\U0001f469\U0001f3fb\u200d\U0001f91d\u200d\U0001f469\U0001f3fe\n\U0001f469\U0001f3fb\u200d\U0001f91d\u200d\U0001f469\U0001f3ff\n\U0001f469\U0001f3fc\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3fb\n\U0001f469\U0001f3fc\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3fc\n\U0001f469\U0001f3fc\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3fd\n\U0001f469\U0001f3fc\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3fe\n\U0001f469\U0001f3fc\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3ff\n\U0001f469\U0001f3fc\u200d\u2764\ufe0f\u200d\U0001f469\U0001f3fb\n\U0001f469\U0001f3fc\u200d\u2764\ufe0f\u200d\U0001f469\U0001f3fc\n\U0001f469\U0001f3fc\u200d\u2764\ufe0f\u200d\U0001f469\U0001f3fd\n\U0001f469\U0001f3fc\u200d\u2764\ufe0f\u200d\U0001f469\U0001f3fe\n\U0001f469\U0001f3fc\u200d\u2764\ufe0f\u200d\U0001f469\U0001f3ff\n\U0001f469\U0001f3fc\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3fb\n\U0001f469\U0001f3fc\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3fc\n\U0001f469\U0001f3fc\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3fd\n\U0001f469\U0001f3fc\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3fe\n\U0001f469\U0001f3fc\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3ff\n\U0001f469\U0001f3fc\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f469\U0001f3fb\n\U0001f469\U0001f3fc\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f469\U0001f3fc\n\U0001f469\U0001f3fc\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f469\U0001f3fd\n\U0001f469\U0001f3fc\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f469\U0001f3fe\n\U0001f469\U0001f3fc\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f469\U0001f3ff\n\U0001f469\U0001f3fc\u200d\U0001f91d\u200d\U0001f468\U0001f3fb\n\U0001f469\U0001f3fc\u200d\U0001f91d\u200d\U0001f468\U0001f3fd\n\U0001f469\U0001f3fc\u200d\U0001f91d\u200d\U0001f468\U0001f3fe\n\U0001f469\U0001f3fc\u200d\U0001f91d\u200d\U0001f468\U0001f3ff\n\U0001f469\U0001f3fc\u200d\U0001f91d\u200d\U0001f469\U0001f3fb\n\U0001f469\U0001f3fc\u200d\U0001f91d\u200d\U0001f469\U0001f3fd\n\U0001f469\U0001f3fc\u200d\U0001f91d\u200d\U0001f469\U0001f3fe\n\U0001f469\U0001f3fc\u200d\U0001f91d\u200d\U0001f469\U0001f3ff\n\U0001f469\U0001f3fd\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3fb\n\U0001f469\U0001f3fd\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3fc\n\U0001f469\U0001f3fd\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3fd\n\U0001f469\U0001f3fd\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3fe\n\U0001f469\U0001f3fd\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3ff\n\U0001f469\U0001f3fd\u200d\u2764\ufe0f\u200d\U0001f469\U0001f3fb\n\U0001f469\U0001f3fd\u200d\u2764\ufe0f\u200d\U0001f469\U0001f3fc\n\U0001f469\U0001f3fd\u200d\u2764\ufe0f\u200d\U0001f469\U0001f3fd\n\U0001f469\U0001f3fd\u200d\u2764\ufe0f\u200d\U0001f469\U0001f3fe\n\U0001f469\U0001f3fd\u200d\u2764\ufe0f\u200d\U0001f469\U0001f3ff\n\U0001f469\U0001f3fd\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3fb\n\U0001f469\U0001f3fd\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3fc\n\U0001f469\U0001f3fd\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3fd\n\U0001f469\U0001f3fd\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3fe\n\U0001f469\U0001f3fd\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3ff\n\U0001f469\U0001f3fd\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f469\U0001f3fb\n\U0001f469\U0001f3fd\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f469\U0001f3fc\n\U0001f469\U0001f3fd\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f469\U0001f3fd\n\U0001f469\U0001f3fd\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f469\U0001f3fe\n\U0001f469\U0001f3fd\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f469\U0001f3ff\n\U0001f469\U0001f3fd\u200d\U0001f91d\u200d\U0001f468\U0001f3fb\n\U0001f469\U0001f3fd\u200d\U0001f91d\u200d\U0001f468\U0001f3fc\n\U0001f469\U0001f3fd\u200d\U0001f91d\u200d\U0001f468\U0001f3fe\n\U0001f469\U0001f3fd\u200d\U0001f91d\u200d\U0001f468\U0001f3ff\n\U0001f469\U0001f3fd\u200d\U0001f91d\u200d\U0001f469\U0001f3fb\n\U0001f469\U0001f3fd\u200d\U0001f91d\u200d\U0001f469\U0001f3fc\n\U0001f469\U0001f3fd\u200d\U0001f91d\u200d\U0001f469\U0001f3fe\n\U0001f469\U0001f3fd\u200d\U0001f91d\u200d\U0001f469\U0001f3ff\n\U0001f469\U0001f3fe\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3fb\n\U0001f469\U0001f3fe\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3fc\n\U0001f469\U0001f3fe\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3fd\n\U0001f469\U0001f3fe\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3fe\n\U0001f469\U0001f3fe\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3ff\n\U0001f469\U0001f3fe\u200d\u2764\ufe0f\u200d\U0001f469\U0001f3fb\n\U0001f469\U0001f3fe\u200d\u2764\ufe0f\u200d\U0001f469\U0001f3fc\n\U0001f469\U0001f3fe\u200d\u2764\ufe0f\u200d\U0001f469\U0001f3fd\n\U0001f469\U0001f3fe\u200d\u2764\ufe0f\u200d\U0001f469\U0001f3fe\n\U0001f469\U0001f3fe\u200d\u2764\ufe0f\u200d\U0001f469\U0001f3ff\n\U0001f469\U0001f3fe\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3fb\n\U0001f469\U0001f3fe\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3fc\n\U0001f469\U0001f3fe\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3fd\n\U0001f469\U0001f3fe\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3fe\n\U0001f469\U0001f3fe\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3ff\n\U0001f469\U0001f3fe\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f469\U0001f3fb\n\U0001f469\U0001f3fe\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f469\U0001f3fc\n\U0001f469\U0001f3fe\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f469\U0001f3fd\n\U0001f469\U0001f3fe\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f469\U0001f3fe\n\U0001f469\U0001f3fe\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f469\U0001f3ff\n\U0001f469\U0001f3fe\u200d\U0001f91d\u200d\U0001f468\U0001f3fb\n\U0001f469\U0001f3fe\u200d\U0001f91d\u200d\U0001f468\U0001f3fc\n\U0001f469\U0001f3fe\u200d\U0001f91d\u200d\U0001f468\U0001f3fd\n\U0001f469\U0001f3fe\u200d\U0001f91d\u200d\U0001f468\U0001f3ff\n\U0001f469\U0001f3fe\u200d\U0001f91d\u200d\U0001f469\U0001f3fb\n\U0001f469\U0001f3fe\u200d\U0001f91d\u200d\U0001f469\U0001f3fc\n\U0001f469\U0001f3fe\u200d\U0001f91d\u200d\U0001f469\U0001f3fd\n\U0001f469\U0001f3fe\u200d\U0001f91d\u200d\U0001f469\U0001f3ff\n\U0001f469\U0001f3ff\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3fb\n\U0001f469\U0001f3ff\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3fc\n\U0001f469\U0001f3ff\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3fd\n\U0001f469\U0001f3ff\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3fe\n\U0001f469\U0001f3ff\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3ff\n\U0001f469\U0001f3ff\u200d\u2764\ufe0f\u200d\U0001f469\U0001f3fb\n\U0001f469\U0001f3ff\u200d\u2764\ufe0f\u200d\U0001f469\U0001f3fc\n\U0001f469\U0001f3ff\u200d\u2764\ufe0f\u200d\U0001f469\U0001f3fd\n\U0001f469\U0001f3ff\u200d\u2764\ufe0f\u200d\U0001f469\U0001f3fe\n\U0001f469\U0001f3ff\u200d\u2764\ufe0f\u200d\U0001f469\U0001f3ff\n\U0001f469\U0001f3ff\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3fb\n\U0001f469\U0001f3ff\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3fc\n\U0001f469\U0001f3ff\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3fd\n\U0001f469\U0001f3ff\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3fe\n\U0001f469\U0001f3ff\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f468\U0001f3ff\n\U0001f469\U0001f3ff\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f469\U0001f3fb\n\U0001f469\U0001f3ff\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f469\U0001f3fc\n\U0001f469\U0001f3ff\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f469\U0001f3fd\n\U0001f469\U0001f3ff\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f469\U0001f3fe\n\U0001f469\U0001f3ff\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f469\U0001f3ff\n\U0001f469\U0001f3ff\u200d\U0001f91d\u200d\U0001f468\U0001f3fb\n\U0001f469\U0001f3ff\u200d\U0001f91d\u200d\U0001f468\U0001f3fc\n\U0001f469\U0001f3ff\u200d\U0001f91d\u200d\U0001f468\U0001f3fd\n\U0001f469\U0001f3ff\u200d\U0001f91d\u200d\U0001f468\U0001f3fe\n\U0001f469\U0001f3ff\u200d\U0001f91d\u200d\U0001f469\U0001f3fb\n\U0001f469\U0001f3ff\u200d\U0001f91d\u200d\U0001f469\U0001f3fc\n\U0001f469\U0001f3ff\u200d\U0001f91d\u200d\U0001f469\U0001f3fd\n\U0001f469\U0001f3ff\u200d\U0001f91d\u200d\U0001f469\U0001f3fe\n\U0001f9d1\u200d\U0001f91d\u200d\U0001f9d1\n\U0001f9d1\U0001f3fb\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f9d1\U0001f3fc\n\U0001f9d1\U0001f3fb\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f9d1\U0001f3fd\n\U0001f9d1\U0001f3fb\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f9d1\U0001f3fe\n\U0001f9d1\U0001f3fb\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f9d1\U0001f3ff\n\U0001f9d1\U0001f3fb\u200d\u2764\ufe0f\u200d\U0001f9d1\U0001f3fc\n\U0001f9d1\U0001f3fb\u200d\u2764\ufe0f\u200d\U0001f9d1\U0001f3fd\n\U0001f9d1\U0001f3fb\u200d\u2764\ufe0f\u200d\U0001f9d1\U0001f3fe\n\U0001f9d1\U0001f3fb\u200d\u2764\ufe0f\u200d\U0001f9d1\U0001f3ff\n\U0001f9d1\U0001f3fb\u200d\U0001f384\n\U0001f9d1\U0001f3fb\u200d\U0001f91d\u200d\U0001f9d1\U0001f3fb\n\U0001f9d1\U0001f3fb\u200d\U0001f91d\u200d\U0001f9d1\U0001f3fc\n\U0001f9d1\U0001f3fb\u200d\U0001f91d\u200d\U0001f9d1\U0001f3fd\n\U0001f9d1\U0001f3fb\u200d\U0001f91d\u200d\U0001f9d1\U0001f3fe\n\U0001f9d1\U0001f3fb\u200d\U0001f91d\u200d\U0001f9d1\U0001f3ff\n\U0001f9d1\U0001f3fc\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f9d1\U0001f3fb\n\U0001f9d1\U0001f3fc\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f9d1\U0001f3fd\n\U0001f9d1\U0001f3fc\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f9d1\U0001f3fe\n\U0001f9d1\U0001f3fc\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f9d1\U0001f3ff\n\U0001f9d1\U0001f3fc\u200d\u2764\ufe0f\u200d\U0001f9d1\U0001f3fb\n\U0001f9d1\U0001f3fc\u200d\u2764\ufe0f\u200d\U0001f9d1\U0001f3fd\n\U0001f9d1\U0001f3fc\u200d\u2764\ufe0f\u200d\U0001f9d1\U0001f3fe\n\U0001f9d1\U0001f3fc\u200d\u2764\ufe0f\u200d\U0001f9d1\U0001f3ff\n\U0001f9d1\U0001f3fc\u200d\U0001f384\n\U0001f9d1\U0001f3fc\u200d\U0001f91d\u200d\U0001f9d1\U0001f3fb\n\U0001f9d1\U0001f3fc\u200d\U0001f91d\u200d\U0001f9d1\U0001f3fc\n\U0001f9d1\U0001f3fc\u200d\U0001f91d\u200d\U0001f9d1\U0001f3fd\n\U0001f9d1\U0001f3fc\u200d\U0001f91d\u200d\U0001f9d1\U0001f3fe\n\U0001f9d1\U0001f3fc\u200d\U0001f91d\u200d\U0001f9d1\U0001f3ff\n\U0001f9d1\U0001f3fd\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f9d1\U0001f3fb\n\U0001f9d1\U0001f3fd\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f9d1\U0001f3fc\n\U0001f9d1\U0001f3fd\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f9d1\U0001f3fe\n\U0001f9d1\U0001f3fd\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f9d1\U0001f3ff\n\U0001f9d1\U0001f3fd\u200d\u2764\ufe0f\u200d\U0001f9d1\U0001f3fb\n\U0001f9d1\U0001f3fd\u200d\u2764\ufe0f\u200d\U0001f9d1\U0001f3fc\n\U0001f9d1\U0001f3fd\u200d\u2764\ufe0f\u200d\U0001f9d1\U0001f3fe\n\U0001f9d1\U0001f3fd\u200d\u2764\ufe0f\u200d\U0001f9d1\U0001f3ff\n\U0001f9d1\U0001f3fd\u200d\U0001f384\n\U0001f9d1\U0001f3fd\u200d\U0001f91d\u200d\U0001f9d1\U0001f3fb\n\U0001f9d1\U0001f3fd\u200d\U0001f91d\u200d\U0001f9d1\U0001f3fc\n\U0001f9d1\U0001f3fd\u200d\U0001f91d\u200d\U0001f9d1\U0001f3fd\n\U0001f9d1\U0001f3fd\u200d\U0001f91d\u200d\U0001f9d1\U0001f3fe\n\U0001f9d1\U0001f3fd\u200d\U0001f91d\u200d\U0001f9d1\U0001f3ff\n\U0001f9d1\U0001f3fe\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f9d1\U0001f3fb\n\U0001f9d1\U0001f3fe\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f9d1\U0001f3fc\n\U0001f9d1\U0001f3fe\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f9d1\U0001f3fd\n\U0001f9d1\U0001f3fe\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f9d1\U0001f3ff\n\U0001f9d1\U0001f3fe\u200d\u2764\ufe0f\u200d\U0001f9d1\U0001f3fb\n\U0001f9d1\U0001f3fe\u200d\u2764\ufe0f\u200d\U0001f9d1\U0001f3fc\n\U0001f9d1\U0001f3fe\u200d\u2764\ufe0f\u200d\U0001f9d1\U0001f3fd\n\U0001f9d1\U0001f3fe\u200d\u2764\ufe0f\u200d\U0001f9d1\U0001f3ff\n\U0001f9d1\U0001f3fe\u200d\U0001f384\n\U0001f9d1\U0001f3fe\u200d\U0001f91d\u200d\U0001f9d1\U0001f3fb\n\U0001f9d1\U0001f3fe\u200d\U0001f91d\u200d\U0001f9d1\U0001f3fc\n\U0001f9d1\U0001f3fe\u200d\U0001f91d\u200d\U0001f9d1\U0001f3fd\n\U0001f9d1\U0001f3fe\u200d\U0001f91d\u200d\U0001f9d1\U0001f3fe\n\U0001f9d1\U0001f3fe\u200d\U0001f91d\u200d\U0001f9d1\U0001f3ff\n\U0001f9d1\U0001f3ff\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f9d1\U0001f3fb\n\U0001f9d1\U0001f3ff\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f9d1\U0001f3fc\n\U0001f9d1\U0001f3ff\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f9d1\U0001f3fd\n\U0001f9d1\U0001f3ff\u200d\u2764\ufe0f\u200d\U0001f48b\u200d\U0001f9d1\U0001f3fe\n\U0001f9d1\U0001f3ff\u200d\u2764\ufe0f\u200d\U0001f9d1\U0001f3fb\n\U0001f9d1\U0001f3ff\u200d\u2764\ufe0f\u200d\U0001f9d1\U0001f3fc\n\U0001f9d1\U0001f3ff\u200d\u2764\ufe0f\u200d\U0001f9d1\U0001f3fd\n\U0001f9d1\U0001f3ff\u200d\u2764\ufe0f\u200d\U0001f9d1\U0001f3fe\n\U0001f9d1\U0001f3ff\u200d\U0001f384\n\U0001f9d1\U0001f3ff\u200d\U0001f91d\u200d\U0001f9d1\U0001f3fb\n\U0001f9d1\U0001f3ff\u200d\U0001f91d\u200d\U0001f9d1\U0001f3fc\n\U0001f9d1\U0001f3ff\u200d\U0001f91d\u200d\U0001f9d1\U0001f3fd\n\U0001f9d1\U0001f3ff\u200d\U0001f91d\u200d\U0001f9d1\U0001f3fe\n\U0001f9d1\U0001f3ff\u200d\U0001f91d\u200d\U0001f9d1\U0001f3ff\n\U0001faf1\U0001f3fb\u200d\U0001faf2\U0001f3fc\n\U0001faf1\U0001f3fb\u200d\U0001faf2\U0001f3fd\n\U0001faf1\U0001f3fb\u200d\U0001faf2\U0001f3fe\n\U0001faf1\U0001f3fb\u200d\U0001faf2\U0001f3ff\n\U0001faf1\U0001f3fc\u200d\U0001faf2\U0001f3fb\n\U0001faf1\U0001f3fc\u200d\U0001faf2\U0001f3fd\n\U0001faf1\U0001f3fc\u200d\U0001faf2\U0001f3fe\n\U0001faf1\U0001f3fc\u200d\U0001faf2\U0001f3ff\n\U0001faf1\U0001f3fd\u200d\U0001faf2\U0001f3fb\n\U0001faf1\U0001f3fd\u200d\U0001faf2\U0001f3fc\n\U0001faf1\U0001f3fd\u200d\U0001faf2\U0001f3fe\n\U0001faf1\U0001f3fd\u200d\U0001faf2\U0001f3ff\n\U0001faf1\U0001f3fe\u200d\U0001faf2\U0001f3fb\n\U0001faf1\U0001f3fe\u200d\U0001faf2\U0001f3fc\n\U0001faf1\U0001f3fe\u200d\U0001faf2\U0001f3fd\n\U0001faf1\U0001f3fe\u200d\U0001faf2\U0001f3ff\n\U0001faf1\U0001f3ff\u200d\U0001faf2\U0001f3fb\n\U0001faf1\U0001f3ff\u200d\U0001faf2\U0001f3fc\n\U0001faf1\U0001f3ff\u200d\U0001faf2\U0001f3fd\n\U0001faf1\U0001f3ff\u200d\U0001faf2\U0001f3fe\n\U0001f468\u200d\u2695\ufe0f\n\U0001f468\u200d\u2696\ufe0f\n\U0001f468\u200d\u2708\ufe0f\n\U0001f468\u200d\U0001f33e\n\U0001f468\u200d\U0001f373\n\U0001f468\u200d\U0001f37c\n\U0001f468\u200d\U0001f393\n\U0001f468\u200d\U0001f3a4\n\U0001f468\u200d\U0001f3a8\n\U0001f468\u200d\U0001f3eb\n\U0001f468\u200d\U0001f3ed\n\U0001f468\u200d\U0001f4bb\n\U0001f468\u200d\U0001f4bc\n\U0001f468\u200d\U0001f527\n\U0001f468\u200d\U0001f52c\n\U0001f468\u200d\U0001f680\n\U0001f468\u200d\U0001f692\n\U0001f468\u200d\U0001f9af\n\U0001f468\u200d\U0001f9bc\n\U0001f468\u200d\U0001f9bd\n\U0001f468\U0001f3fb\u200d\u2695\ufe0f\n\U0001f468\U0001f3fb\u200d\u2696\ufe0f\n\U0001f468\U0001f3fb\u200d\u2708\ufe0f\n\U0001f468\U0001f3fb\u200d\U0001f33e\n\U0001f468\U0001f3fb\u200d\U0001f373\n\U0001f468\U0001f3fb\u200d\U0001f37c\n\U0001f468\U0001f3fb\u200d\U0001f393\n\U0001f468\U0001f3fb\u200d\U0001f3a4\n\U0001f468\U0001f3fb\u200d\U0001f3a8\n\U0001f468\U0001f3fb\u200d\U0001f3eb\n\U0001f468\U0001f3fb\u200d\U0001f3ed\n\U0001f468\U0001f3fb\u200d\U0001f4bb\n\U0001f468\U0001f3fb\u200d\U0001f4bc\n\U0001f468\U0001f3fb\u200d\U0001f527\n\U0001f468\U0001f3fb\u200d\U0001f52c\n\U0001f468\U0001f3fb\u200d\U0001f680\n\U0001f468\U0001f3fb\u200d\U0001f692\n\U0001f468\U0001f3fb\u200d\U0001f9af\n\U0001f468\U0001f3fb\u200d\U0001f9bc\n\U0001f468\U0001f3fb\u200d\U0001f9bd\n\U0001f468\U0001f3fc\u200d\u2695\ufe0f\n\U0001f468\U0001f3fc\u200d\u2696\ufe0f\n\U0001f468\U0001f3fc\u200d\u2708\ufe0f\n\U0001f468\U0001f3fc\u200d\U0001f33e\n\U0001f468\U0001f3fc\u200d\U0001f373\n\U0001f468\U0001f3fc\u200d\U0001f37c\n\U0001f468\U0001f3fc\u200d\U0001f393\n\U0001f468\U0001f3fc\u200d\U0001f3a4\n\U0001f468\U0001f3fc\u200d\U0001f3a8\n\U0001f468\U0001f3fc\u200d\U0001f3eb\n\U0001f468\U0001f3fc\u200d\U0001f3ed\n\U0001f468\U0001f3fc\u200d\U0001f4bb\n\U0001f468\U0001f3fc\u200d\U0001f4bc\n\U0001f468\U0001f3fc\u200d\U0001f527\n\U0001f468\U0001f3fc\u200d\U0001f52c\n\U0001f468\U0001f3fc\u200d\U0001f680\n\U0001f468\U0001f3fc\u200d\U0001f692\n\U0001f468\U0001f3fc\u200d\U0001f9af\n\U0001f468\U0001f3fc\u200d\U0001f9bc\n\U0001f468\U0001f3fc\u200d\U0001f9bd\n\U0001f468\U0001f3fd\u200d\u2695\ufe0f\n\U0001f468\U0001f3fd\u200d\u2696\ufe0f\n\U0001f468\U0001f3fd\u200d\u2708\ufe0f\n\U0001f468\U0001f3fd\u200d\U0001f33e\n\U0001f468\U0001f3fd\u200d\U0001f373\n\U0001f468\U0001f3fd\u200d\U0001f37c\n\U0001f468\U0001f3fd\u200d\U0001f393\n\U0001f468\U0001f3fd\u200d\U0001f3a4\n\U0001f468\U0001f3fd\u200d\U0001f3a8\n\U0001f468\U0001f3fd\u200d\U0001f3eb\n\U0001f468\U0001f3fd\u200d\U0001f3ed\n\U0001f468\U0001f3fd\u200d\U0001f4bb\n\U0001f468\U0001f3fd\u200d\U0001f4bc\n\U0001f468\U0001f3fd\u200d\U0001f527\n\U0001f468\U0001f3fd\u200d\U0001f52c\n\U0001f468\U0001f3fd\u200d\U0001f680\n\U0001f468\U0001f3fd\u200d\U0001f692\n\U0001f468\U0001f3fd\u200d\U0001f9af\n\U0001f468\U0001f3fd\u200d\U0001f9bc\n\U0001f468\U0001f3fd\u200d\U0001f9bd\n\U0001f468\U0001f3fe\u200d\u2695\ufe0f\n\U0001f468\U0001f3fe\u200d\u2696\ufe0f\n\U0001f468\U0001f3fe\u200d\u2708\ufe0f\n\U0001f468\U0001f3fe\u200d\U0001f33e\n\U0001f468\U0001f3fe\u200d\U0001f373\n\U0001f468\U0001f3fe\u200d\U0001f37c\n\U0001f468\U0001f3fe\u200d\U0001f393\n\U0001f468\U0001f3fe\u200d\U0001f3a4\n\U0001f468\U0001f3fe\u200d\U0001f3a8\n\U0001f468\U0001f3fe\u200d\U0001f3eb\n\U0001f468\U0001f3fe\u200d\U0001f3ed\n\U0001f468\U0001f3fe\u200d\U0001f4bb\n\U0001f468\U0001f3fe\u200d\U0001f4bc\n\U0001f468\U0001f3fe\u200d\U0001f527\n\U0001f468\U0001f3fe\u200d\U0001f52c\n\U0001f468\U0001f3fe\u200d\U0001f680\n\U0001f468\U0001f3fe\u200d\U0001f692\n\U0001f468\U0001f3fe\u200d\U0001f9af\n\U0001f468\U0001f3fe\u200d\U0001f9bc\n\U0001f468\U0001f3fe\u200d\U0001f9bd\n\U0001f468\U0001f3ff\u200d\u2695\ufe0f\n\U0001f468\U0001f3ff\u200d\u2696\ufe0f\n\U0001f468\U0001f3ff\u200d\u2708\ufe0f\n\U0001f468\U0001f3ff\u200d\U0001f33e\n\U0001f468\U0001f3ff\u200d\U0001f373\n\U0001f468\U0001f3ff\u200d\U0001f37c\n\U0001f468\U0001f3ff\u200d\U0001f393\n\U0001f468\U0001f3ff\u200d\U0001f3a4\n\U0001f468\U0001f3ff\u200d\U0001f3a8\n\U0001f468\U0001f3ff\u200d\U0001f3eb\n\U0001f468\U0001f3ff\u200d\U0001f3ed\n\U0001f468\U0001f3ff\u200d\U0001f4bb\n\U0001f468\U0001f3ff\u200d\U0001f4bc\n\U0001f468\U0001f3ff\u200d\U0001f527\n\U0001f468\U0001f3ff\u200d\U0001f52c\n\U0001f468\U0001f3ff\u200d\U0001f680\n\U0001f468\U0001f3ff\u200d\U0001f692\n\U0001f468\U0001f3ff\u200d\U0001f9af\n\U0001f468\U0001f3ff\u200d\U0001f9bc\n\U0001f468\U0001f3ff\u200d\U0001f9bd\n\U0001f469\u200d\u2695\ufe0f\n\U0001f469\u200d\u2696\ufe0f\n\U0001f469\u200d\u2708\ufe0f\n\U0001f469\u200d\U0001f33e\n\U0001f469\u200d\U0001f373\n\U0001f469\u200d\U0001f37c\n\U0001f469\u200d\U0001f393\n\U0001f469\u200d\U0001f3a4\n\U0001f469\u200d\U0001f3a8\n\U0001f469\u200d\U0001f3eb\n\U0001f469\u200d\U0001f3ed\n\U0001f469\u200d\U0001f4bb\n\U0001f469\u200d\U0001f4bc\n\U0001f469\u200d\U0001f527\n\U0001f469\u200d\U0001f52c\n\U0001f469\u200d\U0001f680\n\U0001f469\u200d\U0001f692\n\U0001f469\u200d\U0001f9af\n\U0001f469\u200d\U0001f9bc\n\U0001f469\u200d\U0001f9bd\n\U0001f469\U0001f3fb\u200d\u2695\ufe0f\n\U0001f469\U0001f3fb\u200d\u2696\ufe0f\n\U0001f469\U0001f3fb\u200d\u2708\ufe0f\n\U0001f469\U0001f3fb\u200d\U0001f33e\n\U0001f469\U0001f3fb\u200d\U0001f373\n\U0001f469\U0001f3fb\u200d\U0001f37c\n\U0001f469\U0001f3fb\u200d\U0001f393\n\U0001f469\U0001f3fb\u200d\U0001f3a4\n\U0001f469\U0001f3fb\u200d\U0001f3a8\n\U0001f469\U0001f3fb\u200d\U0001f3eb\n\U0001f469\U0001f3fb\u200d\U0001f3ed\n\U0001f469\U0001f3fb\u200d\U0001f4bb\n\U0001f469\U0001f3fb\u200d\U0001f4bc\n\U0001f469\U0001f3fb\u200d\U0001f527\n\U0001f469\U0001f3fb\u200d\U0001f52c\n\U0001f469\U0001f3fb\u200d\U0001f680\n\U0001f469\U0001f3fb\u200d\U0001f692\n\U0001f469\U0001f3fb\u200d\U0001f9af\n\U0001f469\U0001f3fb\u200d\U0001f9bc\n\U0001f469\U0001f3fb\u200d\U0001f9bd\n\U0001f469\U0001f3fc\u200d\u2695\ufe0f\n\U0001f469\U0001f3fc\u200d\u2696\ufe0f\n\U0001f469\U0001f3fc\u200d\u2708\ufe0f\n\U0001f469\U0001f3fc\u200d\U0001f33e\n\U0001f469\U0001f3fc\u200d\U0001f373\n\U0001f469\U0001f3fc\u200d\U0001f37c\n\U0001f469\U0001f3fc\u200d\U0001f393\n\U0001f469\U0001f3fc\u200d\U0001f3a4\n\U0001f469\U0001f3fc\u200d\U0001f3a8\n\U0001f469\U0001f3fc\u200d\U0001f3eb\n\U0001f469\U0001f3fc\u200d\U0001f3ed\n\U0001f469\U0001f3fc\u200d\U0001f4bb\n\U0001f469\U0001f3fc\u200d\U0001f4bc\n\U0001f469\U0001f3fc\u200d\U0001f527\n\U0001f469\U0001f3fc\u200d\U0001f52c\n\U0001f469\U0001f3fc\u200d\U0001f680\n\U0001f469\U0001f3fc\u200d\U0001f692\n\U0001f469\U0001f3fc\u200d\U0001f9af\n\U0001f469\U0001f3fc\u200d\U0001f9bc\n\U0001f469\U0001f3fc\u200d\U0001f9bd\n\U0001f469\U0001f3fd\u200d\u2695\ufe0f\n\U0001f469\U0001f3fd\u200d\u2696\ufe0f\n\U0001f469\U0001f3fd\u200d\u2708\ufe0f\n\U0001f469\U0001f3fd\u200d\U0001f33e\n\U0001f469\U0001f3fd\u200d\U0001f373\n\U0001f469\U0001f3fd\u200d\U0001f37c\n\U0001f469\U0001f3fd\u200d\U0001f393\n\U0001f469\U0001f3fd\u200d\U0001f3a4\n\U0001f469\U0001f3fd\u200d\U0001f3a8\n\U0001f469\U0001f3fd\u200d\U0001f3eb\n\U0001f469\U0001f3fd\u200d\U0001f3ed\n\U0001f469\U0001f3fd\u200d\U0001f4bb\n\U0001f469\U0001f3fd\u200d\U0001f4bc\n\U0001f469\U0001f3fd\u200d\U0001f527\n\U0001f469\U0001f3fd\u200d\U0001f52c\n\U0001f469\U0001f3fd\u200d\U0001f680\n\U0001f469\U0001f3fd\u200d\U0001f692\n\U0001f469\U0001f3fd\u200d\U0001f9af\n\U0001f469\U0001f3fd\u200d\U0001f9bc\n\U0001f469\U0001f3fd\u200d\U0001f9bd\n\U0001f469\U0001f3fe\u200d\u2695\ufe0f\n\U0001f469\U0001f3fe\u200d\u2696\ufe0f\n\U0001f469\U0001f3fe\u200d\u2708\ufe0f\n\U0001f469\U0001f3fe\u200d\U0001f33e\n\U0001f469\U0001f3fe\u200d\U0001f373\n\U0001f469\U0001f3fe\u200d\U0001f37c\n\U0001f469\U0001f3fe\u200d\U0001f393\n\U0001f469\U0001f3fe\u200d\U0001f3a4\n\U0001f469\U0001f3fe\u200d\U0001f3a8\n\U0001f469\U0001f3fe\u200d\U0001f3eb\n\U0001f469\U0001f3fe\u200d\U0001f3ed\n\U0001f469\U0001f3fe\u200d\U0001f4bb\n\U0001f469\U0001f3fe\u200d\U0001f4bc\n\U0001f469\U0001f3fe\u200d\U0001f527\n\U0001f469\U0001f3fe\u200d\U0001f52c\n\U0001f469\U0001f3fe\u200d\U0001f680\n\U0001f469\U0001f3fe\u200d\U0001f692\n\U0001f469\U0001f3fe\u200d\U0001f9af\n\U0001f469\U0001f3fe\u200d\U0001f9bc\n\U0001f469\U0001f3fe\u200d\U0001f9bd\n\U0001f469\U0001f3ff\u200d\u2695\ufe0f\n\U0001f469\U0001f3ff\u200d\u2696\ufe0f\n\U0001f469\U0001f3ff\u200d\u2708\ufe0f\n\U0001f469\U0001f3ff\u200d\U0001f33e\n\U0001f469\U0001f3ff\u200d\U0001f373\n\U0001f469\U0001f3ff\u200d\U0001f37c\n\U0001f469\U0001f3ff\u200d\U0001f393\n\U0001f469\U0001f3ff\u200d\U0001f3a4\n\U0001f469\U0001f3ff\u200d\U0001f3a8\n\U0001f469\U0001f3ff\u200d\U0001f3eb\n\U0001f469\U0001f3ff\u200d\U0001f3ed\n\U0001f469\U0001f3ff\u200d\U0001f4bb\n\U0001f469\U0001f3ff\u200d\U0001f4bc\n\U0001f469\U0001f3ff\u200d\U0001f527\n\U0001f469\U0001f3ff\u200d\U0001f52c\n\U0001f469\U0001f3ff\u200d\U0001f680\n\U0001f469\U0001f3ff\u200d\U0001f692\n\U0001f469\U0001f3ff\u200d\U0001f9af\n\U0001f469\U0001f3ff\u200d\U0001f9bc\n\U0001f469\U0001f3ff\u200d\U0001f9bd\n\U0001f9d1\u200d\u2695\ufe0f\n\U0001f9d1\u200d\u2696\ufe0f\n\U0001f9d1\u200d\u2708\ufe0f\n\U0001f9d1\u200d\U0001f33e\n\U0001f9d1\u200d\U0001f373\n\U0001f9d1\u200d\U0001f37c\n\U0001f9d1\u200d\U0001f393\n\U0001f9d1\u200d\U0001f3a4\n\U0001f9d1\u200d\U0001f3a8\n\U0001f9d1\u200d\U0001f3eb\n\U0001f9d1\u200d\U0001f3ed\n\U0001f9d1\u200d\U0001f4bb\n\U0001f9d1\u200d\U0001f4bc\n\U0001f9d1\u200d\U0001f527\n\U0001f9d1\u200d\U0001f52c\n\U0001f9d1\u200d\U0001f680\n\U0001f9d1\u200d\U0001f692\n\U0001f9d1\u200d\U0001f9af\n\U0001f9d1\u200d\U0001f9bc\n\U0001f9d1\u200d\U0001f9bd\n\U0001f9d1\U0001f3fb\u200d\u2695\ufe0f\n\U0001f9d1\U0001f3fb\u200d\u2696\ufe0f\n\U0001f9d1\U0001f3fb\u200d\u2708\ufe0f\n\U0001f9d1\U0001f3fb\u200d\U0001f33e\n\U0001f9d1\U0001f3fb\u200d\U0001f373\n\U0001f9d1\U0001f3fb\u200d\U0001f37c\n\U0001f9d1\U0001f3fb\u200d\U0001f393\n\U0001f9d1\U0001f3fb\u200d\U0001f3a4\n\U0001f9d1\U0001f3fb\u200d\U0001f3a8\n\U0001f9d1\U0001f3fb\u200d\U0001f3eb\n\U0001f9d1\U0001f3fb\u200d\U0001f3ed\n\U0001f9d1\U0001f3fb\u200d\U0001f4bb\n\U0001f9d1\U0001f3fb\u200d\U0001f4bc\n\U0001f9d1\U0001f3fb\u200d\U0001f527\n\U0001f9d1\U0001f3fb\u200d\U0001f52c\n\U0001f9d1\U0001f3fb\u200d\U0001f680\n\U0001f9d1\U0001f3fb\u200d\U0001f692\n\U0001f9d1\U0001f3fb\u200d\U0001f9af\n\U0001f9d1\U0001f3fb\u200d\U0001f9bc\n\U0001f9d1\U0001f3fb\u200d\U0001f9bd\n\U0001f9d1\U0001f3fc\u200d\u2695\ufe0f\n\U0001f9d1\U0001f3fc\u200d\u2696\ufe0f\n\U0001f9d1\U0001f3fc\u200d\u2708\ufe0f\n\U0001f9d1\U0001f3fc\u200d\U0001f33e\n\U0001f9d1\U0001f3fc\u200d\U0001f373\n\U0001f9d1\U0001f3fc\u200d\U0001f37c\n\U0001f9d1\U0001f3fc\u200d\U0001f393\n\U0001f9d1\U0001f3fc\u200d\U0001f3a4\n\U0001f9d1\U0001f3fc\u200d\U0001f3a8\n\U0001f9d1\U0001f3fc\u200d\U0001f3eb\n\U0001f9d1\U0001f3fc\u200d\U0001f3ed\n\U0001f9d1\U0001f3fc\u200d\U0001f4bb\n\U0001f9d1\U0001f3fc\u200d\U0001f4bc\n\U0001f9d1\U0001f3fc\u200d\U0001f527\n\U0001f9d1\U0001f3fc\u200d\U0001f52c\n\U0001f9d1\U0001f3fc\u200d\U0001f680\n\U0001f9d1\U0001f3fc\u200d\U0001f692\n\U0001f9d1\U0001f3fc\u200d\U0001f9af\n\U0001f9d1\U0001f3fc\u200d\U0001f9bc\n\U0001f9d1\U0001f3fc\u200d\U0001f9bd\n\U0001f9d1\U0001f3fd\u200d\u2695\ufe0f\n\U0001f9d1\U0001f3fd\u200d\u2696\ufe0f\n\U0001f9d1\U0001f3fd\u200d\u2708\ufe0f\n\U0001f9d1\U0001f3fd\u200d\U0001f33e\n\U0001f9d1\U0001f3fd\u200d\U0001f373\n\U0001f9d1\U0001f3fd\u200d\U0001f37c\n\U0001f9d1\U0001f3fd\u200d\U0001f393\n\U0001f9d1\U0001f3fd\u200d\U0001f3a4\n\U0001f9d1\U0001f3fd\u200d\U0001f3a8\n\U0001f9d1\U0001f3fd\u200d\U0001f3eb\n\U0001f9d1\U0001f3fd\u200d\U0001f3ed\n\U0001f9d1\U0001f3fd\u200d\U0001f4bb\n\U0001f9d1\U0001f3fd\u200d\U0001f4bc\n\U0001f9d1\U0001f3fd\u200d\U0001f527\n\U0001f9d1\U0001f3fd\u200d\U0001f52c\n\U0001f9d1\U0001f3fd\u200d\U0001f680\n\U0001f9d1\U0001f3fd\u200d\U0001f692\n\U0001f9d1\U0001f3fd\u200d\U0001f9af\n\U0001f9d1\U0001f3fd\u200d\U0001f9bc\n\U0001f9d1\U0001f3fd\u200d\U0001f9bd\n\U0001f9d1\U0001f3fe\u200d\u2695\ufe0f\n\U0001f9d1\U0001f3fe\u200d\u2696\ufe0f\n\U0001f9d1\U0001f3fe\u200d\u2708\ufe0f\n\U0001f9d1\U0001f3fe\u200d\U0001f33e\n\U0001f9d1\U0001f3fe\u200d\U0001f373\n\U0001f9d1\U0001f3fe\u200d\U0001f37c\n\U0001f9d1\U0001f3fe\u200d\U0001f393\n\U0001f9d1\U0001f3fe\u200d\U0001f3a4\n\U0001f9d1\U0001f3fe\u200d\U0001f3a8\n\U0001f9d1\U0001f3fe\u200d\U0001f3eb\n\U0001f9d1\U0001f3fe\u200d\U0001f3ed\n\U0001f9d1\U0001f3fe\u200d\U0001f4bb\n\U0001f9d1\U0001f3fe\u200d\U0001f4bc\n\U0001f9d1\U0001f3fe\u200d\U0001f527\n\U0001f9d1\U0001f3fe\u200d\U0001f52c\n\U0001f9d1\U0001f3fe\u200d\U0001f680\n\U0001f9d1\U0001f3fe\u200d\U0001f692\n\U0001f9d1\U0001f3fe\u200d\U0001f9af\n\U0001f9d1\U0001f3fe\u200d\U0001f9bc\n\U0001f9d1\U0001f3fe\u200d\U0001f9bd\n\U0001f9d1\U0001f3ff\u200d\u2695\ufe0f\n\U0001f9d1\U0001f3ff\u200d\u2696\ufe0f\n\U0001f9d1\U0001f3ff\u200d\u2708\ufe0f\n\U0001f9d1\U0001f3ff\u200d\U0001f33e\n\U0001f9d1\U0001f3ff\u200d\U0001f373\n\U0001f9d1\U0001f3ff\u200d\U0001f37c\n\U0001f9d1\U0001f3ff\u200d\U0001f393\n\U0001f9d1\U0001f3ff\u200d\U0001f3a4\n\U0001f9d1\U0001f3ff\u200d\U0001f3a8\n\U0001f9d1\U0001f3ff\u200d\U0001f3eb\n\U0001f9d1\U0001f3ff\u200d\U0001f3ed\n\U0001f9d1\U0001f3ff\u200d\U0001f4bb\n\U0001f9d1\U0001f3ff\u200d\U0001f4bc\n\U0001f9d1\U0001f3ff\u200d\U0001f527\n\U0001f9d1\U0001f3ff\u200d\U0001f52c\n\U0001f9d1\U0001f3ff\u200d\U0001f680\n\U0001f9d1\U0001f3ff\u200d\U0001f692\n\U0001f9d1\U0001f3ff\u200d\U0001f9af\n\U0001f9d1\U0001f3ff\u200d\U0001f9bc\n\U0001f9d1\U0001f3ff\u200d\U0001f9bd\n\u26f9\U0001f3fb\u200d\u2640\ufe0f\n\u26f9\U0001f3fb\u200d\u2642\ufe0f\n\u26f9\U0001f3fc\u200d\u2640\ufe0f\n\u26f9\U0001f3fc\u200d\u2642\ufe0f\n\u26f9\U0001f3fd\u200d\u2640\ufe0f\n\u26f9\U0001f3fd\u200d\u2642\ufe0f\n\u26f9\U0001f3fe\u200d\u2640\ufe0f\n\u26f9\U0001f3fe\u200d\u2642\ufe0f\n\u26f9\U0001f3ff\u200d\u2640\ufe0f\n\u26f9\U0001f3ff\u200d\u2642\ufe0f\n\u26f9\ufe0f\u200d\u2640\ufe0f\n\u26f9\ufe0f\u200d\u2642\ufe0f\n\U0001f3c3\u200d\u2640\ufe0f\n\U0001f3c3\u200d\u2642\ufe0f\n\U0001f3c3\U0001f3fb\u200d\u2640\ufe0f\n\U0001f3c3\U0001f3fb\u200d\u2642\ufe0f\n\U0001f3c3\U0001f3fc\u200d\u2640\ufe0f\n\U0001f3c3\U0001f3fc\u200d\u2642\ufe0f\n\U0001f3c3\U0001f3fd\u200d\u2640\ufe0f\n\U0001f3c3\U0001f3fd\u200d\u2642\ufe0f\n\U0001f3c3\U0001f3fe\u200d\u2640\ufe0f\n\U0001f3c3\U0001f3fe\u200d\u2642\ufe0f\n\U0001f3c3\U0001f3ff\u200d\u2640\ufe0f\n\U0001f3c3\U0001f3ff\u200d\u2642\ufe0f\n\U0001f3c4\u200d\u2640\ufe0f\n\U0001f3c4\u200d\u2642\ufe0f\n\U0001f3c4\U0001f3fb\u200d\u2640\ufe0f\n\U0001f3c4\U0001f3fb\u200d\u2642\ufe0f\n\U0001f3c4\U0001f3fc\u200d\u2640\ufe0f\n\U0001f3c4\U0001f3fc\u200d\u2642\ufe0f\n\U0001f3c4\U0001f3fd\u200d\u2640\ufe0f\n\U0001f3c4\U0001f3fd\u200d\u2642\ufe0f\n\U0001f3c4\U0001f3fe\u200d\u2640\ufe0f\n\U0001f3c4\U0001f3fe\u200d\u2642\ufe0f\n\U0001f3c4\U0001f3ff\u200d\u2640\ufe0f\n\U0001f3c4\U0001f3ff\u200d\u2642\ufe0f\n\U0001f3ca\u200d\u2640\ufe0f\n\U0001f3ca\u200d\u2642\ufe0f\n\U0001f3ca\U0001f3fb\u200d\u2640\ufe0f\n\U0001f3ca\U0001f3fb\u200d\u2642\ufe0f\n\U0001f3ca\U0001f3fc\u200d\u2640\ufe0f\n\U0001f3ca\U0001f3fc\u200d\u2642\ufe0f\n\U0001f3ca\U0001f3fd\u200d\u2640\ufe0f\n\U0001f3ca\U0001f3fd\u200d\u2642\ufe0f\n\U0001f3ca\U0001f3fe\u200d\u2640\ufe0f\n\U0001f3ca\U0001f3fe\u200d\u2642\ufe0f\n\U0001f3ca\U0001f3ff\u200d\u2640\ufe0f\n\U0001f3ca\U0001f3ff\u200d\u2642\ufe0f\n\U0001f3cb\U0001f3fb\u200d\u2640\ufe0f\n\U0001f3cb\U0001f3fb\u200d\u2642\ufe0f\n\U0001f3cb\U0001f3fc\u200d\u2640\ufe0f\n\U0001f3cb\U0001f3fc\u200d\u2642\ufe0f\n\U0001f3cb\U0001f3fd\u200d\u2640\ufe0f\n\U0001f3cb\U0001f3fd\u200d\u2642\ufe0f\n\U0001f3cb\U0001f3fe\u200d\u2640\ufe0f\n\U0001f3cb\U0001f3fe\u200d\u2642\ufe0f\n\U0001f3cb\U0001f3ff\u200d\u2640\ufe0f\n\U0001f3cb\U0001f3ff\u200d\u2642\ufe0f\n\U0001f3cb\ufe0f\u200d\u2640\ufe0f\n\U0001f3cb\ufe0f\u200d\u2642\ufe0f\n\U0001f3cc\U0001f3fb\u200d\u2640\ufe0f\n\U0001f3cc\U0001f3fb\u200d\u2642\ufe0f\n\U0001f3cc\U0001f3fc\u200d\u2640\ufe0f\n\U0001f3cc\U0001f3fc\u200d\u2642\ufe0f\n\U0001f3cc\U0001f3fd\u200d\u2640\ufe0f\n\U0001f3cc\U0001f3fd\u200d\u2642\ufe0f\n\U0001f3cc\U0001f3fe\u200d\u2640\ufe0f\n\U0001f3cc\U0001f3fe\u200d\u2642\ufe0f\n\U0001f3cc\U0001f3ff\u200d\u2640\ufe0f\n\U0001f3cc\U0001f3ff\u200d\u2642\ufe0f\n\U0001f3cc\ufe0f\u200d\u2640\ufe0f\n\U0001f3cc\ufe0f\u200d\u2642\ufe0f\n\U0001f46e\u200d\u2640\ufe0f\n\U0001f46e\u200d\u2642\ufe0f\n\U0001f46e\U0001f3fb\u200d\u2640\ufe0f\n\U0001f46e\U0001f3fb\u200d\u2642\ufe0f\n\U0001f46e\U0001f3fc\u200d\u2640\ufe0f\n\U0001f46e\U0001f3fc\u200d\u2642\ufe0f\n\U0001f46e\U0001f3fd\u200d\u2640\ufe0f\n\U0001f46e\U0001f3fd\u200d\u2642\ufe0f\n\U0001f46e\U0001f3fe\u200d\u2640\ufe0f\n\U0001f46e\U0001f3fe\u200d\u2642\ufe0f\n\U0001f46e\U0001f3ff\u200d\u2640\ufe0f\n\U0001f46e\U0001f3ff\u200d\u2642\ufe0f\n\U0001f46f\u200d\u2640\ufe0f\n\U0001f46f\u200d\u2642\ufe0f\n\U0001f470\u200d\u2640\ufe0f\n\U0001f470\u200d\u2642\ufe0f\n\U0001f470\U0001f3fb\u200d\u2640\ufe0f\n\U0001f470\U0001f3fb\u200d\u2642\ufe0f\n\U0001f470\U0001f3fc\u200d\u2640\ufe0f\n\U0001f470\U0001f3fc\u200d\u2642\ufe0f\n\U0001f470\U0001f3fd\u200d\u2640\ufe0f\n\U0001f470\U0001f3fd\u200d\u2642\ufe0f\n\U0001f470\U0001f3fe\u200d\u2640\ufe0f\n\U0001f470\U0001f3fe\u200d\u2642\ufe0f\n\U0001f470\U0001f3ff\u200d\u2640\ufe0f\n\U0001f470\U0001f3ff\u200d\u2642\ufe0f\n\U0001f471\u200d\u2640\ufe0f\n\U0001f471\u200d\u2642\ufe0f\n\U0001f471\U0001f3fb\u200d\u2640\ufe0f\n\U0001f471\U0001f3fb\u200d\u2642\ufe0f\n\U0001f471\U0001f3fc\u200d\u2640\ufe0f\n\U0001f471\U0001f3fc\u200d\u2642\ufe0f\n\U0001f471\U0001f3fd\u200d\u2640\ufe0f\n\U0001f471\U0001f3fd\u200d\u2642\ufe0f\n\U0001f471\U0001f3fe\u200d\u2640\ufe0f\n\U0001f471\U0001f3fe\u200d\u2642\ufe0f\n\U0001f471\U0001f3ff\u200d\u2640\ufe0f\n\U0001f471\U0001f3ff\u200d\u2642\ufe0f\n\U0001f473\u200d\u2640\ufe0f\n\U0001f473\u200d\u2642\ufe0f\n\U0001f473\U0001f3fb\u200d\u2640\ufe0f\n\U0001f473\U0001f3fb\u200d\u2642\ufe0f\n\U0001f473\U0001f3fc\u200d\u2640\ufe0f\n\U0001f473\U0001f3fc\u200d\u2642\ufe0f\n\U0001f473\U0001f3fd\u200d\u2640\ufe0f\n\U0001f473\U0001f3fd\u200d\u2642\ufe0f\n\U0001f473\U0001f3fe\u200d\u2640\ufe0f\n\U0001f473\U0001f3fe\u200d\u2642\ufe0f\n\U0001f473\U0001f3ff\u200d\u2640\ufe0f\n\U0001f473\U0001f3ff\u200d\u2642\ufe0f\n\U0001f477\u200d\u2640\ufe0f\n\U0001f477\u200d\u2642\ufe0f\n\U0001f477\U0001f3fb\u200d\u2640\ufe0f\n\U0001f477\U0001f3fb\u200d\u2642\ufe0f\n\U0001f477\U0001f3fc\u200d\u2640\ufe0f\n\U0001f477\U0001f3fc\u200d\u2642\ufe0f\n\U0001f477\U0001f3fd\u200d\u2640\ufe0f\n\U0001f477\U0001f3fd\u200d\u2642\ufe0f\n\U0001f477\U0001f3fe\u200d\u2640\ufe0f\n\U0001f477\U0001f3fe\u200d\u2642\ufe0f\n\U0001f477\U0001f3ff\u200d\u2640\ufe0f\n\U0001f477\U0001f3ff\u200d\u2642\ufe0f\n\U0001f481\u200d\u2640\ufe0f\n\U0001f481\u200d\u2642\ufe0f\n\U0001f481\U0001f3fb\u200d\u2640\ufe0f\n\U0001f481\U0001f3fb\u200d\u2642\ufe0f\n\U0001f481\U0001f3fc\u200d\u2640\ufe0f\n\U0001f481\U0001f3fc\u200d\u2642\ufe0f\n\U0001f481\U0001f3fd\u200d\u2640\ufe0f\n\U0001f481\U0001f3fd\u200d\u2642\ufe0f\n\U0001f481\U0001f3fe\u200d\u2640\ufe0f\n\U0001f481\U0001f3fe\u200d\u2642\ufe0f\n\U0001f481\U0001f3ff\u200d\u2640\ufe0f\n\U0001f481\U0001f3ff\u200d\u2642\ufe0f\n\U0001f482\u200d\u2640\ufe0f\n\U0001f482\u200d\u2642\ufe0f\n\U0001f482\U0001f3fb\u200d\u2640\ufe0f\n\U0001f482\U0001f3fb\u200d\u2642\ufe0f\n\U0001f482\U0001f3fc\u200d\u2640\ufe0f\n\U0001f482\U0001f3fc\u200d\u2642\ufe0f\n\U0001f482\U0001f3fd\u200d\u2640\ufe0f\n\U0001f482\U0001f3fd\u200d\u2642\ufe0f\n\U0001f482\U0001f3fe\u200d\u2640\ufe0f\n\U0001f482\U0001f3fe\u200d\u2642\ufe0f\n\U0001f482\U0001f3ff\u200d\u2640\ufe0f\n\U0001f482\U0001f3ff\u200d\u2642\ufe0f\n\U0001f486\u200d\u2640\ufe0f\n\U0001f486\u200d\u2642\ufe0f\n\U0001f486\U0001f3fb\u200d\u2640\ufe0f\n\U0001f486\U0001f3fb\u200d\u2642\ufe0f\n\U0001f486\U0001f3fc\u200d\u2640\ufe0f\n\U0001f486\U0001f3fc\u200d\u2642\ufe0f\n\U0001f486\U0001f3fd\u200d\u2640\ufe0f\n\U0001f486\U0001f3fd\u200d\u2642\ufe0f\n\U0001f486\U0001f3fe\u200d\u2640\ufe0f\n\U0001f486\U0001f3fe\u200d\u2642\ufe0f\n\U0001f486\U0001f3ff\u200d\u2640\ufe0f\n\U0001f486\U0001f3ff\u200d\u2642\ufe0f\n\U0001f487\u200d\u2640\ufe0f\n\U0001f487\u200d\u2642\ufe0f\n\U0001f487\U0001f3fb\u200d\u2640\ufe0f\n\U0001f487\U0001f3fb\u200d\u2642\ufe0f\n\U0001f487\U0001f3fc\u200d\u2640\ufe0f\n\U0001f487\U0001f3fc\u200d\u2642\ufe0f\n\U0001f487\U0001f3fd\u200d\u2640\ufe0f\n\U0001f487\U0001f3fd\u200d\u2642\ufe0f\n\U0001f487\U0001f3fe\u200d\u2640\ufe0f\n\U0001f487\U0001f3fe\u200d\u2642\ufe0f\n\U0001f487\U0001f3ff\u200d\u2640\ufe0f\n\U0001f487\U0001f3ff\u200d\u2642\ufe0f\n\U0001f575\U0001f3fb\u200d\u2640\ufe0f\n\U0001f575\U0001f3fb\u200d\u2642\ufe0f\n\U0001f575\U0001f3fc\u200d\u2640\ufe0f\n\U0001f575\U0001f3fc\u200d\u2642\ufe0f\n\U0001f575\U0001f3fd\u200d\u2640\ufe0f\n\U0001f575\U0001f3fd\u200d\u2642\ufe0f\n\U0001f575\U0001f3fe\u200d\u2640\ufe0f\n\U0001f575\U0001f3fe\u200d\u2642\ufe0f\n\U0001f575\U0001f3ff\u200d\u2640\ufe0f\n\U0001f575\U0001f3ff\u200d\u2642\ufe0f\n\U0001f575\ufe0f\u200d\u2640\ufe0f\n\U0001f575\ufe0f\u200d\u2642\ufe0f\n\U0001f645\u200d\u2640\ufe0f\n\U0001f645\u200d\u2642\ufe0f\n\U0001f645\U0001f3fb\u200d\u2640\ufe0f\n\U0001f645\U0001f3fb\u200d\u2642\ufe0f\n\U0001f645\U0001f3fc\u200d\u2640\ufe0f\n\U0001f645\U0001f3fc\u200d\u2642\ufe0f\n\U0001f645\U0001f3fd\u200d\u2640\ufe0f\n\U0001f645\U0001f3fd\u200d\u2642\ufe0f\n\U0001f645\U0001f3fe\u200d\u2640\ufe0f\n\U0001f645\U0001f3fe\u200d\u2642\ufe0f\n\U0001f645\U0001f3ff\u200d\u2640\ufe0f\n\U0001f645\U0001f3ff\u200d\u2642\ufe0f\n\U0001f646\u200d\u2640\ufe0f\n\U0001f646\u200d\u2642\ufe0f\n\U0001f646\U0001f3fb\u200d\u2640\ufe0f\n\U0001f646\U0001f3fb\u200d\u2642\ufe0f\n\U0001f646\U0001f3fc\u200d\u2640\ufe0f\n\U0001f646\U0001f3fc\u200d\u2642\ufe0f\n\U0001f646\U0001f3fd\u200d\u2640\ufe0f\n\U0001f646\U0001f3fd\u200d\u2642\ufe0f\n\U0001f646\U0001f3fe\u200d\u2640\ufe0f\n\U0001f646\U0001f3fe\u200d\u2642\ufe0f\n\U0001f646\U0001f3ff\u200d\u2640\ufe0f\n\U0001f646\U0001f3ff\u200d\u2642\ufe0f\n\U0001f647\u200d\u2640\ufe0f\n\U0001f647\u200d\u2642\ufe0f\n\U0001f647\U0001f3fb\u200d\u2640\ufe0f\n\U0001f647\U0001f3fb\u200d\u2642\ufe0f\n\U0001f647\U0001f3fc\u200d\u2640\ufe0f\n\U0001f647\U0001f3fc\u200d\u2642\ufe0f\n\U0001f647\U0001f3fd\u200d\u2640\ufe0f\n\U0001f647\U0001f3fd\u200d\u2642\ufe0f\n\U0001f647\U0001f3fe\u200d\u2640\ufe0f\n\U0001f647\U0001f3fe\u200d\u2642\ufe0f\n\U0001f647\U0001f3ff\u200d\u2640\ufe0f\n\U0001f647\U0001f3ff\u200d\u2642\ufe0f\n\U0001f64b\u200d\u2640\ufe0f\n\U0001f64b\u200d\u2642\ufe0f\n\U0001f64b\U0001f3fb\u200d\u2640\ufe0f\n\U0001f64b\U0001f3fb\u200d\u2642\ufe0f\n\U0001f64b\U0001f3fc\u200d\u2640\ufe0f\n\U0001f64b\U0001f3fc\u200d\u2642\ufe0f\n\U0001f64b\U0001f3fd\u200d\u2640\ufe0f\n\U0001f64b\U0001f3fd\u200d\u2642\ufe0f\n\U0001f64b\U0001f3fe\u200d\u2640\ufe0f\n\U0001f64b\U0001f3fe\u200d\u2642\ufe0f\n\U0001f64b\U0001f3ff\u200d\u2640\ufe0f\n\U0001f64b\U0001f3ff\u200d\u2642\ufe0f\n\U0001f64d\u200d\u2640\ufe0f\n\U0001f64d\u200d\u2642\ufe0f\n\U0001f64d\U0001f3fb\u200d\u2640\ufe0f\n\U0001f64d\U0001f3fb\u200d\u2642\ufe0f\n\U0001f64d\U0001f3fc\u200d\u2640\ufe0f\n\U0001f64d\U0001f3fc\u200d\u2642\ufe0f\n\U0001f64d\U0001f3fd\u200d\u2640\ufe0f\n\U0001f64d\U0001f3fd\u200d\u2642\ufe0f\n\U0001f64d\U0001f3fe\u200d\u2640\ufe0f\n\U0001f64d\U0001f3fe\u200d\u2642\ufe0f\n\U0001f64d\U0001f3ff\u200d\u2640\ufe0f\n\U0001f64d\U0001f3ff\u200d\u2642\ufe0f\n\U0001f64e\u200d\u2640\ufe0f\n\U0001f64e\u200d\u2642\ufe0f\n\U0001f64e\U0001f3fb\u200d\u2640\ufe0f\n\U0001f64e\U0001f3fb\u200d\u2642\ufe0f\n\U0001f64e\U0001f3fc\u200d\u2640\ufe0f\n\U0001f64e\U0001f3fc\u200d\u2642\ufe0f\n\U0001f64e\U0001f3fd\u200d\u2640\ufe0f\n\U0001f64e\U0001f3fd\u200d\u2642\ufe0f\n\U0001f64e\U0001f3fe\u200d\u2640\ufe0f\n\U0001f64e\U0001f3fe\u200d\u2642\ufe0f\n\U0001f64e\U0001f3ff\u200d\u2640\ufe0f\n\U0001f64e\U0001f3ff\u200d\u2642\ufe0f\n\U0001f6a3\u200d\u2640\ufe0f\n\U0001f6a3\u200d\u2642\ufe0f\n\U0001f6a3\U0001f3fb\u200d\u2640\ufe0f\n\U0001f6a3\U0001f3fb\u200d\u2642\ufe0f\n\U0001f6a3\U0001f3fc\u200d\u2640\ufe0f\n\U0001f6a3\U0001f3fc\u200d\u2642\ufe0f\n\U0001f6a3\U0001f3fd\u200d\u2640\ufe0f\n\U0001f6a3\U0001f3fd\u200d\u2642\ufe0f\n\U0001f6a3\U0001f3fe\u200d\u2640\ufe0f\n\U0001f6a3\U0001f3fe\u200d\u2642\ufe0f\n\U0001f6a3\U0001f3ff\u200d\u2640\ufe0f\n\U0001f6a3\U0001f3ff\u200d\u2642\ufe0f\n\U0001f6b4\u200d\u2640\ufe0f\n\U0001f6b4\u200d\u2642\ufe0f\n\U0001f6b4\U0001f3fb\u200d\u2640\ufe0f\n\U0001f6b4\U0001f3fb\u200d\u2642\ufe0f\n\U0001f6b4\U0001f3fc\u200d\u2640\ufe0f\n\U0001f6b4\U0001f3fc\u200d\u2642\ufe0f\n\U0001f6b4\U0001f3fd\u200d\u2640\ufe0f\n\U0001f6b4\U0001f3fd\u200d\u2642\ufe0f\n\U0001f6b4\U0001f3fe\u200d\u2640\ufe0f\n\U0001f6b4\U0001f3fe\u200d\u2642\ufe0f\n\U0001f6b4\U0001f3ff\u200d\u2640\ufe0f\n\U0001f6b4\U0001f3ff\u200d\u2642\ufe0f\n\U0001f6b5\u200d\u2640\ufe0f\n\U0001f6b5\u200d\u2642\ufe0f\n\U0001f6b5\U0001f3fb\u200d\u2640\ufe0f\n\U0001f6b5\U0001f3fb\u200d\u2642\ufe0f\n\U0001f6b5\U0001f3fc\u200d\u2640\ufe0f\n\U0001f6b5\U0001f3fc\u200d\u2642\ufe0f\n\U0001f6b5\U0001f3fd\u200d\u2640\ufe0f\n\U0001f6b5\U0001f3fd\u200d\u2642\ufe0f\n\U0001f6b5\U0001f3fe\u200d\u2640\ufe0f\n\U0001f6b5\U0001f3fe\u200d\u2642\ufe0f\n\U0001f6b5\U0001f3ff\u200d\u2640\ufe0f\n\U0001f6b5\U0001f3ff\u200d\u2642\ufe0f\n\U0001f6b6\u200d\u2640\ufe0f\n\U0001f6b6\u200d\u2642\ufe0f\n\U0001f6b6\U0001f3fb\u200d\u2640\ufe0f\n\U0001f6b6\U0001f3fb\u200d\u2642\ufe0f\n\U0001f6b6\U0001f3fc\u200d\u2640\ufe0f\n\U0001f6b6\U0001f3fc\u200d\u2642\ufe0f\n\U0001f6b6\U0001f3fd\u200d\u2640\ufe0f\n\U0001f6b6\U0001f3fd\u200d\u2642\ufe0f\n\U0001f6b6\U0001f3fe\u200d\u2640\ufe0f\n\U0001f6b6\U0001f3fe\u200d\u2642\ufe0f\n\U0001f6b6\U0001f3ff\u200d\u2640\ufe0f\n\U0001f6b6\U0001f3ff\u200d\u2642\ufe0f\n\U0001f926\u200d\u2640\ufe0f\n\U0001f926\u200d\u2642\ufe0f\n\U0001f926\U0001f3fb\u200d\u2640\ufe0f\n\U0001f926\U0001f3fb\u200d\u2642\ufe0f\n\U0001f926\U0001f3fc\u200d\u2640\ufe0f\n\U0001f926\U0001f3fc\u200d\u2642\ufe0f\n\U0001f926\U0001f3fd\u200d\u2640\ufe0f\n\U0001f926\U0001f3fd\u200d\u2642\ufe0f\n\U0001f926\U0001f3fe\u200d\u2640\ufe0f\n\U0001f926\U0001f3fe\u200d\u2642\ufe0f\n\U0001f926\U0001f3ff\u200d\u2640\ufe0f\n\U0001f926\U0001f3ff\u200d\u2642\ufe0f\n\U0001f935\u200d\u2640\ufe0f\n\U0001f935\u200d\u2642\ufe0f\n\U0001f935\U0001f3fb\u200d\u2640\ufe0f\n\U0001f935\U0001f3fb\u200d\u2642\ufe0f\n\U0001f935\U0001f3fc\u200d\u2640\ufe0f\n\U0001f935\U0001f3fc\u200d\u2642\ufe0f\n\U0001f935\U0001f3fd\u200d\u2640\ufe0f\n\U0001f935\U0001f3fd\u200d\u2642\ufe0f\n\U0001f935\U0001f3fe\u200d\u2640\ufe0f\n\U0001f935\U0001f3fe\u200d\u2642\ufe0f\n\U0001f935\U0001f3ff\u200d\u2640\ufe0f\n\U0001f935\U0001f3ff\u200d\u2642\ufe0f\n\U0001f937\u200d\u2640\ufe0f\n\U0001f937\u200d\u2642\ufe0f\n\U0001f937\U0001f3fb\u200d\u2640\ufe0f\n\U0001f937\U0001f3fb\u200d\u2642\ufe0f\n\U0001f937\U0001f3fc\u200d\u2640\ufe0f\n\U0001f937\U0001f3fc\u200d\u2642\ufe0f\n\U0001f937\U0001f3fd\u200d\u2640\ufe0f\n\U0001f937\U0001f3fd\u200d\u2642\ufe0f\n\U0001f937\U0001f3fe\u200d\u2640\ufe0f\n\U0001f937\U0001f3fe\u200d\u2642\ufe0f\n\U0001f937\U0001f3ff\u200d\u2640\ufe0f\n\U0001f937\U0001f3ff\u200d\u2642\ufe0f\n\U0001f938\u200d\u2640\ufe0f\n\U0001f938\u200d\u2642\ufe0f\n\U0001f938\U0001f3fb\u200d\u2640\ufe0f\n\U0001f938\U0001f3fb\u200d\u2642\ufe0f\n\U0001f938\U0001f3fc\u200d\u2640\ufe0f\n\U0001f938\U0001f3fc\u200d\u2642\ufe0f\n\U0001f938\U0001f3fd\u200d\u2640\ufe0f\n\U0001f938\U0001f3fd\u200d\u2642\ufe0f\n\U0001f938\U0001f3fe\u200d\u2640\ufe0f\n\U0001f938\U0001f3fe\u200d\u2642\ufe0f\n\U0001f938\U0001f3ff\u200d\u2640\ufe0f\n\U0001f938\U0001f3ff\u200d\u2642\ufe0f\n\U0001f939\u200d\u2640\ufe0f\n\U0001f939\u200d\u2642\ufe0f\n\U0001f939\U0001f3fb\u200d\u2640\ufe0f\n\U0001f939\U0001f3fb\u200d\u2642\ufe0f\n\U0001f939\U0001f3fc\u200d\u2640\ufe0f\n\U0001f939\U0001f3fc\u200d\u2642\ufe0f\n\U0001f939\U0001f3fd\u200d\u2640\ufe0f\n\U0001f939\U0001f3fd\u200d\u2642\ufe0f\n\U0001f939\U0001f3fe\u200d\u2640\ufe0f\n\U0001f939\U0001f3fe\u200d\u2642\ufe0f\n\U0001f939\U0001f3ff\u200d\u2640\ufe0f\n\U0001f939\U0001f3ff\u200d\u2642\ufe0f\n\U0001f93c\u200d\u2640\ufe0f\n\U0001f93c\u200d\u2642\ufe0f\n\U0001f93d\u200d\u2640\ufe0f\n\U0001f93d\u200d\u2642\ufe0f\n\U0001f93d\U0001f3fb\u200d\u2640\ufe0f\n\U0001f93d\U0001f3fb\u200d\u2642\ufe0f\n\U0001f93d\U0001f3fc\u200d\u2640\ufe0f\n\U0001f93d\U0001f3fc\u200d\u2642\ufe0f\n\U0001f93d\U0001f3fd\u200d\u2640\ufe0f\n\U0001f93d\U0001f3fd\u200d\u2642\ufe0f\n\U0001f93d\U0001f3fe\u200d\u2640\ufe0f\n\U0001f93d\U0001f3fe\u200d\u2642\ufe0f\n\U0001f93d\U0001f3ff\u200d\u2640\ufe0f\n\U0001f93d\U0001f3ff\u200d\u2642\ufe0f\n\U0001f93e\u200d\u2640\ufe0f\n\U0001f93e\u200d\u2642\ufe0f\n\U0001f93e\U0001f3fb\u200d\u2640\ufe0f\n\U0001f93e\U0001f3fb\u200d\u2642\ufe0f\n\U0001f93e\U0001f3fc\u200d\u2640\ufe0f\n\U0001f93e\U0001f3fc\u200d\u2642\ufe0f\n\U0001f93e\U0001f3fd\u200d\u2640\ufe0f\n\U0001f93e\U0001f3fd\u200d\u2642\ufe0f\n\U0001f93e\U0001f3fe\u200d\u2640\ufe0f\n\U0001f93e\U0001f3fe\u200d\u2642\ufe0f\n\U0001f93e\U0001f3ff\u200d\u2640\ufe0f\n\U0001f93e\U0001f3ff\u200d\u2642\ufe0f\n\U0001f9b8\u200d\u2640\ufe0f\n\U0001f9b8\u200d\u2642\ufe0f\n\U0001f9b8\U0001f3fb\u200d\u2640\ufe0f\n\U0001f9b8\U0001f3fb\u200d\u2642\ufe0f\n\U0001f9b8\U0001f3fc\u200d\u2640\ufe0f\n\U0001f9b8\U0001f3fc\u200d\u2642\ufe0f\n\U0001f9b8\U0001f3fd\u200d\u2640\ufe0f\n\U0001f9b8\U0001f3fd\u200d\u2642\ufe0f\n\U0001f9b8\U0001f3fe\u200d\u2640\ufe0f\n\U0001f9b8\U0001f3fe\u200d\u2642\ufe0f\n\U0001f9b8\U0001f3ff\u200d\u2640\ufe0f\n\U0001f9b8\U0001f3ff\u200d\u2642\ufe0f\n\U0001f9b9\u200d\u2640\ufe0f\n\U0001f9b9\u200d\u2642\ufe0f\n\U0001f9b9\U0001f3fb\u200d\u2640\ufe0f\n\U0001f9b9\U0001f3fb\u200d\u2642\ufe0f\n\U0001f9b9\U0001f3fc\u200d\u2640\ufe0f\n\U0001f9b9\U0001f3fc\u200d\u2642\ufe0f\n\U0001f9b9\U0001f3fd\u200d\u2640\ufe0f\n\U0001f9b9\U0001f3fd\u200d\u2642\ufe0f\n\U0001f9b9\U0001f3fe\u200d\u2640\ufe0f\n\U0001f9b9\U0001f3fe\u200d\u2642\ufe0f\n\U0001f9b9\U0001f3ff\u200d\u2640\ufe0f\n\U0001f9b9\U0001f3ff\u200d\u2642\ufe0f\n\U0001f9cd\u200d\u2640\ufe0f\n\U0001f9cd\u200d\u2642\ufe0f\n\U0001f9cd\U0001f3fb\u200d\u2640\ufe0f\n\U0001f9cd\U0001f3fb\u200d\u2642\ufe0f\n\U0001f9cd\U0001f3fc\u200d\u2640\ufe0f\n\U0001f9cd\U0001f3fc\u200d\u2642\ufe0f\n\U0001f9cd\U0001f3fd\u200d\u2640\ufe0f\n\U0001f9cd\U0001f3fd\u200d\u2642\ufe0f\n\U0001f9cd\U0001f3fe\u200d\u2640\ufe0f\n\U0001f9cd\U0001f3fe\u200d\u2642\ufe0f\n\U0001f9cd\U0001f3ff\u200d\u2640\ufe0f\n\U0001f9cd\U0001f3ff\u200d\u2642\ufe0f\n\U0001f9ce\u200d\u2640\ufe0f\n\U0001f9ce\u200d\u2642\ufe0f\n\U0001f9ce\U0001f3fb\u200d\u2640\ufe0f\n\U0001f9ce\U0001f3fb\u200d\u2642\ufe0f\n\U0001f9ce\U0001f3fc\u200d\u2640\ufe0f\n\U0001f9ce\U0001f3fc\u200d\u2642\ufe0f\n\U0001f9ce\U0001f3fd\u200d\u2640\ufe0f\n\U0001f9ce\U0001f3fd\u200d\u2642\ufe0f\n\U0001f9ce\U0001f3fe\u200d\u2640\ufe0f\n\U0001f9ce\U0001f3fe\u200d\u2642\ufe0f\n\U0001f9ce\U0001f3ff\u200d\u2640\ufe0f\n\U0001f9ce\U0001f3ff\u200d\u2642\ufe0f\n\U0001f9cf\u200d\u2640\ufe0f\n\U0001f9cf\u200d\u2642\ufe0f\n\U0001f9cf\U0001f3fb\u200d\u2640\ufe0f\n\U0001f9cf\U0001f3fb\u200d\u2642\ufe0f\n\U0001f9cf\U0001f3fc\u200d\u2640\ufe0f\n\U0001f9cf\U0001f3fc\u200d\u2642\ufe0f\n\U0001f9cf\U0001f3fd\u200d\u2640\ufe0f\n\U0001f9cf\U0001f3fd\u200d\u2642\ufe0f\n\U0001f9cf\U0001f3fe\u200d\u2640\ufe0f\n\U0001f9cf\U0001f3fe\u200d\u2642\ufe0f\n\U0001f9cf\U0001f3ff\u200d\u2640\ufe0f\n\U0001f9cf\U0001f3ff\u200d\u2642\ufe0f\n\U0001f9d4\u200d\u2640\ufe0f\n\U0001f9d4\u200d\u2642\ufe0f\n\U0001f9d4\U0001f3fb\u200d\u2640\ufe0f\n\U0001f9d4\U0001f3fb\u200d\u2642\ufe0f\n\U0001f9d4\U0001f3fc\u200d\u2640\ufe0f\n\U0001f9d4\U0001f3fc\u200d\u2642\ufe0f\n\U0001f9d4\U0001f3fd\u200d\u2640\ufe0f\n\U0001f9d4\U0001f3fd\u200d\u2642\ufe0f\n\U0001f9d4\U0001f3fe\u200d\u2640\ufe0f\n\U0001f9d4\U0001f3fe\u200d\u2642\ufe0f\n\U0001f9d4\U0001f3ff\u200d\u2640\ufe0f\n\U0001f9d4\U0001f3ff\u200d\u2642\ufe0f\n\U0001f9d6\u200d\u2640\ufe0f\n\U0001f9d6\u200d\u2642\ufe0f\n\U0001f9d6\U0001f3fb\u200d\u2640\ufe0f\n\U0001f9d6\U0001f3fb\u200d\u2642\ufe0f\n\U0001f9d6\U0001f3fc\u200d\u2640\ufe0f\n\U0001f9d6\U0001f3fc\u200d\u2642\ufe0f\n\U0001f9d6\U0001f3fd\u200d\u2640\ufe0f\n\U0001f9d6\U0001f3fd\u200d\u2642\ufe0f\n\U0001f9d6\U0001f3fe\u200d\u2640\ufe0f\n\U0001f9d6\U0001f3fe\u200d\u2642\ufe0f\n\U0001f9d6\U0001f3ff\u200d\u2640\ufe0f\n\U0001f9d6\U0001f3ff\u200d\u2642\ufe0f\n\U0001f9d7\u200d\u2640\ufe0f\n\U0001f9d7\u200d\u2642\ufe0f\n\U0001f9d7\U0001f3fb\u200d\u2640\ufe0f\n\U0001f9d7\U0001f3fb\u200d\u2642\ufe0f\n\U0001f9d7\U0001f3fc\u200d\u2640\ufe0f\n\U0001f9d7\U0001f3fc\u200d\u2642\ufe0f\n\U0001f9d7\U0001f3fd\u200d\u2640\ufe0f\n\U0001f9d7\U0001f3fd\u200d\u2642\ufe0f\n\U0001f9d7\U0001f3fe\u200d\u2640\ufe0f\n\U0001f9d7\U0001f3fe\u200d\u2642\ufe0f\n\U0001f9d7\U0001f3ff\u200d\u2640\ufe0f\n\U0001f9d7\U0001f3ff\u200d\u2642\ufe0f\n\U0001f9d8\u200d\u2640\ufe0f\n\U0001f9d8\u200d\u2642\ufe0f\n\U0001f9d8\U0001f3fb\u200d\u2640\ufe0f\n\U0001f9d8\U0001f3fb\u200d\u2642\ufe0f\n\U0001f9d8\U0001f3fc\u200d\u2640\ufe0f\n\U0001f9d8\U0001f3fc\u200d\u2642\ufe0f\n\U0001f9d8\U0001f3fd\u200d\u2640\ufe0f\n\U0001f9d8\U0001f3fd\u200d\u2642\ufe0f\n\U0001f9d8\U0001f3fe\u200d\u2640\ufe0f\n\U0001f9d8\U0001f3fe\u200d\u2642\ufe0f\n\U0001f9d8\U0001f3ff\u200d\u2640\ufe0f\n\U0001f9d8\U0001f3ff\u200d\u2642\ufe0f\n\U0001f9d9\u200d\u2640\ufe0f\n\U0001f9d9\u200d\u2642\ufe0f\n\U0001f9d9\U0001f3fb\u200d\u2640\ufe0f\n\U0001f9d9\U0001f3fb\u200d\u2642\ufe0f\n\U0001f9d9\U0001f3fc\u200d\u2640\ufe0f\n\U0001f9d9\U0001f3fc\u200d\u2642\ufe0f\n\U0001f9d9\U0001f3fd\u200d\u2640\ufe0f\n\U0001f9d9\U0001f3fd\u200d\u2642\ufe0f\n\U0001f9d9\U0001f3fe\u200d\u2640\ufe0f\n\U0001f9d9\U0001f3fe\u200d\u2642\ufe0f\n\U0001f9d9\U0001f3ff\u200d\u2640\ufe0f\n\U0001f9d9\U0001f3ff\u200d\u2642\ufe0f\n\U0001f9da\u200d\u2640\ufe0f\n\U0001f9da\u200d\u2642\ufe0f\n\U0001f9da\U0001f3fb\u200d\u2640\ufe0f\n\U0001f9da\U0001f3fb\u200d\u2642\ufe0f\n\U0001f9da\U0001f3fc\u200d\u2640\ufe0f\n\U0001f9da\U0001f3fc\u200d\u2642\ufe0f\n\U0001f9da\U0001f3fd\u200d\u2640\ufe0f\n\U0001f9da\U0001f3fd\u200d\u2642\ufe0f\n\U0001f9da\U0001f3fe\u200d\u2640\ufe0f\n\U0001f9da\U0001f3fe\u200d\u2642\ufe0f\n\U0001f9da\U0001f3ff\u200d\u2640\ufe0f\n\U0001f9da\U0001f3ff\u200d\u2642\ufe0f\n\U0001f9db\u200d\u2640\ufe0f\n\U0001f9db\u200d\u2642\ufe0f\n\U0001f9db\U0001f3fb\u200d\u2640\ufe0f\n\U0001f9db\U0001f3fb\u200d\u2642\ufe0f\n\U0001f9db\U0001f3fc\u200d\u2640\ufe0f\n\U0001f9db\U0001f3fc\u200d\u2642\ufe0f\n\U0001f9db\U0001f3fd\u200d\u2640\ufe0f\n\U0001f9db\U0001f3fd\u200d\u2642\ufe0f\n\U0001f9db\U0001f3fe\u200d\u2640\ufe0f\n\U0001f9db\U0001f3fe\u200d\u2642\ufe0f\n\U0001f9db\U0001f3ff\u200d\u2640\ufe0f\n\U0001f9db\U0001f3ff\u200d\u2642\ufe0f\n\U0001f9dc\u200d\u2640\ufe0f\n\U0001f9dc\u200d\u2642\ufe0f\n\U0001f9dc\U0001f3fb\u200d\u2640\ufe0f\n\U0001f9dc\U0001f3fb\u200d\u2642\ufe0f\n\U0001f9dc\U0001f3fc\u200d\u2640\ufe0f\n\U0001f9dc\U0001f3fc\u200d\u2642\ufe0f\n\U0001f9dc\U0001f3fd\u200d\u2640\ufe0f\n\U0001f9dc\U0001f3fd\u200d\u2642\ufe0f\n\U0001f9dc\U0001f3fe\u200d\u2640\ufe0f\n\U0001f9dc\U0001f3fe\u200d\u2642\ufe0f\n\U0001f9dc\U0001f3ff\u200d\u2640\ufe0f\n\U0001f9dc\U0001f3ff\u200d\u2642\ufe0f\n\U0001f9dd\u200d\u2640\ufe0f\n\U0001f9dd\u200d\u2642\ufe0f\n\U0001f9dd\U0001f3fb\u200d\u2640\ufe0f\n\U0001f9dd\U0001f3fb\u200d\u2642\ufe0f\n\U0001f9dd\U0001f3fc\u200d\u2640\ufe0f\n\U0001f9dd\U0001f3fc\u200d\u2642\ufe0f\n\U0001f9dd\U0001f3fd\u200d\u2640\ufe0f\n\U0001f9dd\U0001f3fd\u200d\u2642\ufe0f\n\U0001f9dd\U0001f3fe\u200d\u2640\ufe0f\n\U0001f9dd\U0001f3fe\u200d\u2642\ufe0f\n\U0001f9dd\U0001f3ff\u200d\u2640\ufe0f\n\U0001f9dd\U0001f3ff\u200d\u2642\ufe0f\n\U0001f9de\u200d\u2640\ufe0f\n\U0001f9de\u200d\u2642\ufe0f\n\U0001f9df\u200d\u2640\ufe0f\n\U0001f9df\u200d\u2642\ufe0f\n\U0001f468\u200d\U0001f9b0\n\U0001f468\u200d\U0001f9b1\n\U0001f468\u200d\U0001f9b2\n\U0001f468\u200d\U0001f9b3\n\U0001f468\U0001f3fb\u200d\U0001f9b0\n\U0001f468\U0001f3fb\u200d\U0001f9b1\n\U0001f468\U0001f3fb\u200d\U0001f9b2\n\U0001f468\U0001f3fb\u200d\U0001f9b3\n\U0001f468\U0001f3fc\u200d\U0001f9b0\n\U0001f468\U0001f3fc\u200d\U0001f9b1\n\U0001f468\U0001f3fc\u200d\U0001f9b2\n\U0001f468\U0001f3fc\u200d\U0001f9b3\n\U0001f468\U0001f3fd\u200d\U0001f9b0\n\U0001f468\U0001f3fd\u200d\U0001f9b1\n\U0001f468\U0001f3fd\u200d\U0001f9b2\n\U0001f468\U0001f3fd\u200d\U0001f9b3\n\U0001f468\U0001f3fe\u200d\U0001f9b0\n\U0001f468\U0001f3fe\u200d\U0001f9b1\n\U0001f468\U0001f3fe\u200d\U0001f9b2\n\U0001f468\U0001f3fe\u200d\U0001f9b3\n\U0001f468\U0001f3ff\u200d\U0001f9b0\n\U0001f468\U0001f3ff\u200d\U0001f9b1\n\U0001f468\U0001f3ff\u200d\U0001f9b2\n\U0001f468\U0001f3ff\u200d\U0001f9b3\n\U0001f469\u200d\U0001f9b0\n\U0001f469\u200d\U0001f9b1\n\U0001f469\u200d\U0001f9b2\n\U0001f469\u200d\U0001f9b3\n\U0001f469\U0001f3fb\u200d\U0001f9b0\n\U0001f469\U0001f3fb\u200d\U0001f9b1\n\U0001f469\U0001f3fb\u200d\U0001f9b2\n\U0001f469\U0001f3fb\u200d\U0001f9b3\n\U0001f469\U0001f3fc\u200d\U0001f9b0\n\U0001f469\U0001f3fc\u200d\U0001f9b1\n\U0001f469\U0001f3fc\u200d\U0001f9b2\n\U0001f469\U0001f3fc\u200d\U0001f9b3\n\U0001f469\U0001f3fd\u200d\U0001f9b0\n\U0001f469\U0001f3fd\u200d\U0001f9b1\n\U0001f469\U0001f3fd\u200d\U0001f9b2\n\U0001f469\U0001f3fd\u200d\U0001f9b3\n\U0001f469\U0001f3fe\u200d\U0001f9b0\n\U0001f469\U0001f3fe\u200d\U0001f9b1\n\U0001f469\U0001f3fe\u200d\U0001f9b2\n\U0001f469\U0001f3fe\u200d\U0001f9b3\n\U0001f469\U0001f3ff\u200d\U0001f9b0\n\U0001f469\U0001f3ff\u200d\U0001f9b1\n\U0001f469\U0001f3ff\u200d\U0001f9b2\n\U0001f469\U0001f3ff\u200d\U0001f9b3\n\U0001f9d1\u200d\U0001f9b0\n\U0001f9d1\u200d\U0001f9b1\n\U0001f9d1\u200d\U0001f9b2\n\U0001f9d1\u200d\U0001f9b3\n\U0001f9d1\U0001f3fb\u200d\U0001f9b0\n\U0001f9d1\U0001f3fb\u200d\U0001f9b1\n\U0001f9d1\U0001f3fb\u200d\U0001f9b2\n\U0001f9d1\U0001f3fb\u200d\U0001f9b3\n\U0001f9d1\U0001f3fc\u200d\U0001f9b0\n\U0001f9d1\U0001f3fc\u200d\U0001f9b1\n\U0001f9d1\U0001f3fc\u200d\U0001f9b2\n\U0001f9d1\U0001f3fc\u200d\U0001f9b3\n\U0001f9d1\U0001f3fd\u200d\U0001f9b0\n\U0001f9d1\U0001f3fd\u200d\U0001f9b1\n\U0001f9d1\U0001f3fd\u200d\U0001f9b2\n\U0001f9d1\U0001f3fd\u200d\U0001f9b3\n\U0001f9d1\U0001f3fe\u200d\U0001f9b0\n\U0001f9d1\U0001f3fe\u200d\U0001f9b1\n\U0001f9d1\U0001f3fe\u200d\U0001f9b2\n\U0001f9d1\U0001f3fe\u200d\U0001f9b3\n\U0001f9d1\U0001f3ff\u200d\U0001f9b0\n\U0001f9d1\U0001f3ff\u200d\U0001f9b1\n\U0001f9d1\U0001f3ff\u200d\U0001f9b2\n\U0001f9d1\U0001f3ff\u200d\U0001f9b3\n\u2764\ufe0f\u200d\U0001f525\n\u2764\ufe0f\u200d\U0001fa79\n\U0001f3f3\ufe0f\u200d\u26a7\ufe0f\n\U0001f3f3\ufe0f\u200d\U0001f308\n\U0001f3f4\u200d\u2620\ufe0f\n\U0001f408\u200d\u2b1b\n\U0001f415\u200d\U0001f9ba\n\U0001f426\u200d\u2b1b\n\U0001f43b\u200d\u2744\ufe0f\n\U0001f441\ufe0f\u200d\U0001f5e8\ufe0f\n\U0001f62e\u200d\U0001f4a8\n\U0001f635\u200d\U0001f4ab\n\U0001f636\u200d\U0001f32b\ufe0f\n\U0001f9d1\u200d\U0001f384"
+var splitEmojiKeycapSequence lazyStrings
 
-// Sequences returns the emoji sequences of a kind by its name, in the order of the files.
-func Sequences(name string) ([]string, bool) {
+var charsRGIEmojiFlagSequence = []ast.Range{}
+
+var stringsRGIEmojiFlagSequence = []rune{
+	0x1f1e6, 0x1f1e8, 0, // flag: Ascension Island
+	0x1f1e6, 0x1f1e9, 0, // flag: Andorra
+	0x1f1e6, 0x1f1ea, 0, // flag: United Arab Emirates
+	0x1f1e6, 0x1f1eb, 0, // flag: Afghanistan
+	0x1f1e6, 0x1f1ec, 0, // flag: Antigua & Barbuda
+	0x1f1e6, 0x1f1ee, 0, // flag: Anguilla
+	0x1f1e6, 0x1f1f1, 0, // flag: Albania
+	0x1f1e6, 0x1f1f2, 0, // flag: Armenia
+	0x1f1e6, 0x1f1f4, 0, // flag: Angola
+	0x1f1e6, 0x1f1f6, 0, // flag: Antarctica
+	0x1f1e6, 0x1f1f7, 0, // flag: Argentina
+	0x1f1e6, 0x1f1f8, 0, // flag: American Samoa
+	0x1f1e6, 0x1f1f9, 0, // flag: Austria
+	0x1f1e6, 0x1f1fa, 0, // flag: Australia
+	0x1f1e6, 0x1f1fc, 0, // flag: Aruba
+	0x1f1e6, 0x1f1fd, 0, // flag: Åland Islands
+	0x1f1e6, 0x1f1ff, 0, // flag: Azerbaijan
+	0x1f1e7, 0x1f1e6, 0, // flag: Bosnia & Herzegovina
+	0x1f1e7, 0x1f1e7, 0, // flag: Barbados
+	0x1f1e7, 0x1f1e9, 0, // flag: Bangladesh
+	0x1f1e7, 0x1f1ea, 0, // flag: Belgium
+	0x1f1e7, 0x1f1eb, 0, // flag: Burkina Faso
+	0x1f1e7, 0x1f1ec, 0, // flag: Bulgaria
+	0x1f1e7, 0x1f1ed, 0, // flag: Bahrain
+	0x1f1e7, 0x1f1ee, 0, // flag: Burundi
+	0x1f1e7, 0x1f1ef, 0, // flag: Benin
+	0x1f1e7, 0x1f1f1, 0, // flag: St. Barthélemy
+	0x1f1e7, 0x1f1f2, 0, // flag: Bermuda
+	0x1f1e7, 0x1f1f3, 0, // flag: Brunei
+	0x1f1e7, 0x1f1f4, 0, // flag: Bolivia
+	0x1f1e7, 0x1f1f6, 0, // flag: Caribbean Netherlands
+	0x1f1e7, 0x1f1f7, 0, // flag: Brazil
+	0x1f1e7, 0x1f1f8, 0, // flag: Bahamas
+	0x1f1e7, 0x1f1f9, 0, // flag: Bhutan
+	0x1f1e7, 0x1f1fb, 0, // flag: Bouvet Island
+	0x1f1e7, 0x1f1fc, 0, // flag: Botswana
+	0x1f1e7, 0x1f1fe, 0, // flag: Belarus
+	0x1f1e7, 0x1f1ff, 0, // flag: Belize
+	0x1f1e8, 0x1f1e6, 0, // flag: Canada
+	0x1f1e8, 0x1f1e8, 0, // flag: Cocos (Keeling) Islands
+	0x1f1e8, 0x1f1e9, 0, // flag: Congo - Kinshasa
+	0x1f1e8, 0x1f1eb, 0, // flag: Central African Republic
+	0x1f1e8, 0x1f1ec, 0, // flag: Congo - Brazzaville
+	0x1f1e8, 0x1f1ed, 0, // flag: Switzerland
+	0x1f1e8, 0x1f1ee, 0, // flag: Côte d’Ivoire
+	0x1f1e8, 0x1f1f0, 0, // flag: Cook Islands
+	0x1f1e8, 0x1f1f1, 0, // flag: Chile
+	0x1f1e8, 0x1f1f2, 0, // flag: Cameroon
+	0x1f1e8, 0x1f1f3, 0, // flag: China
+	0x1f1e8, 0x1f1f4, 0, // flag: Colombia
+	0x1f1e8, 0x1f1f5, 0, // flag: Clipperton Island
+	0x1f1e8, 0x1f1f7, 0, // flag: Costa Rica
+	0x1f1e8, 0x1f1fa, 0, // flag: Cuba
+	0x1f1e8, 0x1f1fb, 0, // flag: Cape Verde
+	0x1f1e8, 0x1f1fc, 0, // flag: Curaçao
+	0x1f1e8, 0x1f1fd, 0, // flag: Christmas Island
+	0x1f1e8, 0x1f1fe, 0, // flag: Cyprus
+	0x1f1e8, 0x1f1ff, 0, // flag: Czechia
+	0x1f1e9, 0x1f1ea, 0, // flag: Germany
+	0x1f1e9, 0x1f1ec, 0, // flag: Diego Garcia
+	0x1f1e9, 0x1f1ef, 0, // flag: Djibouti
+	0x1f1e9, 0x1f1f0, 0, // flag: Denmark
+	0x1f1e9, 0x1f1f2, 0, // flag: Dominica
+	0x1f1e9, 0x1f1f4, 0, // flag: Dominican Republic
+	0x1f1e9, 0x1f1ff, 0, // flag: Algeria
+	0x1f1ea, 0x1f1e6, 0, // flag: Ceuta & Melilla
+	0x1f1ea, 0x1f1e8, 0, // flag: Ecuador
+	0x1f1ea, 0x1f1ea, 0, // flag: Estonia
+	0x1f1ea, 0x1f1ec, 0, // flag: Egypt
+	0x1f1ea, 0x1f1ed, 0, // flag: Western Sahara
+	0x1f1ea, 0x1f1f7, 0, // flag: Eritrea
+	0x1f1ea, 0x1f1f8, 0, // flag: Spain
+	0x1f1ea, 0x1f1f9, 0, // flag: Ethiopia
+	0x1f1ea, 0x1f1fa, 0, // flag: European Union
+	0x1f1eb, 0x1f1ee, 0, // flag: Finland
+	0x1f1eb, 0x1f1ef, 0, // flag: Fiji
+	0x1f1eb, 0x1f1f0, 0, // flag: Falkland Islands
+	0x1f1eb, 0x1f1f2, 0, // flag: Micronesia
+	0x1f1eb, 0x1f1f4, 0, // flag: Faroe Islands
+	0x1f1eb, 0x1f1f7, 0, // flag: France
+	0x1f1ec, 0x1f1e6, 0, // flag: Gabon
+	0x1f1ec, 0x1f1e7, 0, // flag: United Kingdom
+	0x1f1ec, 0x1f1e9, 0, // flag: Grenada
+	0x1f1ec, 0x1f1ea, 0, // flag: Georgia
+	0x1f1ec, 0x1f1eb, 0, // flag: French Guiana
+	0x1f1ec, 0x1f1ec, 0, // flag: Guernsey
+	0x1f1ec, 0x1f1ed, 0, // flag: Ghana
+	0x1f1ec, 0x1f1ee, 0, // flag: Gibraltar
+	0x1f1ec, 0x1f1f1, 0, // flag: Greenland
+	0x1f1ec, 0x1f1f2, 0, // flag: Gambia
+	0x1f1ec, 0x1f1f3, 0, // flag: Guinea
+	0x1f1ec, 0x1f1f5, 0, // flag: Guadeloupe
+	0x1f1ec, 0x1f1f6, 0, // flag: Equatorial Guinea
+	0x1f1ec, 0x1f1f7, 0, // flag: Greece
+	0x1f1ec, 0x1f1f8, 0, // flag: South Georgia & South Sandwich Islands
+	0x1f1ec, 0x1f1f9, 0, // flag: Guatemala
+	0x1f1ec, 0x1f1fa, 0, // flag: Guam
+	0x1f1ec, 0x1f1fc, 0, // flag: Guinea-Bissau
+	0x1f1ec, 0x1f1fe, 0, // flag: Guyana
+	0x1f1ed, 0x1f1f0, 0, // flag: Hong Kong SAR China
+	0x1f1ed, 0x1f1f2, 0, // flag: Heard & McDonald Islands
+	0x1f1ed, 0x1f1f3, 0, // flag: Honduras
+	0x1f1ed, 0x1f1f7, 0, // flag: Croatia
+	0x1f1ed, 0x1f1f9, 0, // flag: Haiti
+	0x1f1ed, 0x1f1fa, 0, // flag: Hungary
+	0x1f1ee, 0x1f1e8, 0, // flag: Canary Islands
+	0x1f1ee, 0x1f1e9, 0, // flag: Indonesia
+	0x1f1ee, 0x1f1ea, 0, // flag: Ireland
+	0x1f1ee, 0x1f1f1, 0, // flag: Israel
+	0x1f1ee, 0x1f1f2, 0, // flag: Isle of Man
+	0x1f1ee, 0x1f1f3, 0, // flag: India
+	0x1f1ee, 0x1f1f4, 0, // flag: British Indian Ocean Territory
+	0x1f1ee, 0x1f1f6, 0, // flag: Iraq
+	0x1f1ee, 0x1f1f7, 0, // flag: Iran
+	0x1f1ee, 0x1f1f8, 0, // flag: Iceland
+	0x1f1ee, 0x1f1f9, 0, // flag: Italy
+	0x1f1ef, 0x1f1ea, 0, // flag: Jersey
+	0x1f1ef, 0x1f1f2, 0, // flag: Jamaica
+	0x1f1ef, 0x1f1f4, 0, // flag: Jordan
+	0x1f1ef, 0x1f1f5, 0, // flag: Japan
+	0x1f1f0, 0x1f1ea, 0, // flag: Kenya
+	0x1f1f0, 0x1f1ec, 0, // flag: Kyrgyzstan
+	0x1f1f0, 0x1f1ed, 0, // flag: Cambodia
+	0x1f1f0, 0x1f1ee, 0, // flag: Kiribati
+	0x1f1f0, 0x1f1f2, 0, // flag: Comoros
+	0x1f1f0, 0x1f1f3, 0, // flag: St. Kitts & Nevis
+	0x1f1f0, 0x1f1f5, 0, // flag: North Korea
+	0x1f1f0, 0x1f1f7, 0, // flag: South Korea
+	0x1f1f0, 0x1f1fc, 0, // flag: Kuwait
+	0x1f1f0, 0x1f1fe, 0, // flag: Cayman Islands
+	0x1f1f0, 0x1f1ff, 0, // flag: Kazakhstan
+	0x1f1f1, 0x1f1e6, 0, // flag: Laos
+	0x1f1f1, 0x1f1e7, 0, // flag: Lebanon
+	0x1f1f1, 0x1f1e8, 0, // flag: St. Lucia
+	0x1f1f1, 0x1f1ee, 0, // flag: Liechtenstein
+	0x1f1f1, 0x1f1f0, 0, // flag: Sri Lanka
+	0x1f1f1, 0x1f1f7, 0, // flag: Liberia
+	0x1f1f1, 0x1f1f8, 0, // flag: Lesotho
+	0x1f1f1, 0x1f1f9, 0, // flag: Lithuania
+	0x1f1f1, 0x1f1fa, 0, // flag: Luxembourg
+	0x1f1f1, 0x1f1fb, 0, // flag: Latvia
+	0x1f1f1, 0x1f1fe, 0, // flag: Libya
+	0x1f1f2, 0x1f1e6, 0, // flag: Morocco
+	0x1f1f2, 0x1f1e8, 0, // flag: Monaco
+	0x1f1f2, 0x1f1e9, 0, // flag: Moldova
+	0x1f1f2, 0x1f1ea, 0, // flag: Montenegro
+	0x1f1f2, 0x1f1eb, 0, // flag: St. Martin
+	0x1f1f2, 0x1f1ec, 0, // flag: Madagascar
+	0x1f1f2, 0x1f1ed, 0, // flag: Marshall Islands
+	0x1f1f2, 0x1f1f0, 0, // flag: North Macedonia
+	0x1f1f2, 0x1f1f1, 0, // flag: Mali
+	0x1f1f2, 0x1f1f2, 0, // flag: Myanmar (Burma)
+	0x1f1f2, 0x1f1f3, 0, // flag: Mongolia
+	0x1f1f2, 0x1f1f4, 0, // flag: Macao SAR China
+	0x1f1f2, 0x1f1f5, 0, // flag: Northern Mariana Islands
+	0x1f1f2, 0x1f1f6, 0, // flag: Martinique
+	0x1f1f2, 0x1f1f7, 0, // flag: Mauritania
+	0x1f1f2, 0x1f1f8, 0, // flag: Montserrat
+	0x1f1f2, 0x1f1f9, 0, // flag: Malta
+	0x1f1f2, 0x1f1fa, 0, // flag: Mauritius
+	0x1f1f2, 0x1f1fb, 0, // flag: Maldives
+	0x1f1f2, 0x1f1fc, 0, // flag: Malawi
+	0x1f1f2, 0x1f1fd, 0, // flag: Mexico
+	0x1f1f2, 0x1f1fe, 0, // flag: Malaysia
+	0x1f1f2, 0x1f1ff, 0, // flag: Mozambique
+	0x1f1f3, 0x1f1e6, 0, // flag: Namibia
+	0x1f1f3, 0x1f1e8, 0, // flag: New Caledonia
+	0x1f1f3, 0x1f1ea, 0, // flag: Niger
+	0x1f1f3, 0x1f1eb, 0, // flag: Norfolk Island
+	0x1f1f3, 0x1f1ec, 0, // flag: Nigeria
+	0x1f1f3, 0x1f1ee, 0, // flag: Nicaragua
+	0x1f1f3, 0x1f1f1, 0, // flag: Netherlands
+	0x1f1f3, 0x1f1f4, 0, // flag: Norway
+	0x1f1f3, 0x1f1f5, 0, // flag: Nepal
+	0x1f1f3, 0x1f1f7, 0, // flag: Nauru
+	0x1f1f3, 0x1f1fa, 0, // flag: Niue
+	0x1f1f3, 0x1f1ff, 0, // flag: New Zealand
+	0x1f1f4, 0x1f1f2, 0, // flag: Oman
+	0x1f1f5, 0x1f1e6, 0, // flag: Panama
+	0x1f1f5, 0x1f1ea, 0, // flag: Peru
+	0x1f1f5, 0x1f1eb, 0, // flag: French Polynesia
+	0x1f1f5, 0x1f1ec, 0, // flag: Papua New Guinea
+	0x1f1f5, 0x1f1ed, 0, // flag: Philippines
+	0x1f1f5, 0x1f1f0, 0, // flag: Pakistan
+	0x1f1f5, 0x1f1f1, 0, // flag: Poland
+	0x1f1f5, 0x1f1f2, 0, // flag: St. Pierre & Miquelon
+	0x1f1f5, 0x1f1f3, 0, // flag: Pitcairn Islands
+	0x1f1f5, 0x1f1f7, 0, // flag: Puerto Rico
+	0x1f1f5, 0x1f1f8, 0, // flag: Palestinian Territories
+	0x1f1f5, 0x1f1f9, 0, // flag: Portugal
+	0x1f1f5, 0x1f1fc, 0, // flag: Palau
+	0x1f1f5, 0x1f1fe, 0, // flag: Paraguay
+	0x1f1f6, 0x1f1e6, 0, // flag: Qatar
+	0x1f1f7, 0x1f1ea, 0, // flag: Réunion
+	0x1f1f7, 0x1f1f4, 0, // flag: Romania
+	0x1f1f7, 0x1f1f8, 0, // flag: Serbia
+	0x1f1f7, 0x1f1fa, 0, // flag: Russia
+	0x1f1f7, 0x1f1fc, 0, // flag: Rwanda
+	0x1f1f8, 0x1f1e6, 0, // flag: Saudi Arabia
+	0x1f1f8, 0x1f1e7, 0, // flag: Solomon Islands
+	0x1f1f8, 0x1f1e8, 0, // flag: Seychelles
+	0x1f1f8, 0x1f1e9, 0, // flag: Sudan
+	0x1f1f8, 0x1f1ea, 0, // flag: Sweden
+	0x1f1f8, 0x1f1ec, 0, // flag: Singapore
+	0x1f1f8, 0x1f1ed, 0, // flag: St. Helena
+	0x1f1f8, 0x1f1ee, 0, // flag: Slovenia
+	0x1f1f8, 0x1f1ef, 0, // flag: Svalbard & Jan Mayen
+	0x1f1f8, 0x1f1f0, 0, // flag: Slovakia
+	0x1f1f8, 0x1f1f1, 0, // flag: Sierra Leone
+	0x1f1f8, 0x1f1f2, 0, // flag: San Marino
+	0x1f1f8, 0x1f1f3, 0, // flag: Senegal
+	0x1f1f8, 0x1f1f4, 0, // flag: Somalia
+	0x1f1f8, 0x1f1f7, 0, // flag: Suriname
+	0x1f1f8, 0x1f1f8, 0, // flag: South Sudan
+	0x1f1f8, 0x1f1f9, 0, // flag: São Tomé & Príncipe
+	0x1f1f8, 0x1f1fb, 0, // flag: El Salvador
+	0x1f1f8, 0x1f1fd, 0, // flag: Sint Maarten
+	0x1f1f8, 0x1f1fe, 0, // flag: Syria
+	0x1f1f8, 0x1f1ff, 0, // flag: Eswatini
+	0x1f1f9, 0x1f1e6, 0, // flag: Tristan da Cunha
+	0x1f1f9, 0x1f1e8, 0, // flag: Turks & Caicos Islands
+	0x1f1f9, 0x1f1e9, 0, // flag: Chad
+	0x1f1f9, 0x1f1eb, 0, // flag: French Southern Territories
+	0x1f1f9, 0x1f1ec, 0, // flag: Togo
+	0x1f1f9, 0x1f1ed, 0, // flag: Thailand
+	0x1f1f9, 0x1f1ef, 0, // flag: Tajikistan
+	0x1f1f9, 0x1f1f0, 0, // flag: Tokelau
+	0x1f1f9, 0x1f1f1, 0, // flag: Timor-Leste
+	0x1f1f9, 0x1f1f2, 0, // flag: Turkmenistan
+	0x1f1f9, 0x1f1f3, 0, // flag: Tunisia
+	0x1f1f9, 0x1f1f4, 0, // flag: Tonga
+	0x1f1f9, 0x1f1f7, 0, // flag: Turkey
+	0x1f1f9, 0x1f1f9, 0, // flag: Trinidad & Tobago
+	0x1f1f9, 0x1f1fb, 0, // flag: Tuvalu
+	0x1f1f9, 0x1f1fc, 0, // flag: Taiwan
+	0x1f1f9, 0x1f1ff, 0, // flag: Tanzania
+	0x1f1fa, 0x1f1e6, 0, // flag: Ukraine
+	0x1f1fa, 0x1f1ec, 0, // flag: Uganda
+	0x1f1fa, 0x1f1f2, 0, // flag: U.S. Outlying Islands
+	0x1f1fa, 0x1f1f3, 0, // flag: United Nations
+	0x1f1fa, 0x1f1f8, 0, // flag: United States
+	0x1f1fa, 0x1f1fe, 0, // flag: Uruguay
+	0x1f1fa, 0x1f1ff, 0, // flag: Uzbekistan
+	0x1f1fb, 0x1f1e6, 0, // flag: Vatican City
+	0x1f1fb, 0x1f1e8, 0, // flag: St. Vincent & Grenadines
+	0x1f1fb, 0x1f1ea, 0, // flag: Venezuela
+	0x1f1fb, 0x1f1ec, 0, // flag: British Virgin Islands
+	0x1f1fb, 0x1f1ee, 0, // flag: U.S. Virgin Islands
+	0x1f1fb, 0x1f1f3, 0, // flag: Vietnam
+	0x1f1fb, 0x1f1fa, 0, // flag: Vanuatu
+	0x1f1fc, 0x1f1eb, 0, // flag: Wallis & Futuna
+	0x1f1fc, 0x1f1f8, 0, // flag: Samoa
+	0x1f1fd, 0x1f1f0, 0, // flag: Kosovo
+	0x1f1fe, 0x1f1ea, 0, // flag: Yemen
+	0x1f1fe, 0x1f1f9, 0, // flag: Mayotte
+	0x1f1ff, 0x1f1e6, 0, // flag: South Africa
+	0x1f1ff, 0x1f1f2, 0, // flag: Zambia
+	0x1f1ff, 0x1f1fc, 0, // flag: Zimbabwe
+}
+
+var splitRGIEmojiFlagSequence lazyStrings
+
+var charsRGIEmojiModifierSequence = []ast.Range{}
+
+var stringsRGIEmojiModifierSequence = []rune{
+	0x261d, 0x1f3fb, 0, // index pointing up: light skin tone
+	0x261d, 0x1f3fc, 0, // index pointing up: medium-light skin tone
+	0x261d, 0x1f3fd, 0, // index pointing up: medium skin tone
+	0x261d, 0x1f3fe, 0, // index pointing up: medium-dark skin tone
+	0x261d, 0x1f3ff, 0, // index pointing up: dark skin tone
+	0x26f9, 0x1f3fb, 0, // person bouncing ball: light skin tone
+	0x26f9, 0x1f3fc, 0, // person bouncing ball: medium-light skin tone
+	0x26f9, 0x1f3fd, 0, // person bouncing ball: medium skin tone
+	0x26f9, 0x1f3fe, 0, // person bouncing ball: medium-dark skin tone
+	0x26f9, 0x1f3ff, 0, // person bouncing ball: dark skin tone
+	0x270a, 0x1f3fb, 0, // raised fist: light skin tone
+	0x270a, 0x1f3fc, 0, // raised fist: medium-light skin tone
+	0x270a, 0x1f3fd, 0, // raised fist: medium skin tone
+	0x270a, 0x1f3fe, 0, // raised fist: medium-dark skin tone
+	0x270a, 0x1f3ff, 0, // raised fist: dark skin tone
+	0x270b, 0x1f3fb, 0, // raised hand: light skin tone
+	0x270b, 0x1f3fc, 0, // raised hand: medium-light skin tone
+	0x270b, 0x1f3fd, 0, // raised hand: medium skin tone
+	0x270b, 0x1f3fe, 0, // raised hand: medium-dark skin tone
+	0x270b, 0x1f3ff, 0, // raised hand: dark skin tone
+	0x270c, 0x1f3fb, 0, // victory hand: light skin tone
+	0x270c, 0x1f3fc, 0, // victory hand: medium-light skin tone
+	0x270c, 0x1f3fd, 0, // victory hand: medium skin tone
+	0x270c, 0x1f3fe, 0, // victory hand: medium-dark skin tone
+	0x270c, 0x1f3ff, 0, // victory hand: dark skin tone
+	0x270d, 0x1f3fb, 0, // writing hand: light skin tone
+	0x270d, 0x1f3fc, 0, // writing hand: medium-light skin tone
+	0x270d, 0x1f3fd, 0, // writing hand: medium skin tone
+	0x270d, 0x1f3fe, 0, // writing hand: medium-dark skin tone
+	0x270d, 0x1f3ff, 0, // writing hand: dark skin tone
+	0x1f385, 0x1f3fb, 0, // Santa Claus: light skin tone
+	0x1f385, 0x1f3fc, 0, // Santa Claus: medium-light skin tone
+	0x1f385, 0x1f3fd, 0, // Santa Claus: medium skin tone
+	0x1f385, 0x1f3fe, 0, // Santa Claus: medium-dark skin tone
+	0x1f385, 0x1f3ff, 0, // Santa Claus: dark skin tone
+	0x1f3c2, 0x1f3fb, 0, // snowboarder: light skin tone
+	0x1f3c2, 0x1f3fc, 0, // snowboarder: medium-light skin tone
+	0x1f3c2, 0x1f3fd, 0, // snowboarder: medium skin tone
+	0x1f3c2, 0x1f3fe, 0, // snowboarder: medium-dark skin tone
+	0x1f3c2, 0x1f3ff, 0, // snowboarder: dark skin tone
+	0x1f3c3, 0x1f3fb, 0, // person running: light skin tone
+	0x1f3c3, 0x1f3fc, 0, // person running: medium-light skin tone
+	0x1f3c3, 0x1f3fd, 0, // person running: medium skin tone
+	0x1f3c3, 0x1f3fe, 0, // person running: medium-dark skin tone
+	0x1f3c3, 0x1f3ff, 0, // person running: dark skin tone
+	0x1f3c4, 0x1f3fb, 0, // person surfing: light skin tone
+	0x1f3c4, 0x1f3fc, 0, // person surfing: medium-light skin tone
+	0x1f3c4, 0x1f3fd, 0, // person surfing: medium skin tone
+	0x1f3c4, 0x1f3fe, 0, // person surfing: medium-dark skin tone
+	0x1f3c4, 0x1f3ff, 0, // person surfing: dark skin tone
+	0x1f3c7, 0x1f3fb, 0, // horse racing: light skin tone
+	0x1f3c7, 0x1f3fc, 0, // horse racing: medium-light skin tone
+	0x1f3c7, 0x1f3fd, 0, // horse racing: medium skin tone
+	0x1f3c7, 0x1f3fe, 0, // horse racing: medium-dark skin tone
+	0x1f3c7, 0x1f3ff, 0, // horse racing: dark skin tone
+	0x1f3ca, 0x1f3fb, 0, // person swimming: light skin tone
+	0x1f3ca, 0x1f3fc, 0, // person swimming: medium-light skin tone
+	0x1f3ca, 0x1f3fd, 0, // person swimming: medium skin tone
+	0x1f3ca, 0x1f3fe, 0, // person swimming: medium-dark skin tone
+	0x1f3ca, 0x1f3ff, 0, // person swimming: dark skin tone
+	0x1f3cb, 0x1f3fb, 0, // person lifting weights: light skin tone
+	0x1f3cb, 0x1f3fc, 0, // person lifting weights: medium-light skin tone
+	0x1f3cb, 0x1f3fd, 0, // person lifting weights: medium skin tone
+	0x1f3cb, 0x1f3fe, 0, // person lifting weights: medium-dark skin tone
+	0x1f3cb, 0x1f3ff, 0, // person lifting weights: dark skin tone
+	0x1f3cc, 0x1f3fb, 0, // person golfing: light skin tone
+	0x1f3cc, 0x1f3fc, 0, // person golfing: medium-light skin tone
+	0x1f3cc, 0x1f3fd, 0, // person golfing: medium skin tone
+	0x1f3cc, 0x1f3fe, 0, // person golfing: medium-dark skin tone
+	0x1f3cc, 0x1f3ff, 0, // person golfing: dark skin tone
+	0x1f442, 0x1f3fb, 0, // ear: light skin tone
+	0x1f442, 0x1f3fc, 0, // ear: medium-light skin tone
+	0x1f442, 0x1f3fd, 0, // ear: medium skin tone
+	0x1f442, 0x1f3fe, 0, // ear: medium-dark skin tone
+	0x1f442, 0x1f3ff, 0, // ear: dark skin tone
+	0x1f443, 0x1f3fb, 0, // nose: light skin tone
+	0x1f443, 0x1f3fc, 0, // nose: medium-light skin tone
+	0x1f443, 0x1f3fd, 0, // nose: medium skin tone
+	0x1f443, 0x1f3fe, 0, // nose: medium-dark skin tone
+	0x1f443, 0x1f3ff, 0, // nose: dark skin tone
+	0x1f446, 0x1f3fb, 0, // backhand index pointing up: light skin tone
+	0x1f446, 0x1f3fc, 0, // backhand index pointing up: medium-light skin tone
+	0x1f446, 0x1f3fd, 0, // backhand index pointing up: medium skin tone
+	0x1f446, 0x1f3fe, 0, // backhand index pointing up: medium-dark skin tone
+	0x1f446, 0x1f3ff, 0, // backhand index pointing up: dark skin tone
+	0x1f447, 0x1f3fb, 0, // backhand index pointing down: light skin tone
+	0x1f447, 0x1f3fc, 0, // backhand index pointing down: medium-light skin tone
+	0x1f447, 0x1f3fd, 0, // backhand index pointing down: medium skin tone
+	0x1f447, 0x1f3fe, 0, // backhand index pointing down: medium-dark skin tone
+	0x1f447, 0x1f3ff, 0, // backhand index pointing down: dark skin tone
+	0x1f448, 0x1f3fb, 0, // backhand index pointing left: light skin tone
+	0x1f448, 0x1f3fc, 0, // backhand index pointing left: medium-light skin tone
+	0x1f448, 0x1f3fd, 0, // backhand index pointing left: medium skin tone
+	0x1f448, 0x1f3fe, 0, // backhand index pointing left: medium-dark skin tone
+	0x1f448, 0x1f3ff, 0, // backhand index pointing left: dark skin tone
+	0x1f449, 0x1f3fb, 0, // backhand index pointing right: light skin tone
+	0x1f449, 0x1f3fc, 0, // backhand index pointing right: medium-light skin tone
+	0x1f449, 0x1f3fd, 0, // backhand index pointing right: medium skin tone
+	0x1f449, 0x1f3fe, 0, // backhand index pointing right: medium-dark skin tone
+	0x1f449, 0x1f3ff, 0, // backhand index pointing right: dark skin tone
+	0x1f44a, 0x1f3fb, 0, // oncoming fist: light skin tone
+	0x1f44a, 0x1f3fc, 0, // oncoming fist: medium-light skin tone
+	0x1f44a, 0x1f3fd, 0, // oncoming fist: medium skin tone
+	0x1f44a, 0x1f3fe, 0, // oncoming fist: medium-dark skin tone
+	0x1f44a, 0x1f3ff, 0, // oncoming fist: dark skin tone
+	0x1f44b, 0x1f3fb, 0, // waving hand: light skin tone
+	0x1f44b, 0x1f3fc, 0, // waving hand: medium-light skin tone
+	0x1f44b, 0x1f3fd, 0, // waving hand: medium skin tone
+	0x1f44b, 0x1f3fe, 0, // waving hand: medium-dark skin tone
+	0x1f44b, 0x1f3ff, 0, // waving hand: dark skin tone
+	0x1f44c, 0x1f3fb, 0, // OK hand: light skin tone
+	0x1f44c, 0x1f3fc, 0, // OK hand: medium-light skin tone
+	0x1f44c, 0x1f3fd, 0, // OK hand: medium skin tone
+	0x1f44c, 0x1f3fe, 0, // OK hand: medium-dark skin tone
+	0x1f44c, 0x1f3ff, 0, // OK hand: dark skin tone
+	0x1f44d, 0x1f3fb, 0, // thumbs up: light skin tone
+	0x1f44d, 0x1f3fc, 0, // thumbs up: medium-light skin tone
+	0x1f44d, 0x1f3fd, 0, // thumbs up: medium skin tone
+	0x1f44d, 0x1f3fe, 0, // thumbs up: medium-dark skin tone
+	0x1f44d, 0x1f3ff, 0, // thumbs up: dark skin tone
+	0x1f44e, 0x1f3fb, 0, // thumbs down: light skin tone
+	0x1f44e, 0x1f3fc, 0, // thumbs down: medium-light skin tone
+	0x1f44e, 0x1f3fd, 0, // thumbs down: medium skin tone
+	0x1f44e, 0x1f3fe, 0, // thumbs down: medium-dark skin tone
+	0x1f44e, 0x1f3ff, 0, // thumbs down: dark skin tone
+	0x1f44f, 0x1f3fb, 0, // clapping hands: light skin tone
+	0x1f44f, 0x1f3fc, 0, // clapping hands: medium-light skin tone
+	0x1f44f, 0x1f3fd, 0, // clapping hands: medium skin tone
+	0x1f44f, 0x1f3fe, 0, // clapping hands: medium-dark skin tone
+	0x1f44f, 0x1f3ff, 0, // clapping hands: dark skin tone
+	0x1f450, 0x1f3fb, 0, // open hands: light skin tone
+	0x1f450, 0x1f3fc, 0, // open hands: medium-light skin tone
+	0x1f450, 0x1f3fd, 0, // open hands: medium skin tone
+	0x1f450, 0x1f3fe, 0, // open hands: medium-dark skin tone
+	0x1f450, 0x1f3ff, 0, // open hands: dark skin tone
+	0x1f466, 0x1f3fb, 0, // boy: light skin tone
+	0x1f466, 0x1f3fc, 0, // boy: medium-light skin tone
+	0x1f466, 0x1f3fd, 0, // boy: medium skin tone
+	0x1f466, 0x1f3fe, 0, // boy: medium-dark skin tone
+	0x1f466, 0x1f3ff, 0, // boy: dark skin tone
+	0x1f467, 0x1f3fb, 0, // girl: light skin tone
+	0x1f467, 0x1f3fc, 0, // girl: medium-light skin tone
+	0x1f467, 0x1f3fd, 0, // girl: medium skin tone
+	0x1f467, 0x1f3fe, 0, // girl: medium-dark skin tone
+	0x1f467, 0x1f3ff, 0, // girl: dark skin tone
+	0x1f468, 0x1f3fb, 0, // man: light skin tone
+	0x1f468, 0x1f3fc, 0, // man: medium-light skin tone
+	0x1f468, 0x1f3fd, 0, // man: medium skin tone
+	0x1f468, 0x1f3fe, 0, // man: medium-dark skin tone
+	0x1f468, 0x1f3ff, 0, // man: dark skin tone
+	0x1f469, 0x1f3fb, 0, // woman: light skin tone
+	0x1f469, 0x1f3fc, 0, // woman: medium-light skin tone
+	0x1f469, 0x1f3fd, 0, // woman: medium skin tone
+	0x1f469, 0x1f3fe, 0, // woman: medium-dark skin tone
+	0x1f469, 0x1f3ff, 0, // woman: dark skin tone
+	0x1f46b, 0x1f3fb, 0, // woman and man holding hands: light skin tone
+	0x1f46b, 0x1f3fc, 0, // woman and man holding hands: medium-light skin tone
+	0x1f46b, 0x1f3fd, 0, // woman and man holding hands: medium skin tone
+	0x1f46b, 0x1f3fe, 0, // woman and man holding hands: medium-dark skin tone
+	0x1f46b, 0x1f3ff, 0, // woman and man holding hands: dark skin tone
+	0x1f46c, 0x1f3fb, 0, // men holding hands: light skin tone
+	0x1f46c, 0x1f3fc, 0, // men holding hands: medium-light skin tone
+	0x1f46c, 0x1f3fd, 0, // men holding hands: medium skin tone
+	0x1f46c, 0x1f3fe, 0, // men holding hands: medium-dark skin tone
+	0x1f46c, 0x1f3ff, 0, // men holding hands: dark skin tone
+	0x1f46d, 0x1f3fb, 0, // women holding hands: light skin tone
+	0x1f46d, 0x1f3fc, 0, // women holding hands: medium-light skin tone
+	0x1f46d, 0x1f3fd, 0, // women holding hands: medium skin tone
+	0x1f46d, 0x1f3fe, 0, // women holding hands: medium-dark skin tone
+	0x1f46d, 0x1f3ff, 0, // women holding hands: dark skin tone
+	0x1f46e, 0x1f3fb, 0, // police officer: light skin tone
+	0x1f46e, 0x1f3fc, 0, // police officer: medium-light skin tone
+	0x1f46e, 0x1f3fd, 0, // police officer: medium skin tone
+	0x1f46e, 0x1f3fe, 0, // police officer: medium-dark skin tone
+	0x1f46e, 0x1f3ff, 0, // police officer: dark skin tone
+	0x1f470, 0x1f3fb, 0, // person with veil: light skin tone
+	0x1f470, 0x1f3fc, 0, // person with veil: medium-light skin tone
+	0x1f470, 0x1f3fd, 0, // person with veil: medium skin tone
+	0x1f470, 0x1f3fe, 0, // person with veil: medium-dark skin tone
+	0x1f470, 0x1f3ff, 0, // person with veil: dark skin tone
+	0x1f471, 0x1f3fb, 0, // person: light skin tone, blond hair
+	0x1f471, 0x1f3fc, 0, // person: medium-light skin tone, blond hair
+	0x1f471, 0x1f3fd, 0, // person: medium skin tone, blond hair
+	0x1f471, 0x1f3fe, 0, // person: medium-dark skin tone, blond hair
+	0x1f471, 0x1f3ff, 0, // person: dark skin tone, blond hair
+	0x1f472, 0x1f3fb, 0, // person with skullcap: light skin tone
+	0x1f472, 0x1f3fc, 0, // person with skullcap: medium-light skin tone
+	0x1f472, 0x1f3fd, 0, // person with skullcap: medium skin tone
+	0x1f472, 0x1f3fe, 0, // person with skullcap: medium-dark skin tone
+	0x1f472, 0x1f3ff, 0, // person with skullcap: dark skin tone
+	0x1f473, 0x1f3fb, 0, // person wearing turban: light skin tone
+	0x1f473, 0x1f3fc, 0, // person wearing turban: medium-light skin tone
+	0x1f473, 0x1f3fd, 0, // person wearing turban: medium skin tone
+	0x1f473, 0x1f3fe, 0, // person wearing turban: medium-dark skin tone
+	0x1f473, 0x1f3ff, 0, // person wearing turban: dark skin tone
+	0x1f474, 0x1f3fb, 0, // old man: light skin tone
+	0x1f474, 0x1f3fc, 0, // old man: medium-light skin tone
+	0x1f474, 0x1f3fd, 0, // old man: medium skin tone
+	0x1f474, 0x1f3fe, 0, // old man: medium-dark skin tone
+	0x1f474, 0x1f3ff, 0, // old man: dark skin tone
+	0x1f475, 0x1f3fb, 0, // old woman: light skin tone
+	0x1f475, 0x1f3fc, 0, // old woman: medium-light skin tone
+	0x1f475, 0x1f3fd, 0, // old woman: medium skin tone
+	0x1f475, 0x1f3fe, 0, // old woman: medium-dark skin tone
+	0x1f475, 0x1f3ff, 0, // old woman: dark skin tone
+	0x1f476, 0x1f3fb, 0, // baby: light skin tone
+	0x1f476, 0x1f3fc, 0, // baby: medium-light skin tone
+	0x1f476, 0x1f3fd, 0, // baby: medium skin tone
+	0x1f476, 0x1f3fe, 0, // baby: medium-dark skin tone
+	0x1f476, 0x1f3ff, 0, // baby: dark skin tone
+	0x1f477, 0x1f3fb, 0, // construction worker: light skin tone
+	0x1f477, 0x1f3fc, 0, // construction worker: medium-light skin tone
+	0x1f477, 0x1f3fd, 0, // construction worker: medium skin tone
+	0x1f477, 0x1f3fe, 0, // construction worker: medium-dark skin tone
+	0x1f477, 0x1f3ff, 0, // construction worker: dark skin tone
+	0x1f478, 0x1f3fb, 0, // princess: light skin tone
+	0x1f478, 0x1f3fc, 0, // princess: medium-light skin tone
+	0x1f478, 0x1f3fd, 0, // princess: medium skin tone
+	0x1f478, 0x1f3fe, 0, // princess: medium-dark skin tone
+	0x1f478, 0x1f3ff, 0, // princess: dark skin tone
+	0x1f47c, 0x1f3fb, 0, // baby angel: light skin tone
+	0x1f47c, 0x1f3fc, 0, // baby angel: medium-light skin tone
+	0x1f47c, 0x1f3fd, 0, // baby angel: medium skin tone
+	0x1f47c, 0x1f3fe, 0, // baby angel: medium-dark skin tone
+	0x1f47c, 0x1f3ff, 0, // baby angel: dark skin tone
+	0x1f481, 0x1f3fb, 0, // person tipping hand: light skin tone
+	0x1f481, 0x1f3fc, 0, // person tipping hand: medium-light skin tone
+	0x1f481, 0x1f3fd, 0, // person tipping hand: medium skin tone
+	0x1f481, 0x1f3fe, 0, // person tipping hand: medium-dark skin tone
+	0x1f481, 0x1f3ff, 0, // person tipping hand: dark skin tone
+	0x1f482, 0x1f3fb, 0, // guard: light skin tone
+	0x1f482, 0x1f3fc, 0, // guard: medium-light skin tone
+	0x1f482, 0x1f3fd, 0, // guard: medium skin tone
+	0x1f482, 0x1f3fe, 0, // guard: medium-dark skin tone
+	0x1f482, 0x1f3ff, 0, // guard: dark skin tone
+	0x1f483, 0x1f3fb, 0, // woman dancing: light skin tone
+	0x1f483, 0x1f3fc, 0, // woman dancing: medium-light skin tone
+	0x1f483, 0x1f3fd, 0, // woman dancing: medium skin tone
+	0x1f483, 0x1f3fe, 0, // woman dancing: medium-dark skin tone
+	0x1f483, 0x1f3ff, 0, // woman dancing: dark skin tone
+	0x1f485, 0x1f3fb, 0, // nail polish: light skin tone
+	0x1f485, 0x1f3fc, 0, // nail polish: medium-light skin tone
+	0x1f485, 0x1f3fd, 0, // nail polish: medium skin tone
+	0x1f485, 0x1f3fe, 0, // nail polish: medium-dark skin tone
+	0x1f485, 0x1f3ff, 0, // nail polish: dark skin tone
+	0x1f486, 0x1f3fb, 0, // person getting massage: light skin tone
+	0x1f486, 0x1f3fc, 0, // person getting massage: medium-light skin tone
+	0x1f486, 0x1f3fd, 0, // person getting massage: medium skin tone
+	0x1f486, 0x1f3fe, 0, // person getting massage: medium-dark skin tone
+	0x1f486, 0x1f3ff, 0, // person getting massage: dark skin tone
+	0x1f487, 0x1f3fb, 0, // person getting haircut: light skin tone
+	0x1f487, 0x1f3fc, 0, // person getting haircut: medium-light skin tone
+	0x1f487, 0x1f3fd, 0, // person getting haircut: medium skin tone
+	0x1f487, 0x1f3fe, 0, // person getting haircut: medium-dark skin tone
+	0x1f487, 0x1f3ff, 0, // person getting haircut: dark skin tone
+	0x1f48f, 0x1f3fb, 0, // kiss: light skin tone
+	0x1f48f, 0x1f3fc, 0, // kiss: medium-light skin tone
+	0x1f48f, 0x1f3fd, 0, // kiss: medium skin tone
+	0x1f48f, 0x1f3fe, 0, // kiss: medium-dark skin tone
+	0x1f48f, 0x1f3ff, 0, // kiss: dark skin tone
+	0x1f491, 0x1f3fb, 0, // couple with heart: light skin tone
+	0x1f491, 0x1f3fc, 0, // couple with heart: medium-light skin tone
+	0x1f491, 0x1f3fd, 0, // couple with heart: medium skin tone
+	0x1f491, 0x1f3fe, 0, // couple with heart: medium-dark skin tone
+	0x1f491, 0x1f3ff, 0, // couple with heart: dark skin tone
+	0x1f4aa, 0x1f3fb, 0, // flexed biceps: light skin tone
+	0x1f4aa, 0x1f3fc, 0, // flexed biceps: medium-light skin tone
+	0x1f4aa, 0x1f3fd, 0, // flexed biceps: medium skin tone
+	0x1f4aa, 0x1f3fe, 0, // flexed biceps: medium-dark skin tone
+	0x1f4aa, 0x1f3ff, 0, // flexed biceps: dark skin tone
+	0x1f574, 0x1f3fb, 0, // person in suit levitating: light skin tone
+	0x1f574, 0x1f3fc, 0, // person in suit levitating: medium-light skin tone
+	0x1f574, 0x1f3fd, 0, // person in suit levitating: medium skin tone
+	0x1f574, 0x1f3fe, 0, // person in suit levitating: medium-dark skin tone
+	0x1f574, 0x1f3ff, 0, // person in suit levitating: dark skin tone
+	0x1f575, 0x1f3fb, 0, // detective: light skin tone
+	0x1f575, 0x1f3fc, 0, // detective: medium-light skin tone
+	0x1f575, 0x1f3fd, 0, // detective: medium skin tone
+	0x1f575, 0x1f3fe, 0, // detective: medium-dark skin tone
+	0x1f575, 0x1f3ff, 0, // detective: dark skin tone
+	0x1f57a, 0x1f3fb, 0, // man dancing: light skin tone
+	0x1f57a, 0x1f3fc, 0, // man dancing: medium-light skin tone
+	0x1f57a, 0x1f3fd, 0, // man dancing: medium skin tone
+	0x1f57a, 0x1f3fe, 0, // man dancing: medium-dark skin tone
+	0x1f57a, 0x1f3ff, 0, // man dancing: dark skin tone
+	0x1f590, 0x1f3fb, 0, // hand with fingers splayed: light skin tone
+	0x1f590, 0x1f3fc, 0, // hand with fingers splayed: medium-light skin tone
+	0x1f590, 0x1f3fd, 0, // hand with fingers splayed: medium skin tone
+	0x1f590, 0x1f3fe, 0, // hand with fingers splayed: medium-dark skin tone
+	0x1f590, 0x1f3ff, 0, // hand with fingers splayed: dark skin tone
+	0x1f595, 0x1f3fb, 0, // middle finger: light skin tone
+	0x1f595, 0x1f3fc, 0, // middle finger: medium-light skin tone
+	0x1f595, 0x1f3fd, 0, // middle finger: medium skin tone
+	0x1f595, 0x1f3fe, 0, // middle finger: medium-dark skin tone
+	0x1f595, 0x1f3ff, 0, // middle finger: dark skin tone
+	0x1f596, 0x1f3fb, 0, // vulcan salute: light skin tone
+	0x1f596, 0x1f3fc, 0, // vulcan salute: medium-light skin tone
+	0x1f596, 0x1f3fd, 0, // vulcan salute: medium skin tone
+	0x1f596, 0x1f3fe, 0, // vulcan salute: medium-dark skin tone
+	0x1f596, 0x1f3ff, 0, // vulcan salute: dark skin tone
+	0x1f645, 0x1f3fb, 0, // person gesturing NO: light skin tone
+	0x1f645, 0x1f3fc, 0, // person gesturing NO: medium-light skin tone
+	0x1f645, 0x1f3fd, 0, // person gesturing NO: medium skin tone
+	0x1f645, 0x1f3fe, 0, // person gesturing NO: medium-dark skin tone
+	0x1f645, 0x1f3ff, 0, // person gesturing NO: dark skin tone
+	0x1f646, 0x1f3fb, 0, // person gesturing OK: light skin tone
+	0x1f646, 0x1f3fc, 0, // person gesturing OK: medium-light skin tone
+	0x1f646, 0x1f3fd, 0, // person gesturing OK: medium skin tone
+	0x1f646, 0x1f3fe, 0, // person gesturing OK: medium-dark skin tone
+	0x1f646, 0x1f3ff, 0, // person gesturing OK: dark skin tone
+	0x1f647, 0x1f3fb, 0, // person bowing: light skin tone
+	0x1f647, 0x1f3fc, 0, // person bowing: medium-light skin tone
+	0x1f647, 0x1f3fd, 0, // person bowing: medium skin tone
+	0x1f647, 0x1f3fe, 0, // person bowing: medium-dark skin tone
+	0x1f647, 0x1f3ff, 0, // person bowing: dark skin tone
+	0x1f64b, 0x1f3fb, 0, // person raising hand: light skin tone
+	0x1f64b, 0x1f3fc, 0, // person raising hand: medium-light skin tone
+	0x1f64b, 0x1f3fd, 0, // person raising hand: medium skin tone
+	0x1f64b, 0x1f3fe, 0, // person raising hand: medium-dark skin tone
+	0x1f64b, 0x1f3ff, 0, // person raising hand: dark skin tone
+	0x1f64c, 0x1f3fb, 0, // raising hands: light skin tone
+	0x1f64c, 0x1f3fc, 0, // raising hands: medium-light skin tone
+	0x1f64c, 0x1f3fd, 0, // raising hands: medium skin tone
+	0x1f64c, 0x1f3fe, 0, // raising hands: medium-dark skin tone
+	0x1f64c, 0x1f3ff, 0, // raising hands: dark skin tone
+	0x1f64d, 0x1f3fb, 0, // person frowning: light skin tone
+	0x1f64d, 0x1f3fc, 0, // person frowning: medium-light skin tone
+	0x1f64d, 0x1f3fd, 0, // person frowning: medium skin tone
+	0x1f64d, 0x1f3fe, 0, // person frowning: medium-dark skin tone
+	0x1f64d, 0x1f3ff, 0, // person frowning: dark skin tone
+	0x1f64e, 0x1f3fb, 0, // person pouting: light skin tone
+	0x1f64e, 0x1f3fc, 0, // person pouting: medium-light skin tone
+	0x1f64e, 0x1f3fd, 0, // person pouting: medium skin tone
+	0x1f64e, 0x1f3fe, 0, // person pouting: medium-dark skin tone
+	0x1f64e, 0x1f3ff, 0, // person pouting: dark skin tone
+	0x1f64f, 0x1f3fb, 0, // folded hands: light skin tone
+	0x1f64f, 0x1f3fc, 0, // folded hands: medium-light skin tone
+	0x1f64f, 0x1f3fd, 0, // folded hands: medium skin tone
+	0x1f64f, 0x1f3fe, 0, // folded hands: medium-dark skin tone
+	0x1f64f, 0x1f3ff, 0, // folded hands: dark skin tone
+	0x1f6a3, 0x1f3fb, 0, // person rowing boat: light skin tone
+	0x1f6a3, 0x1f3fc, 0, // person rowing boat: medium-light skin tone
+	0x1f6a3, 0x1f3fd, 0, // person rowing boat: medium skin tone
+	0x1f6a3, 0x1f3fe, 0, // person rowing boat: medium-dark skin tone
+	0x1f6a3, 0x1f3ff, 0, // person rowing boat: dark skin tone
+	0x1f6b4, 0x1f3fb, 0, // person biking: light skin tone
+	0x1f6b4, 0x1f3fc, 0, // person biking: medium-light skin tone
+	0x1f6b4, 0x1f3fd, 0, // person biking: medium skin tone
+	0x1f6b4, 0x1f3fe, 0, // person biking: medium-dark skin tone
+	0x1f6b4, 0x1f3ff, 0, // person biking: dark skin tone
+	0x1f6b5, 0x1f3fb, 0, // person mountain biking: light skin tone
+	0x1f6b5, 0x1f3fc, 0, // person mountain biking: medium-light skin tone
+	0x1f6b5, 0x1f3fd, 0, // person mountain biking: medium skin tone
+	0x1f6b5, 0x1f3fe, 0, // person mountain biking: medium-dark skin tone
+	0x1f6b5, 0x1f3ff, 0, // person mountain biking: dark skin tone
+	0x1f6b6, 0x1f3fb, 0, // person walking: light skin tone
+	0x1f6b6, 0x1f3fc, 0, // person walking: medium-light skin tone
+	0x1f6b6, 0x1f3fd, 0, // person walking: medium skin tone
+	0x1f6b6, 0x1f3fe, 0, // person walking: medium-dark skin tone
+	0x1f6b6, 0x1f3ff, 0, // person walking: dark skin tone
+	0x1f6c0, 0x1f3fb, 0, // person taking bath: light skin tone
+	0x1f6c0, 0x1f3fc, 0, // person taking bath: medium-light skin tone
+	0x1f6c0, 0x1f3fd, 0, // person taking bath: medium skin tone
+	0x1f6c0, 0x1f3fe, 0, // person taking bath: medium-dark skin tone
+	0x1f6c0, 0x1f3ff, 0, // person taking bath: dark skin tone
+	0x1f6cc, 0x1f3fb, 0, // person in bed: light skin tone
+	0x1f6cc, 0x1f3fc, 0, // person in bed: medium-light skin tone
+	0x1f6cc, 0x1f3fd, 0, // person in bed: medium skin tone
+	0x1f6cc, 0x1f3fe, 0, // person in bed: medium-dark skin tone
+	0x1f6cc, 0x1f3ff, 0, // person in bed: dark skin tone
+	0x1f90c, 0x1f3fb, 0, // pinched fingers: light skin tone
+	0x1f90c, 0x1f3fc, 0, // pinched fingers: medium-light skin tone
+	0x1f90c, 0x1f3fd, 0, // pinched fingers: medium skin tone
+	0x1f90c, 0x1f3fe, 0, // pinched fingers: medium-dark skin tone
+	0x1f90c, 0x1f3ff, 0, // pinched fingers: dark skin tone
+	0x1f90f, 0x1f3fb, 0, // pinching hand: light skin tone
+	0x1f90f, 0x1f3fc, 0, // pinching hand: medium-light skin tone
+	0x1f90f, 0x1f3fd, 0, // pinching hand: medium skin tone
+	0x1f90f, 0x1f3fe, 0, // pinching hand: medium-dark skin tone
+	0x1f90f, 0x1f3ff, 0, // pinching hand: dark skin tone
+	0x1f918, 0x1f3fb, 0, // sign of the horns: light skin tone
+	0x1f918, 0x1f3fc, 0, // sign of the horns: medium-light skin tone
+	0x1f918, 0x1f3fd, 0, // sign of the horns: medium skin tone
+	0x1f918, 0x1f3fe, 0, // sign of the horns: medium-dark skin tone
+	0x1f918, 0x1f3ff, 0, // sign of the horns: dark skin tone
+	0x1f919, 0x1f3fb, 0, // call me hand: light skin tone
+	0x1f919, 0x1f3fc, 0, // call me hand: medium-light skin tone
+	0x1f919, 0x1f3fd, 0, // call me hand: medium skin tone
+	0x1f919, 0x1f3fe, 0, // call me hand: medium-dark skin tone
+	0x1f919, 0x1f3ff, 0, // call me hand: dark skin tone
+	0x1f91a, 0x1f3fb, 0, // raised back of hand: light skin tone
+	0x1f91a, 0x1f3fc, 0, // raised back of hand: medium-light skin tone
+	0x1f91a, 0x1f3fd, 0, // raised back of hand: medium skin tone
+	0x1f91a, 0x1f3fe, 0, // raised back of hand: medium-dark skin tone
+	0x1f91a, 0x1f3ff, 0, // raised back of hand: dark skin tone
+	0x1f91b, 0x1f3fb, 0, // left-facing fist: light skin tone
+	0x1f91b, 0x1f3fc, 0, // left-facing fist: medium-light skin tone
+	0x1f91b, 0x1f3fd, 0, // left-facing fist: medium skin tone
+	0x1f91b, 0x1f3fe, 0, // left-facing fist: medium-dark skin tone
+	0x1f91b, 0x1f3ff, 0, // left-facing fist: dark skin tone
+	0x1f91c, 0x1f3fb, 0, // right-facing fist: light skin tone
+	0x1f91c, 0x1f3fc, 0, // right-facing fist: medium-light skin tone
+	0x1f91c, 0x1f3fd, 0, // right-facing fist: medium skin tone
+	0x1f91c, 0x1f3fe, 0, // right-facing fist: medium-dark skin tone
+	0x1f91c, 0x1f3ff, 0, // right-facing fist: dark skin tone
+	0x1f91d, 0x1f3fb, 0, // handshake: light skin tone
+	0x1f91d, 0x1f3fc, 0, // handshake: medium-light skin tone
+	0x1f91d, 0x1f3fd, 0, // handshake: medium skin tone
+	0x1f91d, 0x1f3fe, 0, // handshake: medium-dark skin tone
+	0x1f91d, 0x1f3ff, 0, // handshake: dark skin tone
+	0x1f91e, 0x1f3fb, 0, // crossed fingers: light skin tone
+	0x1f91e, 0x1f3fc, 0, // crossed fingers: medium-light skin tone
+	0x1f91e, 0x1f3fd, 0, // crossed fingers: medium skin tone
+	0x1f91e, 0x1f3fe, 0, // crossed fingers: medium-dark skin tone
+	0x1f91e, 0x1f3ff, 0, // crossed fingers: dark skin tone
+	0x1f91f, 0x1f3fb, 0, // love-you gesture: light skin tone
+	0x1f91f, 0x1f3fc, 0, // love-you gesture: medium-light skin tone
+	0x1f91f, 0x1f3fd, 0, // love-you gesture: medium skin tone
+	0x1f91f, 0x1f3fe, 0, // love-you gesture: medium-dark skin tone
+	0x1f91f, 0x1f3ff, 0, // love-you gesture: dark skin tone
+	0x1f926, 0x1f3fb, 0, // person facepalming: light skin tone
+	0x1f926, 0x1f3fc, 0, // person facepalming: medium-light skin tone
+	0x1f926, 0x1f3fd, 0, // person facepalming: medium skin tone
+	0x1f926, 0x1f3fe, 0, // person facepalming: medium-dark skin tone
+	0x1f926, 0x1f3ff, 0, // person facepalming: dark skin tone
+	0x1f930, 0x1f3fb, 0, // pregnant woman: light skin tone
+	0x1f930, 0x1f3fc, 0, // pregnant woman: medium-light skin tone
+	0x1f930, 0x1f3fd, 0, // pregnant woman: medium skin tone
+	0x1f930, 0x1f3fe, 0, // pregnant woman: medium-dark skin tone
+	0x1f930, 0x1f3ff, 0, // pregnant woman: dark skin tone
+	0x1f931, 0x1f3fb, 0, // breast-feeding: light skin tone
+	0x1f931, 0x1f3fc, 0, // breast-feeding: medium-light skin tone
+	0x1f931, 0x1f3fd, 0, // breast-feeding: medium skin tone
+	0x1f931, 0x1f3fe, 0, // breast-feeding: medium-dark skin tone
+	0x1f931, 0x1f3ff, 0, // breast-feeding: dark skin tone
+	0x1f932, 0x1f3fb, 0, // palms up together: light skin tone
+	0x1f932, 0x1f3fc, 0, // palms up together: medium-light skin tone
+	0x1f932, 0x1f3fd, 0, // palms up together: medium skin tone
+	0x1f932, 0x1f3fe, 0, // palms up together: medium-dark skin tone
+	0x1f932, 0x1f3ff, 0, // palms up together: dark skin tone
+	0x1f933, 0x1f3fb, 0, // selfie: light skin tone
+	0x1f933, 0x1f3fc, 0, // selfie: medium-light skin tone
+	0x1f933, 0x1f3fd, 0, // selfie: medium skin tone
+	0x1f933, 0x1f3fe, 0, // selfie: medium-dark skin tone
+	0x1f933, 0x1f3ff, 0, // selfie: dark skin tone
+	0x1f934, 0x1f3fb, 0, // prince: light skin tone
+	0x1f934, 0x1f3fc, 0, // prince: medium-light skin tone
+	0x1f934, 0x1f3fd, 0, // prince: medium skin tone
+	0x1f934, 0x1f3fe, 0, // prince: medium-dark skin tone
+	0x1f934, 0x1f3ff, 0, // prince: dark skin tone
+	0x1f935, 0x1f3fb, 0, // person in tuxedo: light skin tone
+	0x1f935, 0x1f3fc, 0, // person in tuxedo: medium-light skin tone
+	0x1f935, 0x1f3fd, 0, // person in tuxedo: medium skin tone
+	0x1f935, 0x1f3fe, 0, // person in tuxedo: medium-dark skin tone
+	0x1f935, 0x1f3ff, 0, // person in tuxedo: dark skin tone
+	0x1f936, 0x1f3fb, 0, // Mrs. Claus: light skin tone
+	0x1f936, 0x1f3fc, 0, // Mrs. Claus: medium-light skin tone
+	0x1f936, 0x1f3fd, 0, // Mrs. Claus: medium skin tone
+	0x1f936, 0x1f3fe, 0, // Mrs. Claus: medium-dark skin tone
+	0x1f936, 0x1f3ff, 0, // Mrs. Claus: dark skin tone
+	0x1f937, 0x1f3fb, 0, // person shrugging: light skin tone
+	0x1f937, 0x1f3fc, 0, // person shrugging: medium-light skin tone
+	0x1f937, 0x1f3fd, 0, // person shrugging: medium skin tone
+	0x1f937, 0x1f3fe, 0, // person shrugging: medium-dark skin tone
+	0x1f937, 0x1f3ff, 0, // person shrugging: dark skin tone
+	0x1f938, 0x1f3fb, 0, // person cartwheeling: light skin tone
+	0x1f938, 0x1f3fc, 0, // person cartwheeling: medium-light skin tone
+	0x1f938, 0x1f3fd, 0, // person cartwheeling: medium skin tone
+	0x1f938, 0x1f3fe, 0, // person cartwheeling: medium-dark skin tone
+	0x1f938, 0x1f3ff, 0, // person cartwheeling: dark skin tone
+	0x1f939, 0x1f3fb, 0, // person juggling: light skin tone
+	0x1f939, 0x1f3fc, 0, // person juggling: medium-light skin tone
+	0x1f939, 0x1f3fd, 0, // person juggling: medium skin tone
+	0x1f939, 0x1f3fe, 0, // person juggling: medium-dark skin tone
+	0x1f939, 0x1f3ff, 0, // person juggling: dark skin tone
+	0x1f93d, 0x1f3fb, 0, // person playing water polo: light skin tone
+	0x1f93d, 0x1f3fc, 0, // person playing water polo: medium-light skin tone
+	0x1f93d, 0x1f3fd, 0, // person playing water polo: medium skin tone
+	0x1f93d, 0x1f3fe, 0, // person playing water polo: medium-dark skin tone
+	0x1f93d, 0x1f3ff, 0, // person playing water polo: dark skin tone
+	0x1f93e, 0x1f3fb, 0, // person playing handball: light skin tone
+	0x1f93e, 0x1f3fc, 0, // person playing handball: medium-light skin tone
+	0x1f93e, 0x1f3fd, 0, // person playing handball: medium skin tone
+	0x1f93e, 0x1f3fe, 0, // person playing handball: medium-dark skin tone
+	0x1f93e, 0x1f3ff, 0, // person playing handball: dark skin tone
+	0x1f977, 0x1f3fb, 0, // ninja: light skin tone
+	0x1f977, 0x1f3fc, 0, // ninja: medium-light skin tone
+	0x1f977, 0x1f3fd, 0, // ninja: medium skin tone
+	0x1f977, 0x1f3fe, 0, // ninja: medium-dark skin tone
+	0x1f977, 0x1f3ff, 0, // ninja: dark skin tone
+	0x1f9b5, 0x1f3fb, 0, // leg: light skin tone
+	0x1f9b5, 0x1f3fc, 0, // leg: medium-light skin tone
+	0x1f9b5, 0x1f3fd, 0, // leg: medium skin tone
+	0x1f9b5, 0x1f3fe, 0, // leg: medium-dark skin tone
+	0x1f9b5, 0x1f3ff, 0, // leg: dark skin tone
+	0x1f9b6, 0x1f3fb, 0, // foot: light skin tone
+	0x1f9b6, 0x1f3fc, 0, // foot: medium-light skin tone
+	0x1f9b6, 0x1f3fd, 0, // foot: medium skin tone
+	0x1f9b6, 0x1f3fe, 0, // foot: medium-dark skin tone
+	0x1f9b6, 0x1f3ff, 0, // foot: dark skin tone
+	0x1f9b8, 0x1f3fb, 0, // superhero: light skin tone
+	0x1f9b8, 0x1f3fc, 0, // superhero: medium-light skin tone
+	0x1f9b8, 0x1f3fd, 0, // superhero: medium skin tone
+	0x1f9b8, 0x1f3fe, 0, // superhero: medium-dark skin tone
+	0x1f9b8, 0x1f3ff, 0, // superhero: dark skin tone
+	0x1f9b9, 0x1f3fb, 0, // supervillain: light skin tone
+	0x1f9b9, 0x1f3fc, 0, // supervillain: medium-light skin tone
+	0x1f9b9, 0x1f3fd, 0, // supervillain: medium skin tone
+	0x1f9b9, 0x1f3fe, 0, // supervillain: medium-dark skin tone
+	0x1f9b9, 0x1f3ff, 0, // supervillain: dark skin tone
+	0x1f9bb, 0x1f3fb, 0, // ear with hearing aid: light skin tone
+	0x1f9bb, 0x1f3fc, 0, // ear with hearing aid: medium-light skin tone
+	0x1f9bb, 0x1f3fd, 0, // ear with hearing aid: medium skin tone
+	0x1f9bb, 0x1f3fe, 0, // ear with hearing aid: medium-dark skin tone
+	0x1f9bb, 0x1f3ff, 0, // ear with hearing aid: dark skin tone
+	0x1f9cd, 0x1f3fb, 0, // person standing: light skin tone
+	0x1f9cd, 0x1f3fc, 0, // person standing: medium-light skin tone
+	0x1f9cd, 0x1f3fd, 0, // person standing: medium skin tone
+	0x1f9cd, 0x1f3fe, 0, // person standing: medium-dark skin tone
+	0x1f9cd, 0x1f3ff, 0, // person standing: dark skin tone
+	0x1f9ce, 0x1f3fb, 0, // person kneeling: light skin tone
+	0x1f9ce, 0x1f3fc, 0, // person kneeling: medium-light skin tone
+	0x1f9ce, 0x1f3fd, 0, // person kneeling: medium skin tone
+	0x1f9ce, 0x1f3fe, 0, // person kneeling: medium-dark skin tone
+	0x1f9ce, 0x1f3ff, 0, // person kneeling: dark skin tone
+	0x1f9cf, 0x1f3fb, 0, // deaf person: light skin tone
+	0x1f9cf, 0x1f3fc, 0, // deaf person: medium-light skin tone
+	0x1f9cf, 0x1f3fd, 0, // deaf person: medium skin tone
+	0x1f9cf, 0x1f3fe, 0, // deaf person: medium-dark skin tone
+	0x1f9cf, 0x1f3ff, 0, // deaf person: dark skin tone
+	0x1f9d1, 0x1f3fb, 0, // person: light skin tone
+	0x1f9d1, 0x1f3fc, 0, // person: medium-light skin tone
+	0x1f9d1, 0x1f3fd, 0, // person: medium skin tone
+	0x1f9d1, 0x1f3fe, 0, // person: medium-dark skin tone
+	0x1f9d1, 0x1f3ff, 0, // person: dark skin tone
+	0x1f9d2, 0x1f3fb, 0, // child: light skin tone
+	0x1f9d2, 0x1f3fc, 0, // child: medium-light skin tone
+	0x1f9d2, 0x1f3fd, 0, // child: medium skin tone
+	0x1f9d2, 0x1f3fe, 0, // child: medium-dark skin tone
+	0x1f9d2, 0x1f3ff, 0, // child: dark skin tone
+	0x1f9d3, 0x1f3fb, 0, // older person: light skin tone
+	0x1f9d3, 0x1f3fc, 0, // older person: medium-light skin tone
+	0x1f9d3, 0x1f3fd, 0, // older person: medium skin tone
+	0x1f9d3, 0x1f3fe, 0, // older person: medium-dark skin tone
+	0x1f9d3, 0x1f3ff, 0, // older person: dark skin tone
+	0x1f9d4, 0x1f3fb, 0, // person: light skin tone, beard
+	0x1f9d4, 0x1f3fc, 0, // person: medium-light skin tone, beard
+	0x1f9d4, 0x1f3fd, 0, // person: medium skin tone, beard
+	0x1f9d4, 0x1f3fe, 0, // person: medium-dark skin tone, beard
+	0x1f9d4, 0x1f3ff, 0, // person: dark skin tone, beard
+	0x1f9d5, 0x1f3fb, 0, // woman with headscarf: light skin tone
+	0x1f9d5, 0x1f3fc, 0, // woman with headscarf: medium-light skin tone
+	0x1f9d5, 0x1f3fd, 0, // woman with headscarf: medium skin tone
+	0x1f9d5, 0x1f3fe, 0, // woman with headscarf: medium-dark skin tone
+	0x1f9d5, 0x1f3ff, 0, // woman with headscarf: dark skin tone
+	0x1f9d6, 0x1f3fb, 0, // person in steamy room: light skin tone
+	0x1f9d6, 0x1f3fc, 0, // person in steamy room: medium-light skin tone
+	0x1f9d6, 0x1f3fd, 0, // person in steamy room: medium skin tone
+	0x1f9d6, 0x1f3fe, 0, // person in steamy room: medium-dark skin tone
+	0x1f9d6, 0x1f3ff, 0, // person in steamy room: dark skin tone
+	0x1f9d7, 0x1f3fb, 0, // person climbing: light skin tone
+	0x1f9d7, 0x1f3fc, 0, // person climbing: medium-light skin tone
+	0x1f9d7, 0x1f3fd, 0, // person climbing: medium skin tone
+	0x1f9d7, 0x1f3fe, 0, // person climbing: medium-dark skin tone
+	0x1f9d7, 0x1f3ff, 0, // person climbing: dark skin tone
+	0x1f9d8, 0x1f3fb, 0, // person in lotus position: light skin tone
+	0x1f9d8, 0x1f3fc, 0, // person in lotus position: medium-light skin tone
+	0x1f9d8, 0x1f3fd, 0, // person in lotus position: medium skin tone
+	0x1f9d8, 0x1f3fe, 0, // person in lotus position: medium-dark skin tone
+	0x1f9d8, 0x1f3ff, 0, // person in lotus position: dark skin tone
+	0x1f9d9, 0x1f3fb, 0, // mage: light skin tone
+	0x1f9d9, 0x1f3fc, 0, // mage: medium-light skin tone
+	0x1f9d9, 0x1f3fd, 0, // mage: medium skin tone
+	0x1f9d9, 0x1f3fe, 0, // mage: medium-dark skin tone
+	0x1f9d9, 0x1f3ff, 0, // mage: dark skin tone
+	0x1f9da, 0x1f3fb, 0, // fairy: light skin tone
+	0x1f9da, 0x1f3fc, 0, // fairy: medium-light skin tone
+	0x1f9da, 0x1f3fd, 0, // fairy: medium skin tone
+	0x1f9da, 0x1f3fe, 0, // fairy: medium-dark skin tone
+	0x1f9da, 0x1f3ff, 0, // fairy: dark skin tone
+	0x1f9db, 0x1f3fb, 0, // vampire: light skin tone
+	0x1f9db, 0x1f3fc, 0, // vampire: medium-light skin tone
+	0x1f9db, 0x1f3fd, 0, // vampire: medium skin tone
+	0x1f9db, 0x1f3fe, 0, // vampire: medium-dark skin tone
+	0x1f9db, 0x1f3ff, 0, // vampire: dark skin tone
+	0x1f9dc, 0x1f3fb, 0, // merperson: light skin tone
+	0x1f9dc, 0x1f3fc, 0, // merperson: medium-light skin tone
+	0x1f9dc, 0x1f3fd, 0, // merperson: medium skin tone
+	0x1f9dc, 0x1f3fe, 0, // merperson: medium-dark skin tone
+	0x1f9dc, 0x1f3ff, 0, // merperson: dark skin tone
+	0x1f9dd, 0x1f3fb, 0, // elf: light skin tone
+	0x1f9dd, 0x1f3fc, 0, // elf: medium-light skin tone
+	0x1f9dd, 0x1f3fd, 0, // elf: medium skin tone
+	0x1f9dd, 0x1f3fe, 0, // elf: medium-dark skin tone
+	0x1f9dd, 0x1f3ff, 0, // elf: dark skin tone
+	0x1fac3, 0x1f3fb, 0, // pregnant man: light skin tone
+	0x1fac3, 0x1f3fc, 0, // pregnant man: medium-light skin tone
+	0x1fac3, 0x1f3fd, 0, // pregnant man: medium skin tone
+	0x1fac3, 0x1f3fe, 0, // pregnant man: medium-dark skin tone
+	0x1fac3, 0x1f3ff, 0, // pregnant man: dark skin tone
+	0x1fac4, 0x1f3fb, 0, // pregnant person: light skin tone
+	0x1fac4, 0x1f3fc, 0, // pregnant person: medium-light skin tone
+	0x1fac4, 0x1f3fd, 0, // pregnant person: medium skin tone
+	0x1fac4, 0x1f3fe, 0, // pregnant person: medium-dark skin tone
+	0x1fac4, 0x1f3ff, 0, // pregnant person: dark skin tone
+	0x1fac5, 0x1f3fb, 0, // person with crown: light skin tone
+	0x1fac5, 0x1f3fc, 0, // person with crown: medium-light skin tone
+	0x1fac5, 0x1f3fd, 0, // person with crown: medium skin tone
+	0x1fac5, 0x1f3fe, 0, // person with crown: medium-dark skin tone
+	0x1fac5, 0x1f3ff, 0, // person with crown: dark skin tone
+	0x1faf0, 0x1f3fb, 0, // hand with index finger and thumb crossed: light skin tone
+	0x1faf0, 0x1f3fc, 0, // hand with index finger and thumb crossed: medium-light skin tone
+	0x1faf0, 0x1f3fd, 0, // hand with index finger and thumb crossed: medium skin tone
+	0x1faf0, 0x1f3fe, 0, // hand with index finger and thumb crossed: medium-dark skin tone
+	0x1faf0, 0x1f3ff, 0, // hand with index finger and thumb crossed: dark skin tone
+	0x1faf1, 0x1f3fb, 0, // rightwards hand: light skin tone
+	0x1faf1, 0x1f3fc, 0, // rightwards hand: medium-light skin tone
+	0x1faf1, 0x1f3fd, 0, // rightwards hand: medium skin tone
+	0x1faf1, 0x1f3fe, 0, // rightwards hand: medium-dark skin tone
+	0x1faf1, 0x1f3ff, 0, // rightwards hand: dark skin tone
+	0x1faf2, 0x1f3fb, 0, // leftwards hand: light skin tone
+	0x1faf2, 0x1f3fc, 0, // leftwards hand: medium-light skin tone
+	0x1faf2, 0x1f3fd, 0, // leftwards hand: medium skin tone
+	0x1faf2, 0x1f3fe, 0, // leftwards hand: medium-dark skin tone
+	0x1faf2, 0x1f3ff, 0, // leftwards hand: dark skin tone
+	0x1faf3, 0x1f3fb, 0, // palm down hand: light skin tone
+	0x1faf3, 0x1f3fc, 0, // palm down hand: medium-light skin tone
+	0x1faf3, 0x1f3fd, 0, // palm down hand: medium skin tone
+	0x1faf3, 0x1f3fe, 0, // palm down hand: medium-dark skin tone
+	0x1faf3, 0x1f3ff, 0, // palm down hand: dark skin tone
+	0x1faf4, 0x1f3fb, 0, // palm up hand: light skin tone
+	0x1faf4, 0x1f3fc, 0, // palm up hand: medium-light skin tone
+	0x1faf4, 0x1f3fd, 0, // palm up hand: medium skin tone
+	0x1faf4, 0x1f3fe, 0, // palm up hand: medium-dark skin tone
+	0x1faf4, 0x1f3ff, 0, // palm up hand: dark skin tone
+	0x1faf5, 0x1f3fb, 0, // index pointing at the viewer: light skin tone
+	0x1faf5, 0x1f3fc, 0, // index pointing at the viewer: medium-light skin tone
+	0x1faf5, 0x1f3fd, 0, // index pointing at the viewer: medium skin tone
+	0x1faf5, 0x1f3fe, 0, // index pointing at the viewer: medium-dark skin tone
+	0x1faf5, 0x1f3ff, 0, // index pointing at the viewer: dark skin tone
+	0x1faf6, 0x1f3fb, 0, // heart hands: light skin tone
+	0x1faf6, 0x1f3fc, 0, // heart hands: medium-light skin tone
+	0x1faf6, 0x1f3fd, 0, // heart hands: medium skin tone
+	0x1faf6, 0x1f3fe, 0, // heart hands: medium-dark skin tone
+	0x1faf6, 0x1f3ff, 0, // heart hands: dark skin tone
+	0x1faf7, 0x1f3fb, 0, // leftwards pushing hand: light skin tone
+	0x1faf7, 0x1f3fc, 0, // leftwards pushing hand: medium-light skin tone
+	0x1faf7, 0x1f3fd, 0, // leftwards pushing hand: medium skin tone
+	0x1faf7, 0x1f3fe, 0, // leftwards pushing hand: medium-dark skin tone
+	0x1faf7, 0x1f3ff, 0, // leftwards pushing hand: dark skin tone
+	0x1faf8, 0x1f3fb, 0, // rightwards pushing hand: light skin tone
+	0x1faf8, 0x1f3fc, 0, // rightwards pushing hand: medium-light skin tone
+	0x1faf8, 0x1f3fd, 0, // rightwards pushing hand: medium skin tone
+	0x1faf8, 0x1f3fe, 0, // rightwards pushing hand: medium-dark skin tone
+	0x1faf8, 0x1f3ff, 0, // rightwards pushing hand: dark skin tone
+}
+
+var splitRGIEmojiModifierSequence lazyStrings
+
+var charsRGIEmojiTagSequence = []ast.Range{}
+
+var stringsRGIEmojiTagSequence = []rune{
+	0x1f3f4, 0xe0067, 0xe0062, 0xe0065, 0xe006e, 0xe0067, 0xe007f, 0, // flag: England
+	0x1f3f4, 0xe0067, 0xe0062, 0xe0073, 0xe0063, 0xe0074, 0xe007f, 0, // flag: Scotland
+	0x1f3f4, 0xe0067, 0xe0062, 0xe0077, 0xe006c, 0xe0073, 0xe007f, 0, // flag: Wales
+}
+
+var splitRGIEmojiTagSequence lazyStrings
+
+var charsRGIEmojiZWJSequence = []ast.Range{}
+
+var stringsRGIEmojiZWJSequence = []rune{
+	0x1f468, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0, // couple with heart: man, man
+	0x1f468, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0, // kiss: man, man
+	0x1f468, 0x200d, 0x1f466, 0, // family: man, boy
+	0x1f468, 0x200d, 0x1f466, 0x200d, 0x1f466, 0, // family: man, boy, boy
+	0x1f468, 0x200d, 0x1f467, 0, // family: man, girl
+	0x1f468, 0x200d, 0x1f467, 0x200d, 0x1f466, 0, // family: man, girl, boy
+	0x1f468, 0x200d, 0x1f467, 0x200d, 0x1f467, 0, // family: man, girl, girl
+	0x1f468, 0x200d, 0x1f468, 0x200d, 0x1f466, 0, // family: man, man, boy
+	0x1f468, 0x200d, 0x1f468, 0x200d, 0x1f466, 0x200d, 0x1f466, 0, // family: man, man, boy, boy
+	0x1f468, 0x200d, 0x1f468, 0x200d, 0x1f467, 0, // family: man, man, girl
+	0x1f468, 0x200d, 0x1f468, 0x200d, 0x1f467, 0x200d, 0x1f466, 0, // family: man, man, girl, boy
+	0x1f468, 0x200d, 0x1f468, 0x200d, 0x1f467, 0x200d, 0x1f467, 0, // family: man, man, girl, girl
+	0x1f468, 0x200d, 0x1f469, 0x200d, 0x1f466, 0, // family: man, woman, boy
+	0x1f468, 0x200d, 0x1f469, 0x200d, 0x1f466, 0x200d, 0x1f466, 0, // family: man, woman, boy, boy
+	0x1f468, 0x200d, 0x1f469, 0x200d, 0x1f467, 0, // family: man, woman, girl
+	0x1f468, 0x200d, 0x1f469, 0x200d, 0x1f467, 0x200d, 0x1f466, 0, // family: man, woman, girl, boy
+	0x1f468, 0x200d, 0x1f469, 0x200d, 0x1f467, 0x200d, 0x1f467, 0, // family: man, woman, girl, girl
+	0x1f468, 0x1f3fb, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3fb, 0, // couple with heart: man, man, light skin tone
+	0x1f468, 0x1f3fb, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3fc, 0, // couple with heart: man, man, light skin tone, medium-light skin tone
+	0x1f468, 0x1f3fb, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3fd, 0, // couple with heart: man, man, light skin tone, medium skin tone
+	0x1f468, 0x1f3fb, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3fe, 0, // couple with heart: man, man, light skin tone, medium-dark skin tone
+	0x1f468, 0x1f3fb, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3ff, 0, // couple with heart: man, man, light skin tone, dark skin tone
+	0x1f468, 0x1f3fb, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3fb, 0, // kiss: man, man, light skin tone
+	0x1f468, 0x1f3fb, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3fc, 0, // kiss: man, man, light skin tone, medium-light skin tone
+	0x1f468, 0x1f3fb, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3fd, 0, // kiss: man, man, light skin tone, medium skin tone
+	0x1f468, 0x1f3fb, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3fe, 0, // kiss: man, man, light skin tone, medium-dark skin tone
+	0x1f468, 0x1f3fb, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3ff, 0, // kiss: man, man, light skin tone, dark skin tone
+	0x1f468, 0x1f3fb, 0x200d, 0x1f91d, 0x200d, 0x1f468, 0x1f3fc, 0, // men holding hands: light skin tone, medium-light skin tone
+	0x1f468, 0x1f3fb, 0x200d, 0x1f91d, 0x200d, 0x1f468, 0x1f3fd, 0, // men holding hands: light skin tone, medium skin tone
+	0x1f468, 0x1f3fb, 0x200d, 0x1f91d, 0x200d, 0x1f468, 0x1f3fe, 0, // men holding hands: light skin tone, medium-dark skin tone
+	0x1f468, 0x1f3fb, 0x200d, 0x1f91d, 0x200d, 0x1f468, 0x1f3ff, 0, // men holding hands: light skin tone, dark skin tone
+	0x1f468, 0x1f3fc, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3fb, 0, // couple with heart: man, man, medium-light skin tone, light skin tone
+	0x1f468, 0x1f3fc, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3fc, 0, // couple with heart: man, man, medium-light skin tone
+	0x1f468, 0x1f3fc, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3fd, 0, // couple with heart: man, man, medium-light skin tone, medium skin tone
+	0x1f468, 0x1f3fc, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3fe, 0, // couple with heart: man, man, medium-light skin tone, medium-dark skin tone
+	0x1f468, 0x1f3fc, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3ff, 0, // couple with heart: man, man, medium-light skin tone, dark skin tone
+	0x1f468, 0x1f3fc, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3fb, 0, // kiss: man, man, medium-light skin tone, light skin tone
+	0x1f468, 0x1f3fc, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3fc, 0, // kiss: man, man, medium-light skin tone
+	0x1f468, 0x1f3fc, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3fd, 0, // kiss: man, man, medium-light skin tone, medium skin tone
+	0x1f468, 0x1f3fc, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3fe, 0, // kiss: man, man, medium-light skin tone, medium-dark skin tone
+	0x1f468, 0x1f3fc, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3ff, 0, // kiss: man, man, medium-light skin tone, dark skin tone
+	0x1f468, 0x1f3fc, 0x200d, 0x1f91d, 0x200d, 0x1f468, 0x1f3fb, 0, // men holding hands: medium-light skin tone, light skin tone
+	0x1f468, 0x1f3fc, 0x200d, 0x1f91d, 0x200d, 0x1f468, 0x1f3fd, 0, // men holding hands: medium-light skin tone, medium skin tone
+	0x1f468, 0x1f3fc, 0x200d, 0x1f91d, 0x200d, 0x1f468, 0x1f3fe, 0, // men holding hands: medium-light skin tone, medium-dark skin tone
+	0x1f468, 0x1f3fc, 0x200d, 0x1f91d, 0x200d, 0x1f468, 0x1f3ff, 0, // men holding hands: medium-light skin tone, dark skin tone
+	0x1f468, 0x1f3fd, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3fb, 0, // couple with heart: man, man, medium skin tone, light skin tone
+	0x1f468, 0x1f3fd, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3fc, 0, // couple with heart: man, man, medium skin tone, medium-light skin tone
+	0x1f468, 0x1f3fd, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3fd, 0, // couple with heart: man, man, medium skin tone
+	0x1f468, 0x1f3fd, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3fe, 0, // couple with heart: man, man, medium skin tone, medium-dark skin tone
+	0x1f468, 0x1f3fd, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3ff, 0, // couple with heart: man, man, medium skin tone, dark skin tone
+	0x1f468, 0x1f3fd, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3fb, 0, // kiss: man, man, medium skin tone, light skin tone
+	0x1f468, 0x1f3fd, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3fc, 0, // kiss: man, man, medium skin tone, medium-light skin tone
+	0x1f468, 0x1f3fd, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3fd, 0, // kiss: man, man, medium skin tone
+	0x1f468, 0x1f3fd, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3fe, 0, // kiss: man, man, medium skin tone, medium-dark skin tone
+	0x1f468, 0x1f3fd, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3ff, 0, // kiss: man, man, medium skin tone, dark skin tone
+	0x1f468, 0x1f3fd, 0x200d, 0x1f91d, 0x200d, 0x1f468, 0x1f3fb, 0, // men holding hands: medium skin tone, light skin tone
+	0x1f468, 0x1f3fd, 0x200d, 0x1f91d, 0x200d, 0x1f468, 0x1f3fc, 0, // men holding hands: medium skin tone, medium-light skin tone
+	0x1f468, 0x1f3fd, 0x200d, 0x1f91d, 0x200d, 0x1f468, 0x1f3fe, 0, // men holding hands: medium skin tone, medium-dark skin tone
+	0x1f468, 0x1f3fd, 0x200d, 0x1f91d, 0x200d, 0x1f468, 0x1f3ff, 0, // men holding hands: medium skin tone, dark skin tone
+	0x1f468, 0x1f3fe, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3fb, 0, // couple with heart: man, man, medium-dark skin tone, light skin tone
+	0x1f468, 0x1f3fe, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3fc, 0, // couple with heart: man, man, medium-dark skin tone, medium-light skin tone
+	0x1f468, 0x1f3fe, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3fd, 0, // couple with heart: man, man, medium-dark skin tone, medium skin tone
+	0x1f468, 0x1f3fe, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3fe, 0, // couple with heart: man, man, medium-dark skin tone
+	0x1f468, 0x1f3fe, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3ff, 0, // couple with heart: man, man, medium-dark skin tone, dark skin tone
+	0x1f468, 0x1f3fe, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3fb, 0, // kiss: man, man, medium-dark skin tone, light skin tone
+	0x1f468, 0x1f3fe, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3fc, 0, // kiss: man, man, medium-dark skin tone, medium-light skin tone
+	0x1f468, 0x1f3fe, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3fd, 0, // kiss: man, man, medium-dark skin tone, medium skin tone
+	0x1f468, 0x1f3fe, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3fe, 0, // kiss: man, man, medium-dark skin tone
+	0x1f468, 0x1f3fe, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3ff, 0, // kiss: man, man, medium-dark skin tone, dark skin tone
+	0x1f468, 0x1f3fe, 0x200d, 0x1f91d, 0x200d, 0x1f468, 0x1f3fb, 0, // men holding hands: medium-dark skin tone, light skin tone
+	0x1f468, 0x1f3fe, 0x200d, 0x1f91d, 0x200d, 0x1f468, 0x1f3fc, 0, // men holding hands: medium-dark skin tone, medium-light skin tone
+	0x1f468, 0x1f3fe, 0x200d, 0x1f91d, 0x200d, 0x1f468, 0x1f3fd, 0, // men holding hands: medium-dark skin tone, medium skin tone
+	0x1f468, 0x1f3fe, 0x200d, 0x1f91d, 0x200d, 0x1f468, 0x1f3ff, 0, // men holding hands: medium-dark skin tone, dark skin tone
+	0x1f468, 0x1f3ff, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3fb, 0, // couple with heart: man, man, dark skin tone, light skin tone
+	0x1f468, 0x1f3ff, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3fc, 0, // couple with heart: man, man, dark skin tone, medium-light skin tone
+	0x1f468, 0x1f3ff, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3fd, 0, // couple with heart: man, man, dark skin tone, medium skin tone
+	0x1f468, 0x1f3ff, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3fe, 0, // couple with heart: man, man, dark skin tone, medium-dark skin tone
+	0x1f468, 0x1f3ff, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3ff, 0, // couple with heart: man, man, dark skin tone
+	0x1f468, 0x1f3ff, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3fb, 0, // kiss: man, man, dark skin tone, light skin tone
+	0x1f468, 0x1f3ff, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3fc, 0, // kiss: man, man, dark skin tone, medium-light skin tone
+	0x1f468, 0x1f3ff, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3fd, 0, // kiss: man, man, dark skin tone, medium skin tone
+	0x1f468, 0x1f3ff, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3fe, 0, // kiss: man, man, dark skin tone, medium-dark skin tone
+	0x1f468, 0x1f3ff, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3ff, 0, // kiss: man, man, dark skin tone
+	0x1f468, 0x1f3ff, 0x200d, 0x1f91d, 0x200d, 0x1f468, 0x1f3fb, 0, // men holding hands: dark skin tone, light skin tone
+	0x1f468, 0x1f3ff, 0x200d, 0x1f91d, 0x200d, 0x1f468, 0x1f3fc, 0, // men holding hands: dark skin tone, medium-light skin tone
+	0x1f468, 0x1f3ff, 0x200d, 0x1f91d, 0x200d, 0x1f468, 0x1f3fd, 0, // men holding hands: dark skin tone, medium skin tone
+	0x1f468, 0x1f3ff, 0x200d, 0x1f91d, 0x200d, 0x1f468, 0x1f3fe, 0, // men holding hands: dark skin tone, medium-dark skin tone
+	0x1f469, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0, // couple with heart: woman, man
+	0x1f469, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f469, 0, // couple with heart: woman, woman
+	0x1f469, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0, // kiss: woman, man
+	0x1f469, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f469, 0, // kiss: woman, woman
+	0x1f469, 0x200d, 0x1f466, 0, // family: woman, boy
+	0x1f469, 0x200d, 0x1f466, 0x200d, 0x1f466, 0, // family: woman, boy, boy
+	0x1f469, 0x200d, 0x1f467, 0, // family: woman, girl
+	0x1f469, 0x200d, 0x1f467, 0x200d, 0x1f466, 0, // family: woman, girl, boy
+	0x1f469, 0x200d, 0x1f467, 0x200d, 0x1f467, 0, // family: woman, girl, girl
+	0x1f469, 0x200d, 0x1f469, 0x200d, 0x1f466, 0, // family: woman, woman, boy
+	0x1f469, 0x200d, 0x1f469, 0x200d, 0x1f466, 0x200d, 0x1f466, 0, // family: woman, woman, boy, boy
+	0x1f469, 0x200d, 0x1f469, 0x200d, 0x1f467, 0, // family: woman, woman, girl
+	0x1f469, 0x200d, 0x1f469, 0x200d, 0x1f467, 0x200d, 0x1f466, 0, // family: woman, woman, girl, boy
+	0x1f469, 0x200d, 0x1f469, 0x200d, 0x1f467, 0x200d, 0x1f467, 0, // family: woman, woman, girl, girl
+	0x1f469, 0x1f3fb, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3fb, 0, // couple with heart: woman, man, light skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3fc, 0, // couple with heart: woman, man, light skin tone, medium-light skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3fd, 0, // couple with heart: woman, man, light skin tone, medium skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3fe, 0, // couple with heart: woman, man, light skin tone, medium-dark skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3ff, 0, // couple with heart: woman, man, light skin tone, dark skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f469, 0x1f3fb, 0, // couple with heart: woman, woman, light skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f469, 0x1f3fc, 0, // couple with heart: woman, woman, light skin tone, medium-light skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f469, 0x1f3fd, 0, // couple with heart: woman, woman, light skin tone, medium skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f469, 0x1f3fe, 0, // couple with heart: woman, woman, light skin tone, medium-dark skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f469, 0x1f3ff, 0, // couple with heart: woman, woman, light skin tone, dark skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3fb, 0, // kiss: woman, man, light skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3fc, 0, // kiss: woman, man, light skin tone, medium-light skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3fd, 0, // kiss: woman, man, light skin tone, medium skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3fe, 0, // kiss: woman, man, light skin tone, medium-dark skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3ff, 0, // kiss: woman, man, light skin tone, dark skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f469, 0x1f3fb, 0, // kiss: woman, woman, light skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f469, 0x1f3fc, 0, // kiss: woman, woman, light skin tone, medium-light skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f469, 0x1f3fd, 0, // kiss: woman, woman, light skin tone, medium skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f469, 0x1f3fe, 0, // kiss: woman, woman, light skin tone, medium-dark skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f469, 0x1f3ff, 0, // kiss: woman, woman, light skin tone, dark skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x1f91d, 0x200d, 0x1f468, 0x1f3fc, 0, // woman and man holding hands: light skin tone, medium-light skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x1f91d, 0x200d, 0x1f468, 0x1f3fd, 0, // woman and man holding hands: light skin tone, medium skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x1f91d, 0x200d, 0x1f468, 0x1f3fe, 0, // woman and man holding hands: light skin tone, medium-dark skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x1f91d, 0x200d, 0x1f468, 0x1f3ff, 0, // woman and man holding hands: light skin tone, dark skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x1f91d, 0x200d, 0x1f469, 0x1f3fc, 0, // women holding hands: light skin tone, medium-light skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x1f91d, 0x200d, 0x1f469, 0x1f3fd, 0, // women holding hands: light skin tone, medium skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x1f91d, 0x200d, 0x1f469, 0x1f3fe, 0, // women holding hands: light skin tone, medium-dark skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x1f91d, 0x200d, 0x1f469, 0x1f3ff, 0, // women holding hands: light skin tone, dark skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3fb, 0, // couple with heart: woman, man, medium-light skin tone, light skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3fc, 0, // couple with heart: woman, man, medium-light skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3fd, 0, // couple with heart: woman, man, medium-light skin tone, medium skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3fe, 0, // couple with heart: woman, man, medium-light skin tone, medium-dark skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3ff, 0, // couple with heart: woman, man, medium-light skin tone, dark skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f469, 0x1f3fb, 0, // couple with heart: woman, woman, medium-light skin tone, light skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f469, 0x1f3fc, 0, // couple with heart: woman, woman, medium-light skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f469, 0x1f3fd, 0, // couple with heart: woman, woman, medium-light skin tone, medium skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f469, 0x1f3fe, 0, // couple with heart: woman, woman, medium-light skin tone, medium-dark skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f469, 0x1f3ff, 0, // couple with heart: woman, woman, medium-light skin tone, dark skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3fb, 0, // kiss: woman, man, medium-light skin tone, light skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3fc, 0, // kiss: woman, man, medium-light skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3fd, 0, // kiss: woman, man, medium-light skin tone, medium skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3fe, 0, // kiss: woman, man, medium-light skin tone, medium-dark skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3ff, 0, // kiss: woman, man, medium-light skin tone, dark skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f469, 0x1f3fb, 0, // kiss: woman, woman, medium-light skin tone, light skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f469, 0x1f3fc, 0, // kiss: woman, woman, medium-light skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f469, 0x1f3fd, 0, // kiss: woman, woman, medium-light skin tone, medium skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f469, 0x1f3fe, 0, // kiss: woman, woman, medium-light skin tone, medium-dark skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f469, 0x1f3ff, 0, // kiss: woman, woman, medium-light skin tone, dark skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x1f91d, 0x200d, 0x1f468, 0x1f3fb, 0, // woman and man holding hands: medium-light skin tone, light skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x1f91d, 0x200d, 0x1f468, 0x1f3fd, 0, // woman and man holding hands: medium-light skin tone, medium skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x1f91d, 0x200d, 0x1f468, 0x1f3fe, 0, // woman and man holding hands: medium-light skin tone, medium-dark skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x1f91d, 0x200d, 0x1f468, 0x1f3ff, 0, // woman and man holding hands: medium-light skin tone, dark skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x1f91d, 0x200d, 0x1f469, 0x1f3fb, 0, // women holding hands: medium-light skin tone, light skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x1f91d, 0x200d, 0x1f469, 0x1f3fd, 0, // women holding hands: medium-light skin tone, medium skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x1f91d, 0x200d, 0x1f469, 0x1f3fe, 0, // women holding hands: medium-light skin tone, medium-dark skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x1f91d, 0x200d, 0x1f469, 0x1f3ff, 0, // women holding hands: medium-light skin tone, dark skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3fb, 0, // couple with heart: woman, man, medium skin tone, light skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3fc, 0, // couple with heart: woman, man, medium skin tone, medium-light skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3fd, 0, // couple with heart: woman, man, medium skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3fe, 0, // couple with heart: woman, man, medium skin tone, medium-dark skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3ff, 0, // couple with heart: woman, man, medium skin tone, dark skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f469, 0x1f3fb, 0, // couple with heart: woman, woman, medium skin tone, light skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f469, 0x1f3fc, 0, // couple with heart: woman, woman, medium skin tone, medium-light skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f469, 0x1f3fd, 0, // couple with heart: woman, woman, medium skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f469, 0x1f3fe, 0, // couple with heart: woman, woman, medium skin tone, medium-dark skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f469, 0x1f3ff, 0, // couple with heart: woman, woman, medium skin tone, dark skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3fb, 0, // kiss: woman, man, medium skin tone, light skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3fc, 0, // kiss: woman, man, medium skin tone, medium-light skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3fd, 0, // kiss: woman, man, medium skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3fe, 0, // kiss: woman, man, medium skin tone, medium-dark skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3ff, 0, // kiss: woman, man, medium skin tone, dark skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f469, 0x1f3fb, 0, // kiss: woman, woman, medium skin tone, light skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f469, 0x1f3fc, 0, // kiss: woman, woman, medium skin tone, medium-light skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f469, 0x1f3fd, 0, // kiss: woman, woman, medium skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f469, 0x1f3fe, 0, // kiss: woman, woman, medium skin tone, medium-dark skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f469, 0x1f3ff, 0, // kiss: woman, woman, medium skin tone, dark skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x1f91d, 0x200d, 0x1f468, 0x1f3fb, 0, // woman and man holding hands: medium skin tone, light skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x1f91d, 0x200d, 0x1f468, 0x1f3fc, 0, // woman and man holding hands: medium skin tone, medium-light skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x1f91d, 0x200d, 0x1f468, 0x1f3fe, 0, // woman and man holding hands: medium skin tone, medium-dark skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x1f91d, 0x200d, 0x1f468, 0x1f3ff, 0, // woman and man holding hands: medium skin tone, dark skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x1f91d, 0x200d, 0x1f469, 0x1f3fb, 0, // women holding hands: medium skin tone, light skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x1f91d, 0x200d, 0x1f469, 0x1f3fc, 0, // women holding hands: medium skin tone, medium-light skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x1f91d, 0x200d, 0x1f469, 0x1f3fe, 0, // women holding hands: medium skin tone, medium-dark skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x1f91d, 0x200d, 0x1f469, 0x1f3ff, 0, // women holding hands: medium skin tone, dark skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3fb, 0, // couple with heart: woman, man, medium-dark skin tone, light skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3fc, 0, // couple with heart: woman, man, medium-dark skin tone, medium-light skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3fd, 0, // couple with heart: woman, man, medium-dark skin tone, medium skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3fe, 0, // couple with heart: woman, man, medium-dark skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3ff, 0, // couple with heart: woman, man, medium-dark skin tone, dark skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f469, 0x1f3fb, 0, // couple with heart: woman, woman, medium-dark skin tone, light skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f469, 0x1f3fc, 0, // couple with heart: woman, woman, medium-dark skin tone, medium-light skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f469, 0x1f3fd, 0, // couple with heart: woman, woman, medium-dark skin tone, medium skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f469, 0x1f3fe, 0, // couple with heart: woman, woman, medium-dark skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f469, 0x1f3ff, 0, // couple with heart: woman, woman, medium-dark skin tone, dark skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3fb, 0, // kiss: woman, man, medium-dark skin tone, light skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3fc, 0, // kiss: woman, man, medium-dark skin tone, medium-light skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3fd, 0, // kiss: woman, man, medium-dark skin tone, medium skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3fe, 0, // kiss: woman, man, medium-dark skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3ff, 0, // kiss: woman, man, medium-dark skin tone, dark skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f469, 0x1f3fb, 0, // kiss: woman, woman, medium-dark skin tone, light skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f469, 0x1f3fc, 0, // kiss: woman, woman, medium-dark skin tone, medium-light skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f469, 0x1f3fd, 0, // kiss: woman, woman, medium-dark skin tone, medium skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f469, 0x1f3fe, 0, // kiss: woman, woman, medium-dark skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f469, 0x1f3ff, 0, // kiss: woman, woman, medium-dark skin tone, dark skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x1f91d, 0x200d, 0x1f468, 0x1f3fb, 0, // woman and man holding hands: medium-dark skin tone, light skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x1f91d, 0x200d, 0x1f468, 0x1f3fc, 0, // woman and man holding hands: medium-dark skin tone, medium-light skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x1f91d, 0x200d, 0x1f468, 0x1f3fd, 0, // woman and man holding hands: medium-dark skin tone, medium skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x1f91d, 0x200d, 0x1f468, 0x1f3ff, 0, // woman and man holding hands: medium-dark skin tone, dark skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x1f91d, 0x200d, 0x1f469, 0x1f3fb, 0, // women holding hands: medium-dark skin tone, light skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x1f91d, 0x200d, 0x1f469, 0x1f3fc, 0, // women holding hands: medium-dark skin tone, medium-light skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x1f91d, 0x200d, 0x1f469, 0x1f3fd, 0, // women holding hands: medium-dark skin tone, medium skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x1f91d, 0x200d, 0x1f469, 0x1f3ff, 0, // women holding hands: medium-dark skin tone, dark skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3fb, 0, // couple with heart: woman, man, dark skin tone, light skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3fc, 0, // couple with heart: woman, man, dark skin tone, medium-light skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3fd, 0, // couple with heart: woman, man, dark skin tone, medium skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3fe, 0, // couple with heart: woman, man, dark skin tone, medium-dark skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3ff, 0, // couple with heart: woman, man, dark skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f469, 0x1f3fb, 0, // couple with heart: woman, woman, dark skin tone, light skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f469, 0x1f3fc, 0, // couple with heart: woman, woman, dark skin tone, medium-light skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f469, 0x1f3fd, 0, // couple with heart: woman, woman, dark skin tone, medium skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f469, 0x1f3fe, 0, // couple with heart: woman, woman, dark skin tone, medium-dark skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f469, 0x1f3ff, 0, // couple with heart: woman, woman, dark skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3fb, 0, // kiss: woman, man, dark skin tone, light skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3fc, 0, // kiss: woman, man, dark skin tone, medium-light skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3fd, 0, // kiss: woman, man, dark skin tone, medium skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3fe, 0, // kiss: woman, man, dark skin tone, medium-dark skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f468, 0x1f3ff, 0, // kiss: woman, man, dark skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f469, 0x1f3fb, 0, // kiss: woman, woman, dark skin tone, light skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f469, 0x1f3fc, 0, // kiss: woman, woman, dark skin tone, medium-light skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f469, 0x1f3fd, 0, // kiss: woman, woman, dark skin tone, medium skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f469, 0x1f3fe, 0, // kiss: woman, woman, dark skin tone, medium-dark skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f469, 0x1f3ff, 0, // kiss: woman, woman, dark skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x1f91d, 0x200d, 0x1f468, 0x1f3fb, 0, // woman and man holding hands: dark skin tone, light skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x1f91d, 0x200d, 0x1f468, 0x1f3fc, 0, // woman and man holding hands: dark skin tone, medium-light skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x1f91d, 0x200d, 0x1f468, 0x1f3fd, 0, // woman and man holding hands: dark skin tone, medium skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x1f91d, 0x200d, 0x1f468, 0x1f3fe, 0, // woman and man holding hands: dark skin tone, medium-dark skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x1f91d, 0x200d, 0x1f469, 0x1f3fb, 0, // women holding hands: dark skin tone, light skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x1f91d, 0x200d, 0x1f469, 0x1f3fc, 0, // women holding hands: dark skin tone, medium-light skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x1f91d, 0x200d, 0x1f469, 0x1f3fd, 0, // women holding hands: dark skin tone, medium skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x1f91d, 0x200d, 0x1f469, 0x1f3fe, 0, // women holding hands: dark skin tone, medium-dark skin tone
+	0x1f9d1, 0x200d, 0x1f91d, 0x200d, 0x1f9d1, 0, // people holding hands
+	0x1f9d1, 0x1f3fb, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f9d1, 0x1f3fc, 0, // kiss: person, person, light skin tone, medium-light skin tone
+	0x1f9d1, 0x1f3fb, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f9d1, 0x1f3fd, 0, // kiss: person, person, light skin tone, medium skin tone
+	0x1f9d1, 0x1f3fb, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f9d1, 0x1f3fe, 0, // kiss: person, person, light skin tone, medium-dark skin tone
+	0x1f9d1, 0x1f3fb, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f9d1, 0x1f3ff, 0, // kiss: person, person, light skin tone, dark skin tone
+	0x1f9d1, 0x1f3fb, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f9d1, 0x1f3fc, 0, // couple with heart: person, person, light skin tone, medium-light skin tone
+	0x1f9d1, 0x1f3fb, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f9d1, 0x1f3fd, 0, // couple with heart: person, person, light skin tone, medium skin tone
+	0x1f9d1, 0x1f3fb, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f9d1, 0x1f3fe, 0, // couple with heart: person, person, light skin tone, medium-dark skin tone
+	0x1f9d1, 0x1f3fb, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f9d1, 0x1f3ff, 0, // couple with heart: person, person, light skin tone, dark skin tone
+	0x1f9d1, 0x1f3fb, 0x200d, 0x1f384, 0, // mx claus: light skin tone
+	0x1f9d1, 0x1f3fb, 0x200d, 0x1f91d, 0x200d, 0x1f9d1, 0x1f3fb, 0, // people holding hands: light skin tone
+	0x1f9d1, 0x1f3fb, 0x200d, 0x1f91d, 0x200d, 0x1f9d1, 0x1f3fc, 0, // people holding hands: light skin tone, medium-light skin tone
+	0x1f9d1, 0x1f3fb, 0x200d, 0x1f91d, 0x200d, 0x1f9d1, 0x1f3fd, 0, // people holding hands: light skin tone, medium skin tone
+	0x1f9d1, 0x1f3fb, 0x200d, 0x1f91d, 0x200d, 0x1f9d1, 0x1f3fe, 0, // people holding hands: light skin tone, medium-dark skin tone
+	0x1f9d1, 0x1f3fb, 0x200d, 0x1f91d, 0x200d, 0x1f9d1, 0x1f3ff, 0, // people holding hands: light skin tone, dark skin tone
+	0x1f9d1, 0x1f3fc, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f9d1, 0x1f3fb, 0, // kiss: person, person, medium-light skin tone, light skin tone
+	0x1f9d1, 0x1f3fc, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f9d1, 0x1f3fd, 0, // kiss: person, person, medium-light skin tone, medium skin tone
+	0x1f9d1, 0x1f3fc, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f9d1, 0x1f3fe, 0, // kiss: person, person, medium-light skin tone, medium-dark skin tone
+	0x1f9d1, 0x1f3fc, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f9d1, 0x1f3ff, 0, // kiss: person, person, medium-light skin tone, dark skin tone
+	0x1f9d1, 0x1f3fc, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f9d1, 0x1f3fb, 0, // couple with heart: person, person, medium-light skin tone, light skin tone
+	0x1f9d1, 0x1f3fc, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f9d1, 0x1f3fd, 0, // couple with heart: person, person, medium-light skin tone, medium skin tone
+	0x1f9d1, 0x1f3fc, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f9d1, 0x1f3fe, 0, // couple with heart: person, person, medium-light skin tone, medium-dark skin tone
+	0x1f9d1, 0x1f3fc, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f9d1, 0x1f3ff, 0, // couple with heart: person, person, medium-light skin tone, dark skin tone
+	0x1f9d1, 0x1f3fc, 0x200d, 0x1f384, 0, // mx claus: medium-light skin tone
+	0x1f9d1, 0x1f3fc, 0x200d, 0x1f91d, 0x200d, 0x1f9d1, 0x1f3fb, 0, // people holding hands: medium-light skin tone, light skin tone
+	0x1f9d1, 0x1f3fc, 0x200d, 0x1f91d, 0x200d, 0x1f9d1, 0x1f3fc, 0, // people holding hands: medium-light skin tone
+	0x1f9d1, 0x1f3fc, 0x200d, 0x1f91d, 0x200d, 0x1f9d1, 0x1f3fd, 0, // people holding hands: medium-light skin tone, medium skin tone
+	0x1f9d1, 0x1f3fc, 0x200d, 0x1f91d, 0x200d, 0x1f9d1, 0x1f3fe, 0, // people holding hands: medium-light skin tone, medium-dark skin tone
+	0x1f9d1, 0x1f3fc, 0x200d, 0x1f91d, 0x200d, 0x1f9d1, 0x1f3ff, 0, // people holding hands: medium-light skin tone, dark skin tone
+	0x1f9d1, 0x1f3fd, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f9d1, 0x1f3fb, 0, // kiss: person, person, medium skin tone, light skin tone
+	0x1f9d1, 0x1f3fd, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f9d1, 0x1f3fc, 0, // kiss: person, person, medium skin tone, medium-light skin tone
+	0x1f9d1, 0x1f3fd, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f9d1, 0x1f3fe, 0, // kiss: person, person, medium skin tone, medium-dark skin tone
+	0x1f9d1, 0x1f3fd, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f9d1, 0x1f3ff, 0, // kiss: person, person, medium skin tone, dark skin tone
+	0x1f9d1, 0x1f3fd, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f9d1, 0x1f3fb, 0, // couple with heart: person, person, medium skin tone, light skin tone
+	0x1f9d1, 0x1f3fd, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f9d1, 0x1f3fc, 0, // couple with heart: person, person, medium skin tone, medium-light skin tone
+	0x1f9d1, 0x1f3fd, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f9d1, 0x1f3fe, 0, // couple with heart: person, person, medium skin tone, medium-dark skin tone
+	0x1f9d1, 0x1f3fd, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f9d1, 0x1f3ff, 0, // couple with heart: person, person, medium skin tone, dark skin tone
+	0x1f9d1, 0x1f3fd, 0x200d, 0x1f384, 0, // mx claus: medium skin tone
+	0x1f9d1, 0x1f3fd, 0x200d, 0x1f91d, 0x200d, 0x1f9d1, 0x1f3fb, 0, // people holding hands: medium skin tone, light skin tone
+	0x1f9d1, 0x1f3fd, 0x200d, 0x1f91d, 0x200d, 0x1f9d1, 0x1f3fc, 0, // people holding hands: medium skin tone, medium-light skin tone
+	0x1f9d1, 0x1f3fd, 0x200d, 0x1f91d, 0x200d, 0x1f9d1, 0x1f3fd, 0, // people holding hands: medium skin tone
+	0x1f9d1, 0x1f3fd, 0x200d, 0x1f91d, 0x200d, 0x1f9d1, 0x1f3fe, 0, // people holding hands: medium skin tone, medium-dark skin tone
+	0x1f9d1, 0x1f3fd, 0x200d, 0x1f91d, 0x200d, 0x1f9d1, 0x1f3ff, 0, // people holding hands: medium skin tone, dark skin tone
+	0x1f9d1, 0x1f3fe, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f9d1, 0x1f3fb, 0, // kiss: person, person, medium-dark skin tone, light skin tone
+	0x1f9d1, 0x1f3fe, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f9d1, 0x1f3fc, 0, // kiss: person, person, medium-dark skin tone, medium-light skin tone
+	0x1f9d1, 0x1f3fe, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f9d1, 0x1f3fd, 0, // kiss: person, person, medium-dark skin tone, medium skin tone
+	0x1f9d1, 0x1f3fe, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f9d1, 0x1f3ff, 0, // kiss: person, person, medium-dark skin tone, dark skin tone
+	0x1f9d1, 0x1f3fe, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f9d1, 0x1f3fb, 0, // couple with heart: person, person, medium-dark skin tone, light skin tone
+	0x1f9d1, 0x1f3fe, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f9d1, 0x1f3fc, 0, // couple with heart: person, person, medium-dark skin tone, medium-light skin tone
+	0x1f9d1, 0x1f3fe, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f9d1, 0x1f3fd, 0, // couple with heart: person, person, medium-dark skin tone, medium skin tone
+	0x1f9d1, 0x1f3fe, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f9d1, 0x1f3ff, 0, // couple with heart: person, person, medium-dark skin tone, dark skin tone
+	0x1f9d1, 0x1f3fe, 0x200d, 0x1f384, 0, // mx claus: medium-dark skin tone
+	0x1f9d1, 0x1f3fe, 0x200d, 0x1f91d, 0x200d, 0x1f9d1, 0x1f3fb, 0, // people holding hands: medium-dark skin tone, light skin tone
+	0x1f9d1, 0x1f3fe, 0x200d, 0x1f91d, 0x200d, 0x1f9d1, 0x1f3fc, 0, // people holding hands: medium-dark skin tone, medium-light skin tone
+	0x1f9d1, 0x1f3fe, 0x200d, 0x1f91d, 0x200d, 0x1f9d1, 0x1f3fd, 0, // people holding hands: medium-dark skin tone, medium skin tone
+	0x1f9d1, 0x1f3fe, 0x200d, 0x1f91d, 0x200d, 0x1f9d1, 0x1f3fe, 0, // people holding hands: medium-dark skin tone
+	0x1f9d1, 0x1f3fe, 0x200d, 0x1f91d, 0x200d, 0x1f9d1, 0x1f3ff, 0, // people holding hands: medium-dark skin tone, dark skin tone
+	0x1f9d1, 0x1f3ff, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f9d1, 0x1f3fb, 0, // kiss: person, person, dark skin tone, light skin tone
+	0x1f9d1, 0x1f3ff, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f9d1, 0x1f3fc, 0, // kiss: person, person, dark skin tone, medium-light skin tone
+	0x1f9d1, 0x1f3ff, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f9d1, 0x1f3fd, 0, // kiss: person, person, dark skin tone, medium skin tone
+	0x1f9d1, 0x1f3ff, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f48b, 0x200d, 0x1f9d1, 0x1f3fe, 0, // kiss: person, person, dark skin tone, medium-dark skin tone
+	0x1f9d1, 0x1f3ff, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f9d1, 0x1f3fb, 0, // couple with heart: person, person, dark skin tone, light skin tone
+	0x1f9d1, 0x1f3ff, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f9d1, 0x1f3fc, 0, // couple with heart: person, person, dark skin tone, medium-light skin tone
+	0x1f9d1, 0x1f3ff, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f9d1, 0x1f3fd, 0, // couple with heart: person, person, dark skin tone, medium skin tone
+	0x1f9d1, 0x1f3ff, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f9d1, 0x1f3fe, 0, // couple with heart: person, person, dark skin tone, medium-dark skin tone
+	0x1f9d1, 0x1f3ff, 0x200d, 0x1f384, 0, // mx claus: dark skin tone
+	0x1f9d1, 0x1f3ff, 0x200d, 0x1f91d, 0x200d, 0x1f9d1, 0x1f3fb, 0, // people holding hands: dark skin tone, light skin tone
+	0x1f9d1, 0x1f3ff, 0x200d, 0x1f91d, 0x200d, 0x1f9d1, 0x1f3fc, 0, // people holding hands: dark skin tone, medium-light skin tone
+	0x1f9d1, 0x1f3ff, 0x200d, 0x1f91d, 0x200d, 0x1f9d1, 0x1f3fd, 0, // people holding hands: dark skin tone, medium skin tone
+	0x1f9d1, 0x1f3ff, 0x200d, 0x1f91d, 0x200d, 0x1f9d1, 0x1f3fe, 0, // people holding hands: dark skin tone, medium-dark skin tone
+	0x1f9d1, 0x1f3ff, 0x200d, 0x1f91d, 0x200d, 0x1f9d1, 0x1f3ff, 0, // people holding hands: dark skin tone
+	0x1faf1, 0x1f3fb, 0x200d, 0x1faf2, 0x1f3fc, 0, // handshake: light skin tone, medium-light skin tone
+	0x1faf1, 0x1f3fb, 0x200d, 0x1faf2, 0x1f3fd, 0, // handshake: light skin tone, medium skin tone
+	0x1faf1, 0x1f3fb, 0x200d, 0x1faf2, 0x1f3fe, 0, // handshake: light skin tone, medium-dark skin tone
+	0x1faf1, 0x1f3fb, 0x200d, 0x1faf2, 0x1f3ff, 0, // handshake: light skin tone, dark skin tone
+	0x1faf1, 0x1f3fc, 0x200d, 0x1faf2, 0x1f3fb, 0, // handshake: medium-light skin tone, light skin tone
+	0x1faf1, 0x1f3fc, 0x200d, 0x1faf2, 0x1f3fd, 0, // handshake: medium-light skin tone, medium skin tone
+	0x1faf1, 0x1f3fc, 0x200d, 0x1faf2, 0x1f3fe, 0, // handshake: medium-light skin tone, medium-dark skin tone
+	0x1faf1, 0x1f3fc, 0x200d, 0x1faf2, 0x1f3ff, 0, // handshake: medium-light skin tone, dark skin tone
+	0x1faf1, 0x1f3fd, 0x200d, 0x1faf2, 0x1f3fb, 0, // handshake: medium skin tone, light skin tone
+	0x1faf1, 0x1f3fd, 0x200d, 0x1faf2, 0x1f3fc, 0, // handshake: medium skin tone, medium-light skin tone
+	0x1faf1, 0x1f3fd, 0x200d, 0x1faf2, 0x1f3fe, 0, // handshake: medium skin tone, medium-dark skin tone
+	0x1faf1, 0x1f3fd, 0x200d, 0x1faf2, 0x1f3ff, 0, // handshake: medium skin tone, dark skin tone
+	0x1faf1, 0x1f3fe, 0x200d, 0x1faf2, 0x1f3fb, 0, // handshake: medium-dark skin tone, light skin tone
+	0x1faf1, 0x1f3fe, 0x200d, 0x1faf2, 0x1f3fc, 0, // handshake: medium-dark skin tone, medium-light skin tone
+	0x1faf1, 0x1f3fe, 0x200d, 0x1faf2, 0x1f3fd, 0, // handshake: medium-dark skin tone, medium skin tone
+	0x1faf1, 0x1f3fe, 0x200d, 0x1faf2, 0x1f3ff, 0, // handshake: medium-dark skin tone, dark skin tone
+	0x1faf1, 0x1f3ff, 0x200d, 0x1faf2, 0x1f3fb, 0, // handshake: dark skin tone, light skin tone
+	0x1faf1, 0x1f3ff, 0x200d, 0x1faf2, 0x1f3fc, 0, // handshake: dark skin tone, medium-light skin tone
+	0x1faf1, 0x1f3ff, 0x200d, 0x1faf2, 0x1f3fd, 0, // handshake: dark skin tone, medium skin tone
+	0x1faf1, 0x1f3ff, 0x200d, 0x1faf2, 0x1f3fe, 0, // handshake: dark skin tone, medium-dark skin tone
+	0x1f468, 0x200d, 0x2695, 0xfe0f, 0, // man health worker
+	0x1f468, 0x200d, 0x2696, 0xfe0f, 0, // man judge
+	0x1f468, 0x200d, 0x2708, 0xfe0f, 0, // man pilot
+	0x1f468, 0x200d, 0x1f33e, 0, // man farmer
+	0x1f468, 0x200d, 0x1f373, 0, // man cook
+	0x1f468, 0x200d, 0x1f37c, 0, // man feeding baby
+	0x1f468, 0x200d, 0x1f393, 0, // man student
+	0x1f468, 0x200d, 0x1f3a4, 0, // man singer
+	0x1f468, 0x200d, 0x1f3a8, 0, // man artist
+	0x1f468, 0x200d, 0x1f3eb, 0, // man teacher
+	0x1f468, 0x200d, 0x1f3ed, 0, // man factory worker
+	0x1f468, 0x200d, 0x1f4bb, 0, // man technologist
+	0x1f468, 0x200d, 0x1f4bc, 0, // man office worker
+	0x1f468, 0x200d, 0x1f527, 0, // man mechanic
+	0x1f468, 0x200d, 0x1f52c, 0, // man scientist
+	0x1f468, 0x200d, 0x1f680, 0, // man astronaut
+	0x1f468, 0x200d, 0x1f692, 0, // man firefighter
+	0x1f468, 0x200d, 0x1f9af, 0, // man with white cane
+	0x1f468, 0x200d, 0x1f9bc, 0, // man in motorized wheelchair
+	0x1f468, 0x200d, 0x1f9bd, 0, // man in manual wheelchair
+	0x1f468, 0x1f3fb, 0x200d, 0x2695, 0xfe0f, 0, // man health worker: light skin tone
+	0x1f468, 0x1f3fb, 0x200d, 0x2696, 0xfe0f, 0, // man judge: light skin tone
+	0x1f468, 0x1f3fb, 0x200d, 0x2708, 0xfe0f, 0, // man pilot: light skin tone
+	0x1f468, 0x1f3fb, 0x200d, 0x1f33e, 0, // man farmer: light skin tone
+	0x1f468, 0x1f3fb, 0x200d, 0x1f373, 0, // man cook: light skin tone
+	0x1f468, 0x1f3fb, 0x200d, 0x1f37c, 0, // man feeding baby: light skin tone
+	0x1f468, 0x1f3fb, 0x200d, 0x1f393, 0, // man student: light skin tone
+	0x1f468, 0x1f3fb, 0x200d, 0x1f3a4, 0, // man singer: light skin tone
+	0x1f468, 0x1f3fb, 0x200d, 0x1f3a8, 0, // man artist: light skin tone
+	0x1f468, 0x1f3fb, 0x200d, 0x1f3eb, 0, // man teacher: light skin tone
+	0x1f468, 0x1f3fb, 0x200d, 0x1f3ed, 0, // man factory worker: light skin tone
+	0x1f468, 0x1f3fb, 0x200d, 0x1f4bb, 0, // man technologist: light skin tone
+	0x1f468, 0x1f3fb, 0x200d, 0x1f4bc, 0, // man office worker: light skin tone
+	0x1f468, 0x1f3fb, 0x200d, 0x1f527, 0, // man mechanic: light skin tone
+	0x1f468, 0x1f3fb, 0x200d, 0x1f52c, 0, // man scientist: light skin tone
+	0x1f468, 0x1f3fb, 0x200d, 0x1f680, 0, // man astronaut: light skin tone
+	0x1f468, 0x1f3fb, 0x200d, 0x1f692, 0, // man firefighter: light skin tone
+	0x1f468, 0x1f3fb, 0x200d, 0x1f9af, 0, // man with white cane: light skin tone
+	0x1f468, 0x1f3fb, 0x200d, 0x1f9bc, 0, // man in motorized wheelchair: light skin tone
+	0x1f468, 0x1f3fb, 0x200d, 0x1f9bd, 0, // man in manual wheelchair: light skin tone
+	0x1f468, 0x1f3fc, 0x200d, 0x2695, 0xfe0f, 0, // man health worker: medium-light skin tone
+	0x1f468, 0x1f3fc, 0x200d, 0x2696, 0xfe0f, 0, // man judge: medium-light skin tone
+	0x1f468, 0x1f3fc, 0x200d, 0x2708, 0xfe0f, 0, // man pilot: medium-light skin tone
+	0x1f468, 0x1f3fc, 0x200d, 0x1f33e, 0, // man farmer: medium-light skin tone
+	0x1f468, 0x1f3fc, 0x200d, 0x1f373, 0, // man cook: medium-light skin tone
+	0x1f468, 0x1f3fc, 0x200d, 0x1f37c, 0, // man feeding baby: medium-light skin tone
+	0x1f468, 0x1f3fc, 0x200d, 0x1f393, 0, // man student: medium-light skin tone
+	0x1f468, 0x1f3fc, 0x200d, 0x1f3a4, 0, // man singer: medium-light skin tone
+	0x1f468, 0x1f3fc, 0x200d, 0x1f3a8, 0, // man artist: medium-light skin tone
+	0x1f468, 0x1f3fc, 0x200d, 0x1f3eb, 0, // man teacher: medium-light skin tone
+	0x1f468, 0x1f3fc, 0x200d, 0x1f3ed, 0, // man factory worker: medium-light skin tone
+	0x1f468, 0x1f3fc, 0x200d, 0x1f4bb, 0, // man technologist: medium-light skin tone
+	0x1f468, 0x1f3fc, 0x200d, 0x1f4bc, 0, // man office worker: medium-light skin tone
+	0x1f468, 0x1f3fc, 0x200d, 0x1f527, 0, // man mechanic: medium-light skin tone
+	0x1f468, 0x1f3fc, 0x200d, 0x1f52c, 0, // man scientist: medium-light skin tone
+	0x1f468, 0x1f3fc, 0x200d, 0x1f680, 0, // man astronaut: medium-light skin tone
+	0x1f468, 0x1f3fc, 0x200d, 0x1f692, 0, // man firefighter: medium-light skin tone
+	0x1f468, 0x1f3fc, 0x200d, 0x1f9af, 0, // man with white cane: medium-light skin tone
+	0x1f468, 0x1f3fc, 0x200d, 0x1f9bc, 0, // man in motorized wheelchair: medium-light skin tone
+	0x1f468, 0x1f3fc, 0x200d, 0x1f9bd, 0, // man in manual wheelchair: medium-light skin tone
+	0x1f468, 0x1f3fd, 0x200d, 0x2695, 0xfe0f, 0, // man health worker: medium skin tone
+	0x1f468, 0x1f3fd, 0x200d, 0x2696, 0xfe0f, 0, // man judge: medium skin tone
+	0x1f468, 0x1f3fd, 0x200d, 0x2708, 0xfe0f, 0, // man pilot: medium skin tone
+	0x1f468, 0x1f3fd, 0x200d, 0x1f33e, 0, // man farmer: medium skin tone
+	0x1f468, 0x1f3fd, 0x200d, 0x1f373, 0, // man cook: medium skin tone
+	0x1f468, 0x1f3fd, 0x200d, 0x1f37c, 0, // man feeding baby: medium skin tone
+	0x1f468, 0x1f3fd, 0x200d, 0x1f393, 0, // man student: medium skin tone
+	0x1f468, 0x1f3fd, 0x200d, 0x1f3a4, 0, // man singer: medium skin tone
+	0x1f468, 0x1f3fd, 0x200d, 0x1f3a8, 0, // man artist: medium skin tone
+	0x1f468, 0x1f3fd, 0x200d, 0x1f3eb, 0, // man teacher: medium skin tone
+	0x1f468, 0x1f3fd, 0x200d, 0x1f3ed, 0, // man factory worker: medium skin tone
+	0x1f468, 0x1f3fd, 0x200d, 0x1f4bb, 0, // man technologist: medium skin tone
+	0x1f468, 0x1f3fd, 0x200d, 0x1f4bc, 0, // man office worker: medium skin tone
+	0x1f468, 0x1f3fd, 0x200d, 0x1f527, 0, // man mechanic: medium skin tone
+	0x1f468, 0x1f3fd, 0x200d, 0x1f52c, 0, // man scientist: medium skin tone
+	0x1f468, 0x1f3fd, 0x200d, 0x1f680, 0, // man astronaut: medium skin tone
+	0x1f468, 0x1f3fd, 0x200d, 0x1f692, 0, // man firefighter: medium skin tone
+	0x1f468, 0x1f3fd, 0x200d, 0x1f9af, 0, // man with white cane: medium skin tone
+	0x1f468, 0x1f3fd, 0x200d, 0x1f9bc, 0, // man in motorized wheelchair: medium skin tone
+	0x1f468, 0x1f3fd, 0x200d, 0x1f9bd, 0, // man in manual wheelchair: medium skin tone
+	0x1f468, 0x1f3fe, 0x200d, 0x2695, 0xfe0f, 0, // man health worker: medium-dark skin tone
+	0x1f468, 0x1f3fe, 0x200d, 0x2696, 0xfe0f, 0, // man judge: medium-dark skin tone
+	0x1f468, 0x1f3fe, 0x200d, 0x2708, 0xfe0f, 0, // man pilot: medium-dark skin tone
+	0x1f468, 0x1f3fe, 0x200d, 0x1f33e, 0, // man farmer: medium-dark skin tone
+	0x1f468, 0x1f3fe, 0x200d, 0x1f373, 0, // man cook: medium-dark skin tone
+	0x1f468, 0x1f3fe, 0x200d, 0x1f37c, 0, // man feeding baby: medium-dark skin tone
+	0x1f468, 0x1f3fe, 0x200d, 0x1f393, 0, // man student: medium-dark skin tone
+	0x1f468, 0x1f3fe, 0x200d, 0x1f3a4, 0, // man singer: medium-dark skin tone
+	0x1f468, 0x1f3fe, 0x200d, 0x1f3a8, 0, // man artist: medium-dark skin tone
+	0x1f468, 0x1f3fe, 0x200d, 0x1f3eb, 0, // man teacher: medium-dark skin tone
+	0x1f468, 0x1f3fe, 0x200d, 0x1f3ed, 0, // man factory worker: medium-dark skin tone
+	0x1f468, 0x1f3fe, 0x200d, 0x1f4bb, 0, // man technologist: medium-dark skin tone
+	0x1f468, 0x1f3fe, 0x200d, 0x1f4bc, 0, // man office worker: medium-dark skin tone
+	0x1f468, 0x1f3fe, 0x200d, 0x1f527, 0, // man mechanic: medium-dark skin tone
+	0x1f468, 0x1f3fe, 0x200d, 0x1f52c, 0, // man scientist: medium-dark skin tone
+	0x1f468, 0x1f3fe, 0x200d, 0x1f680, 0, // man astronaut: medium-dark skin tone
+	0x1f468, 0x1f3fe, 0x200d, 0x1f692, 0, // man firefighter: medium-dark skin tone
+	0x1f468, 0x1f3fe, 0x200d, 0x1f9af, 0, // man with white cane: medium-dark skin tone
+	0x1f468, 0x1f3fe, 0x200d, 0x1f9bc, 0, // man in motorized wheelchair: medium-dark skin tone
+	0x1f468, 0x1f3fe, 0x200d, 0x1f9bd, 0, // man in manual wheelchair: medium-dark skin tone
+	0x1f468, 0x1f3ff, 0x200d, 0x2695, 0xfe0f, 0, // man health worker: dark skin tone
+	0x1f468, 0x1f3ff, 0x200d, 0x2696, 0xfe0f, 0, // man judge: dark skin tone
+	0x1f468, 0x1f3ff, 0x200d, 0x2708, 0xfe0f, 0, // man pilot: dark skin tone
+	0x1f468, 0x1f3ff, 0x200d, 0x1f33e, 0, // man farmer: dark skin tone
+	0x1f468, 0x1f3ff, 0x200d, 0x1f373, 0, // man cook: dark skin tone
+	0x1f468, 0x1f3ff, 0x200d, 0x1f37c, 0, // man feeding baby: dark skin tone
+	0x1f468, 0x1f3ff, 0x200d, 0x1f393, 0, // man student: dark skin tone
+	0x1f468, 0x1f3ff, 0x200d, 0x1f3a4, 0, // man singer: dark skin tone
+	0x1f468, 0x1f3ff, 0x200d, 0x1f3a8, 0, // man artist: dark skin tone
+	0x1f468, 0x1f3ff, 0x200d, 0x1f3eb, 0, // man teacher: dark skin tone
+	0x1f468, 0x1f3ff, 0x200d, 0x1f3ed, 0, // man factory worker: dark skin tone
+	0x1f468, 0x1f3ff, 0x200d, 0x1f4bb, 0, // man technologist: dark skin tone
+	0x1f468, 0x1f3ff, 0x200d, 0x1f4bc, 0, // man office worker: dark skin tone
+	0x1f468, 0x1f3ff, 0x200d, 0x1f527, 0, // man mechanic: dark skin tone
+	0x1f468, 0x1f3ff, 0x200d, 0x1f52c, 0, // man scientist: dark skin tone
+	0x1f468, 0x1f3ff, 0x200d, 0x1f680, 0, // man astronaut: dark skin tone
+	0x1f468, 0x1f3ff, 0x200d, 0x1f692, 0, // man firefighter: dark skin tone
+	0x1f468, 0x1f3ff, 0x200d, 0x1f9af, 0, // man with white cane: dark skin tone
+	0x1f468, 0x1f3ff, 0x200d, 0x1f9bc, 0, // man in motorized wheelchair: dark skin tone
+	0x1f468, 0x1f3ff, 0x200d, 0x1f9bd, 0, // man in manual wheelchair: dark skin tone
+	0x1f469, 0x200d, 0x2695, 0xfe0f, 0, // woman health worker
+	0x1f469, 0x200d, 0x2696, 0xfe0f, 0, // woman judge
+	0x1f469, 0x200d, 0x2708, 0xfe0f, 0, // woman pilot
+	0x1f469, 0x200d, 0x1f33e, 0, // woman farmer
+	0x1f469, 0x200d, 0x1f373, 0, // woman cook
+	0x1f469, 0x200d, 0x1f37c, 0, // woman feeding baby
+	0x1f469, 0x200d, 0x1f393, 0, // woman student
+	0x1f469, 0x200d, 0x1f3a4, 0, // woman singer
+	0x1f469, 0x200d, 0x1f3a8, 0, // woman artist
+	0x1f469, 0x200d, 0x1f3eb, 0, // woman teacher
+	0x1f469, 0x200d, 0x1f3ed, 0, // woman factory worker
+	0x1f469, 0x200d, 0x1f4bb, 0, // woman technologist
+	0x1f469, 0x200d, 0x1f4bc, 0, // woman office worker
+	0x1f469, 0x200d, 0x1f527, 0, // woman mechanic
+	0x1f469, 0x200d, 0x1f52c, 0, // woman scientist
+	0x1f469, 0x200d, 0x1f680, 0, // woman astronaut
+	0x1f469, 0x200d, 0x1f692, 0, // woman firefighter
+	0x1f469, 0x200d, 0x1f9af, 0, // woman with white cane
+	0x1f469, 0x200d, 0x1f9bc, 0, // woman in motorized wheelchair
+	0x1f469, 0x200d, 0x1f9bd, 0, // woman in manual wheelchair
+	0x1f469, 0x1f3fb, 0x200d, 0x2695, 0xfe0f, 0, // woman health worker: light skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x2696, 0xfe0f, 0, // woman judge: light skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x2708, 0xfe0f, 0, // woman pilot: light skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x1f33e, 0, // woman farmer: light skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x1f373, 0, // woman cook: light skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x1f37c, 0, // woman feeding baby: light skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x1f393, 0, // woman student: light skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x1f3a4, 0, // woman singer: light skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x1f3a8, 0, // woman artist: light skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x1f3eb, 0, // woman teacher: light skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x1f3ed, 0, // woman factory worker: light skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x1f4bb, 0, // woman technologist: light skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x1f4bc, 0, // woman office worker: light skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x1f527, 0, // woman mechanic: light skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x1f52c, 0, // woman scientist: light skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x1f680, 0, // woman astronaut: light skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x1f692, 0, // woman firefighter: light skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x1f9af, 0, // woman with white cane: light skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x1f9bc, 0, // woman in motorized wheelchair: light skin tone
+	0x1f469, 0x1f3fb, 0x200d, 0x1f9bd, 0, // woman in manual wheelchair: light skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x2695, 0xfe0f, 0, // woman health worker: medium-light skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x2696, 0xfe0f, 0, // woman judge: medium-light skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x2708, 0xfe0f, 0, // woman pilot: medium-light skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x1f33e, 0, // woman farmer: medium-light skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x1f373, 0, // woman cook: medium-light skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x1f37c, 0, // woman feeding baby: medium-light skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x1f393, 0, // woman student: medium-light skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x1f3a4, 0, // woman singer: medium-light skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x1f3a8, 0, // woman artist: medium-light skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x1f3eb, 0, // woman teacher: medium-light skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x1f3ed, 0, // woman factory worker: medium-light skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x1f4bb, 0, // woman technologist: medium-light skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x1f4bc, 0, // woman office worker: medium-light skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x1f527, 0, // woman mechanic: medium-light skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x1f52c, 0, // woman scientist: medium-light skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x1f680, 0, // woman astronaut: medium-light skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x1f692, 0, // woman firefighter: medium-light skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x1f9af, 0, // woman with white cane: medium-light skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x1f9bc, 0, // woman in motorized wheelchair: medium-light skin tone
+	0x1f469, 0x1f3fc, 0x200d, 0x1f9bd, 0, // woman in manual wheelchair: medium-light skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x2695, 0xfe0f, 0, // woman health worker: medium skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x2696, 0xfe0f, 0, // woman judge: medium skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x2708, 0xfe0f, 0, // woman pilot: medium skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x1f33e, 0, // woman farmer: medium skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x1f373, 0, // woman cook: medium skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x1f37c, 0, // woman feeding baby: medium skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x1f393, 0, // woman student: medium skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x1f3a4, 0, // woman singer: medium skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x1f3a8, 0, // woman artist: medium skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x1f3eb, 0, // woman teacher: medium skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x1f3ed, 0, // woman factory worker: medium skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x1f4bb, 0, // woman technologist: medium skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x1f4bc, 0, // woman office worker: medium skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x1f527, 0, // woman mechanic: medium skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x1f52c, 0, // woman scientist: medium skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x1f680, 0, // woman astronaut: medium skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x1f692, 0, // woman firefighter: medium skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x1f9af, 0, // woman with white cane: medium skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x1f9bc, 0, // woman in motorized wheelchair: medium skin tone
+	0x1f469, 0x1f3fd, 0x200d, 0x1f9bd, 0, // woman in manual wheelchair: medium skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x2695, 0xfe0f, 0, // woman health worker: medium-dark skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x2696, 0xfe0f, 0, // woman judge: medium-dark skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x2708, 0xfe0f, 0, // woman pilot: medium-dark skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x1f33e, 0, // woman farmer: medium-dark skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x1f373, 0, // woman cook: medium-dark skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x1f37c, 0, // woman feeding baby: medium-dark skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x1f393, 0, // woman student: medium-dark skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x1f3a4, 0, // woman singer: medium-dark skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x1f3a8, 0, // woman artist: medium-dark skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x1f3eb, 0, // woman teacher: medium-dark skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x1f3ed, 0, // woman factory worker: medium-dark skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x1f4bb, 0, // woman technologist: medium-dark skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x1f4bc, 0, // woman office worker: medium-dark skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x1f527, 0, // woman mechanic: medium-dark skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x1f52c, 0, // woman scientist: medium-dark skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x1f680, 0, // woman astronaut: medium-dark skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x1f692, 0, // woman firefighter: medium-dark skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x1f9af, 0, // woman with white cane: medium-dark skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x1f9bc, 0, // woman in motorized wheelchair: medium-dark skin tone
+	0x1f469, 0x1f3fe, 0x200d, 0x1f9bd, 0, // woman in manual wheelchair: medium-dark skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x2695, 0xfe0f, 0, // woman health worker: dark skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x2696, 0xfe0f, 0, // woman judge: dark skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x2708, 0xfe0f, 0, // woman pilot: dark skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x1f33e, 0, // woman farmer: dark skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x1f373, 0, // woman cook: dark skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x1f37c, 0, // woman feeding baby: dark skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x1f393, 0, // woman student: dark skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x1f3a4, 0, // woman singer: dark skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x1f3a8, 0, // woman artist: dark skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x1f3eb, 0, // woman teacher: dark skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x1f3ed, 0, // woman factory worker: dark skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x1f4bb, 0, // woman technologist: dark skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x1f4bc, 0, // woman office worker: dark skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x1f527, 0, // woman mechanic: dark skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x1f52c, 0, // woman scientist: dark skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x1f680, 0, // woman astronaut: dark skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x1f692, 0, // woman firefighter: dark skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x1f9af, 0, // woman with white cane: dark skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x1f9bc, 0, // woman in motorized wheelchair: dark skin tone
+	0x1f469, 0x1f3ff, 0x200d, 0x1f9bd, 0, // woman in manual wheelchair: dark skin tone
+	0x1f9d1, 0x200d, 0x2695, 0xfe0f, 0, // health worker
+	0x1f9d1, 0x200d, 0x2696, 0xfe0f, 0, // judge
+	0x1f9d1, 0x200d, 0x2708, 0xfe0f, 0, // pilot
+	0x1f9d1, 0x200d, 0x1f33e, 0, // farmer
+	0x1f9d1, 0x200d, 0x1f373, 0, // cook
+	0x1f9d1, 0x200d, 0x1f37c, 0, // person feeding baby
+	0x1f9d1, 0x200d, 0x1f393, 0, // student
+	0x1f9d1, 0x200d, 0x1f3a4, 0, // singer
+	0x1f9d1, 0x200d, 0x1f3a8, 0, // artist
+	0x1f9d1, 0x200d, 0x1f3eb, 0, // teacher
+	0x1f9d1, 0x200d, 0x1f3ed, 0, // factory worker
+	0x1f9d1, 0x200d, 0x1f4bb, 0, // technologist
+	0x1f9d1, 0x200d, 0x1f4bc, 0, // office worker
+	0x1f9d1, 0x200d, 0x1f527, 0, // mechanic
+	0x1f9d1, 0x200d, 0x1f52c, 0, // scientist
+	0x1f9d1, 0x200d, 0x1f680, 0, // astronaut
+	0x1f9d1, 0x200d, 0x1f692, 0, // firefighter
+	0x1f9d1, 0x200d, 0x1f9af, 0, // person with white cane
+	0x1f9d1, 0x200d, 0x1f9bc, 0, // person in motorized wheelchair
+	0x1f9d1, 0x200d, 0x1f9bd, 0, // person in manual wheelchair
+	0x1f9d1, 0x1f3fb, 0x200d, 0x2695, 0xfe0f, 0, // health worker: light skin tone
+	0x1f9d1, 0x1f3fb, 0x200d, 0x2696, 0xfe0f, 0, // judge: light skin tone
+	0x1f9d1, 0x1f3fb, 0x200d, 0x2708, 0xfe0f, 0, // pilot: light skin tone
+	0x1f9d1, 0x1f3fb, 0x200d, 0x1f33e, 0, // farmer: light skin tone
+	0x1f9d1, 0x1f3fb, 0x200d, 0x1f373, 0, // cook: light skin tone
+	0x1f9d1, 0x1f3fb, 0x200d, 0x1f37c, 0, // person feeding baby: light skin tone
+	0x1f9d1, 0x1f3fb, 0x200d, 0x1f393, 0, // student: light skin tone
+	0x1f9d1, 0x1f3fb, 0x200d, 0x1f3a4, 0, // singer: light skin tone
+	0x1f9d1, 0x1f3fb, 0x200d, 0x1f3a8, 0, // artist: light skin tone
+	0x1f9d1, 0x1f3fb, 0x200d, 0x1f3eb, 0, // teacher: light skin tone
+	0x1f9d1, 0x1f3fb, 0x200d, 0x1f3ed, 0, // factory worker: light skin tone
+	0x1f9d1, 0x1f3fb, 0x200d, 0x1f4bb, 0, // technologist: light skin tone
+	0x1f9d1, 0x1f3fb, 0x200d, 0x1f4bc, 0, // office worker: light skin tone
+	0x1f9d1, 0x1f3fb, 0x200d, 0x1f527, 0, // mechanic: light skin tone
+	0x1f9d1, 0x1f3fb, 0x200d, 0x1f52c, 0, // scientist: light skin tone
+	0x1f9d1, 0x1f3fb, 0x200d, 0x1f680, 0, // astronaut: light skin tone
+	0x1f9d1, 0x1f3fb, 0x200d, 0x1f692, 0, // firefighter: light skin tone
+	0x1f9d1, 0x1f3fb, 0x200d, 0x1f9af, 0, // person with white cane: light skin tone
+	0x1f9d1, 0x1f3fb, 0x200d, 0x1f9bc, 0, // person in motorized wheelchair: light skin tone
+	0x1f9d1, 0x1f3fb, 0x200d, 0x1f9bd, 0, // person in manual wheelchair: light skin tone
+	0x1f9d1, 0x1f3fc, 0x200d, 0x2695, 0xfe0f, 0, // health worker: medium-light skin tone
+	0x1f9d1, 0x1f3fc, 0x200d, 0x2696, 0xfe0f, 0, // judge: medium-light skin tone
+	0x1f9d1, 0x1f3fc, 0x200d, 0x2708, 0xfe0f, 0, // pilot: medium-light skin tone
+	0x1f9d1, 0x1f3fc, 0x200d, 0x1f33e, 0, // farmer: medium-light skin tone
+	0x1f9d1, 0x1f3fc, 0x200d, 0x1f373, 0, // cook: medium-light skin tone
+	0x1f9d1, 0x1f3fc, 0x200d, 0x1f37c, 0, // person feeding baby: medium-light skin tone
+	0x1f9d1, 0x1f3fc, 0x200d, 0x1f393, 0, // student: medium-light skin tone
+	0x1f9d1, 0x1f3fc, 0x200d, 0x1f3a4, 0, // singer: medium-light skin tone
+	0x1f9d1, 0x1f3fc, 0x200d, 0x1f3a8, 0, // artist: medium-light skin tone
+	0x1f9d1, 0x1f3fc, 0x200d, 0x1f3eb, 0, // teacher: medium-light skin tone
+	0x1f9d1, 0x1f3fc, 0x200d, 0x1f3ed, 0, // factory worker: medium-light skin tone
+	0x1f9d1, 0x1f3fc, 0x200d, 0x1f4bb, 0, // technologist: medium-light skin tone
+	0x1f9d1, 0x1f3fc, 0x200d, 0x1f4bc, 0, // office worker: medium-light skin tone
+	0x1f9d1, 0x1f3fc, 0x200d, 0x1f527, 0, // mechanic: medium-light skin tone
+	0x1f9d1, 0x1f3fc, 0x200d, 0x1f52c, 0, // scientist: medium-light skin tone
+	0x1f9d1, 0x1f3fc, 0x200d, 0x1f680, 0, // astronaut: medium-light skin tone
+	0x1f9d1, 0x1f3fc, 0x200d, 0x1f692, 0, // firefighter: medium-light skin tone
+	0x1f9d1, 0x1f3fc, 0x200d, 0x1f9af, 0, // person with white cane: medium-light skin tone
+	0x1f9d1, 0x1f3fc, 0x200d, 0x1f9bc, 0, // person in motorized wheelchair: medium-light skin tone
+	0x1f9d1, 0x1f3fc, 0x200d, 0x1f9bd, 0, // person in manual wheelchair: medium-light skin tone
+	0x1f9d1, 0x1f3fd, 0x200d, 0x2695, 0xfe0f, 0, // health worker: medium skin tone
+	0x1f9d1, 0x1f3fd, 0x200d, 0x2696, 0xfe0f, 0, // judge: medium skin tone
+	0x1f9d1, 0x1f3fd, 0x200d, 0x2708, 0xfe0f, 0, // pilot: medium skin tone
+	0x1f9d1, 0x1f3fd, 0x200d, 0x1f33e, 0, // farmer: medium skin tone
+	0x1f9d1, 0x1f3fd, 0x200d, 0x1f373, 0, // cook: medium skin tone
+	0x1f9d1, 0x1f3fd, 0x200d, 0x1f37c, 0, // person feeding baby: medium skin tone
+	0x1f9d1, 0x1f3fd, 0x200d, 0x1f393, 0, // student: medium skin tone
+	0x1f9d1, 0x1f3fd, 0x200d, 0x1f3a4, 0, // singer: medium skin tone
+	0x1f9d1, 0x1f3fd, 0x200d, 0x1f3a8, 0, // artist: medium skin tone
+	0x1f9d1, 0x1f3fd, 0x200d, 0x1f3eb, 0, // teacher: medium skin tone
+	0x1f9d1, 0x1f3fd, 0x200d, 0x1f3ed, 0, // factory worker: medium skin tone
+	0x1f9d1, 0x1f3fd, 0x200d, 0x1f4bb, 0, // technologist: medium skin tone
+	0x1f9d1, 0x1f3fd, 0x200d, 0x1f4bc, 0, // office worker: medium skin tone
+	0x1f9d1, 0x1f3fd, 0x200d, 0x1f527, 0, // mechanic: medium skin tone
+	0x1f9d1, 0x1f3fd, 0x200d, 0x1f52c, 0, // scientist: medium skin tone
+	0x1f9d1, 0x1f3fd, 0x200d, 0x1f680, 0, // astronaut: medium skin tone
+	0x1f9d1, 0x1f3fd, 0x200d, 0x1f692, 0, // firefighter: medium skin tone
+	0x1f9d1, 0x1f3fd, 0x200d, 0x1f9af, 0, // person with white cane: medium skin tone
+	0x1f9d1, 0x1f3fd, 0x200d, 0x1f9bc, 0, // person in motorized wheelchair: medium skin tone
+	0x1f9d1, 0x1f3fd, 0x200d, 0x1f9bd, 0, // person in manual wheelchair: medium skin tone
+	0x1f9d1, 0x1f3fe, 0x200d, 0x2695, 0xfe0f, 0, // health worker: medium-dark skin tone
+	0x1f9d1, 0x1f3fe, 0x200d, 0x2696, 0xfe0f, 0, // judge: medium-dark skin tone
+	0x1f9d1, 0x1f3fe, 0x200d, 0x2708, 0xfe0f, 0, // pilot: medium-dark skin tone
+	0x1f9d1, 0x1f3fe, 0x200d, 0x1f33e, 0, // farmer: medium-dark skin tone
+	0x1f9d1, 0x1f3fe, 0x200d, 0x1f373, 0, // cook: medium-dark skin tone
+	0x1f9d1, 0x1f3fe, 0x200d, 0x1f37c, 0, // person feeding baby: medium-dark skin tone
+	0x1f9d1, 0x1f3fe, 0x200d, 0x1f393, 0, // student: medium-dark skin tone
+	0x1f9d1, 0x1f3fe, 0x200d, 0x1f3a4, 0, // singer: medium-dark skin tone
+	0x1f9d1, 0x1f3fe, 0x200d, 0x1f3a8, 0, // artist: medium-dark skin tone
+	0x1f9d1, 0x1f3fe, 0x200d, 0x1f3eb, 0, // teacher: medium-dark skin tone
+	0x1f9d1, 0x1f3fe, 0x200d, 0x1f3ed, 0, // factory worker: medium-dark skin tone
+	0x1f9d1, 0x1f3fe, 0x200d, 0x1f4bb, 0, // technologist: medium-dark skin tone
+	0x1f9d1, 0x1f3fe, 0x200d, 0x1f4bc, 0, // office worker: medium-dark skin tone
+	0x1f9d1, 0x1f3fe, 0x200d, 0x1f527, 0, // mechanic: medium-dark skin tone
+	0x1f9d1, 0x1f3fe, 0x200d, 0x1f52c, 0, // scientist: medium-dark skin tone
+	0x1f9d1, 0x1f3fe, 0x200d, 0x1f680, 0, // astronaut: medium-dark skin tone
+	0x1f9d1, 0x1f3fe, 0x200d, 0x1f692, 0, // firefighter: medium-dark skin tone
+	0x1f9d1, 0x1f3fe, 0x200d, 0x1f9af, 0, // person with white cane: medium-dark skin tone
+	0x1f9d1, 0x1f3fe, 0x200d, 0x1f9bc, 0, // person in motorized wheelchair: medium-dark skin tone
+	0x1f9d1, 0x1f3fe, 0x200d, 0x1f9bd, 0, // person in manual wheelchair: medium-dark skin tone
+	0x1f9d1, 0x1f3ff, 0x200d, 0x2695, 0xfe0f, 0, // health worker: dark skin tone
+	0x1f9d1, 0x1f3ff, 0x200d, 0x2696, 0xfe0f, 0, // judge: dark skin tone
+	0x1f9d1, 0x1f3ff, 0x200d, 0x2708, 0xfe0f, 0, // pilot: dark skin tone
+	0x1f9d1, 0x1f3ff, 0x200d, 0x1f33e, 0, // farmer: dark skin tone
+	0x1f9d1, 0x1f3ff, 0x200d, 0x1f373, 0, // cook: dark skin tone
+	0x1f9d1, 0x1f3ff, 0x200d, 0x1f37c, 0, // person feeding baby: dark skin tone
+	0x1f9d1, 0x1f3ff, 0x200d, 0x1f393, 0, // student: dark skin tone
+	0x1f9d1, 0x1f3ff, 0x200d, 0x1f3a4, 0, // singer: dark skin tone
+	0x1f9d1, 0x1f3ff, 0x200d, 0x1f3a8, 0, // artist: dark skin tone
+	0x1f9d1, 0x1f3ff, 0x200d, 0x1f3eb, 0, // teacher: dark skin tone
+	0x1f9d1, 0x1f3ff, 0x200d, 0x1f3ed, 0, // factory worker: dark skin tone
+	0x1f9d1, 0x1f3ff, 0x200d, 0x1f4bb, 0, // technologist: dark skin tone
+	0x1f9d1, 0x1f3ff, 0x200d, 0x1f4bc, 0, // office worker: dark skin tone
+	0x1f9d1, 0x1f3ff, 0x200d, 0x1f527, 0, // mechanic: dark skin tone
+	0x1f9d1, 0x1f3ff, 0x200d, 0x1f52c, 0, // scientist: dark skin tone
+	0x1f9d1, 0x1f3ff, 0x200d, 0x1f680, 0, // astronaut: dark skin tone
+	0x1f9d1, 0x1f3ff, 0x200d, 0x1f692, 0, // firefighter: dark skin tone
+	0x1f9d1, 0x1f3ff, 0x200d, 0x1f9af, 0, // person with white cane: dark skin tone
+	0x1f9d1, 0x1f3ff, 0x200d, 0x1f9bc, 0, // person in motorized wheelchair: dark skin tone
+	0x1f9d1, 0x1f3ff, 0x200d, 0x1f9bd, 0, // person in manual wheelchair: dark skin tone
+	0x26f9, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman bouncing ball: light skin tone
+	0x26f9, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man bouncing ball: light skin tone
+	0x26f9, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman bouncing ball: medium-light skin tone
+	0x26f9, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man bouncing ball: medium-light skin tone
+	0x26f9, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman bouncing ball: medium skin tone
+	0x26f9, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man bouncing ball: medium skin tone
+	0x26f9, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman bouncing ball: medium-dark skin tone
+	0x26f9, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man bouncing ball: medium-dark skin tone
+	0x26f9, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman bouncing ball: dark skin tone
+	0x26f9, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man bouncing ball: dark skin tone
+	0x26f9, 0xfe0f, 0x200d, 0x2640, 0xfe0f, 0, // woman bouncing ball
+	0x26f9, 0xfe0f, 0x200d, 0x2642, 0xfe0f, 0, // man bouncing ball
+	0x1f3c3, 0x200d, 0x2640, 0xfe0f, 0, // woman running
+	0x1f3c3, 0x200d, 0x2642, 0xfe0f, 0, // man running
+	0x1f3c3, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman running: light skin tone
+	0x1f3c3, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man running: light skin tone
+	0x1f3c3, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman running: medium-light skin tone
+	0x1f3c3, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man running: medium-light skin tone
+	0x1f3c3, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman running: medium skin tone
+	0x1f3c3, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man running: medium skin tone
+	0x1f3c3, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman running: medium-dark skin tone
+	0x1f3c3, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man running: medium-dark skin tone
+	0x1f3c3, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman running: dark skin tone
+	0x1f3c3, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man running: dark skin tone
+	0x1f3c4, 0x200d, 0x2640, 0xfe0f, 0, // woman surfing
+	0x1f3c4, 0x200d, 0x2642, 0xfe0f, 0, // man surfing
+	0x1f3c4, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman surfing: light skin tone
+	0x1f3c4, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man surfing: light skin tone
+	0x1f3c4, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman surfing: medium-light skin tone
+	0x1f3c4, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man surfing: medium-light skin tone
+	0x1f3c4, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman surfing: medium skin tone
+	0x1f3c4, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man surfing: medium skin tone
+	0x1f3c4, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman surfing: medium-dark skin tone
+	0x1f3c4, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man surfing: medium-dark skin tone
+	0x1f3c4, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman surfing: dark skin tone
+	0x1f3c4, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man surfing: dark skin tone
+	0x1f3ca, 0x200d, 0x2640, 0xfe0f, 0, // woman swimming
+	0x1f3ca, 0x200d, 0x2642, 0xfe0f, 0, // man swimming
+	0x1f3ca, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman swimming: light skin tone
+	0x1f3ca, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man swimming: light skin tone
+	0x1f3ca, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman swimming: medium-light skin tone
+	0x1f3ca, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man swimming: medium-light skin tone
+	0x1f3ca, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman swimming: medium skin tone
+	0x1f3ca, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man swimming: medium skin tone
+	0x1f3ca, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman swimming: medium-dark skin tone
+	0x1f3ca, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man swimming: medium-dark skin tone
+	0x1f3ca, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman swimming: dark skin tone
+	0x1f3ca, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man swimming: dark skin tone
+	0x1f3cb, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman lifting weights: light skin tone
+	0x1f3cb, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man lifting weights: light skin tone
+	0x1f3cb, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman lifting weights: medium-light skin tone
+	0x1f3cb, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man lifting weights: medium-light skin tone
+	0x1f3cb, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman lifting weights: medium skin tone
+	0x1f3cb, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man lifting weights: medium skin tone
+	0x1f3cb, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman lifting weights: medium-dark skin tone
+	0x1f3cb, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man lifting weights: medium-dark skin tone
+	0x1f3cb, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman lifting weights: dark skin tone
+	0x1f3cb, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man lifting weights: dark skin tone
+	0x1f3cb, 0xfe0f, 0x200d, 0x2640, 0xfe0f, 0, // woman lifting weights
+	0x1f3cb, 0xfe0f, 0x200d, 0x2642, 0xfe0f, 0, // man lifting weights
+	0x1f3cc, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman golfing: light skin tone
+	0x1f3cc, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man golfing: light skin tone
+	0x1f3cc, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman golfing: medium-light skin tone
+	0x1f3cc, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man golfing: medium-light skin tone
+	0x1f3cc, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman golfing: medium skin tone
+	0x1f3cc, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man golfing: medium skin tone
+	0x1f3cc, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman golfing: medium-dark skin tone
+	0x1f3cc, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man golfing: medium-dark skin tone
+	0x1f3cc, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman golfing: dark skin tone
+	0x1f3cc, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man golfing: dark skin tone
+	0x1f3cc, 0xfe0f, 0x200d, 0x2640, 0xfe0f, 0, // woman golfing
+	0x1f3cc, 0xfe0f, 0x200d, 0x2642, 0xfe0f, 0, // man golfing
+	0x1f46e, 0x200d, 0x2640, 0xfe0f, 0, // woman police officer
+	0x1f46e, 0x200d, 0x2642, 0xfe0f, 0, // man police officer
+	0x1f46e, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman police officer: light skin tone
+	0x1f46e, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man police officer: light skin tone
+	0x1f46e, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman police officer: medium-light skin tone
+	0x1f46e, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man police officer: medium-light skin tone
+	0x1f46e, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman police officer: medium skin tone
+	0x1f46e, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man police officer: medium skin tone
+	0x1f46e, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman police officer: medium-dark skin tone
+	0x1f46e, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man police officer: medium-dark skin tone
+	0x1f46e, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman police officer: dark skin tone
+	0x1f46e, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man police officer: dark skin tone
+	0x1f46f, 0x200d, 0x2640, 0xfe0f, 0, // women with bunny ears
+	0x1f46f, 0x200d, 0x2642, 0xfe0f, 0, // men with bunny ears
+	0x1f470, 0x200d, 0x2640, 0xfe0f, 0, // woman with veil
+	0x1f470, 0x200d, 0x2642, 0xfe0f, 0, // man with veil
+	0x1f470, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman with veil: light skin tone
+	0x1f470, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man with veil: light skin tone
+	0x1f470, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman with veil: medium-light skin tone
+	0x1f470, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man with veil: medium-light skin tone
+	0x1f470, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman with veil: medium skin tone
+	0x1f470, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man with veil: medium skin tone
+	0x1f470, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman with veil: medium-dark skin tone
+	0x1f470, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man with veil: medium-dark skin tone
+	0x1f470, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman with veil: dark skin tone
+	0x1f470, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man with veil: dark skin tone
+	0x1f471, 0x200d, 0x2640, 0xfe0f, 0, // woman: blond hair
+	0x1f471, 0x200d, 0x2642, 0xfe0f, 0, // man: blond hair
+	0x1f471, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman: light skin tone, blond hair
+	0x1f471, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man: light skin tone, blond hair
+	0x1f471, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman: medium-light skin tone, blond hair
+	0x1f471, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man: medium-light skin tone, blond hair
+	0x1f471, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman: medium skin tone, blond hair
+	0x1f471, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man: medium skin tone, blond hair
+	0x1f471, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman: medium-dark skin tone, blond hair
+	0x1f471, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man: medium-dark skin tone, blond hair
+	0x1f471, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman: dark skin tone, blond hair
+	0x1f471, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man: dark skin tone, blond hair
+	0x1f473, 0x200d, 0x2640, 0xfe0f, 0, // woman wearing turban
+	0x1f473, 0x200d, 0x2642, 0xfe0f, 0, // man wearing turban
+	0x1f473, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman wearing turban: light skin tone
+	0x1f473, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man wearing turban: light skin tone
+	0x1f473, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman wearing turban: medium-light skin tone
+	0x1f473, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man wearing turban: medium-light skin tone
+	0x1f473, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman wearing turban: medium skin tone
+	0x1f473, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man wearing turban: medium skin tone
+	0x1f473, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman wearing turban: medium-dark skin tone
+	0x1f473, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man wearing turban: medium-dark skin tone
+	0x1f473, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman wearing turban: dark skin tone
+	0x1f473, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man wearing turban: dark skin tone
+	0x1f477, 0x200d, 0x2640, 0xfe0f, 0, // woman construction worker
+	0x1f477, 0x200d, 0x2642, 0xfe0f, 0, // man construction worker
+	0x1f477, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman construction worker: light skin tone
+	0x1f477, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man construction worker: light skin tone
+	0x1f477, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman construction worker: medium-light skin tone
+	0x1f477, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man construction worker: medium-light skin tone
+	0x1f477, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman construction worker: medium skin tone
+	0x1f477, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man construction worker: medium skin tone
+	0x1f477, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman construction worker: medium-dark skin tone
+	0x1f477, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man construction worker: medium-dark skin tone
+	0x1f477, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman construction worker: dark skin tone
+	0x1f477, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man construction worker: dark skin tone
+	0x1f481, 0x200d, 0x2640, 0xfe0f, 0, // woman tipping hand
+	0x1f481, 0x200d, 0x2642, 0xfe0f, 0, // man tipping hand
+	0x1f481, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman tipping hand: light skin tone
+	0x1f481, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man tipping hand: light skin tone
+	0x1f481, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman tipping hand: medium-light skin tone
+	0x1f481, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man tipping hand: medium-light skin tone
+	0x1f481, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman tipping hand: medium skin tone
+	0x1f481, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man tipping hand: medium skin tone
+	0x1f481, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman tipping hand: medium-dark skin tone
+	0x1f481, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man tipping hand: medium-dark skin tone
+	0x1f481, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman tipping hand: dark skin tone
+	0x1f481, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man tipping hand: dark skin tone
+	0x1f482, 0x200d, 0x2640, 0xfe0f, 0, // woman guard
+	0x1f482, 0x200d, 0x2642, 0xfe0f, 0, // man guard
+	0x1f482, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman guard: light skin tone
+	0x1f482, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man guard: light skin tone
+	0x1f482, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman guard: medium-light skin tone
+	0x1f482, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man guard: medium-light skin tone
+	0x1f482, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman guard: medium skin tone
+	0x1f482, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man guard: medium skin tone
+	0x1f482, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman guard: medium-dark skin tone
+	0x1f482, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man guard: medium-dark skin tone
+	0x1f482, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman guard: dark skin tone
+	0x1f482, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man guard: dark skin tone
+	0x1f486, 0x200d, 0x2640, 0xfe0f, 0, // woman getting massage
+	0x1f486, 0x200d, 0x2642, 0xfe0f, 0, // man getting massage
+	0x1f486, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman getting massage: light skin tone
+	0x1f486, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man getting massage: light skin tone
+	0x1f486, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman getting massage: medium-light skin tone
+	0x1f486, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man getting massage: medium-light skin tone
+	0x1f486, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman getting massage: medium skin tone
+	0x1f486, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man getting massage: medium skin tone
+	0x1f486, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman getting massage: medium-dark skin tone
+	0x1f486, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man getting massage: medium-dark skin tone
+	0x1f486, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman getting massage: dark skin tone
+	0x1f486, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man getting massage: dark skin tone
+	0x1f487, 0x200d, 0x2640, 0xfe0f, 0, // woman getting haircut
+	0x1f487, 0x200d, 0x2642, 0xfe0f, 0, // man getting haircut
+	0x1f487, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman getting haircut: light skin tone
+	0x1f487, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man getting haircut: light skin tone
+	0x1f487, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman getting haircut: medium-light skin tone
+	0x1f487, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man getting haircut: medium-light skin tone
+	0x1f487, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman getting haircut: medium skin tone
+	0x1f487, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man getting haircut: medium skin tone
+	0x1f487, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman getting haircut: medium-dark skin tone
+	0x1f487, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man getting haircut: medium-dark skin tone
+	0x1f487, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman getting haircut: dark skin tone
+	0x1f487, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man getting haircut: dark skin tone
+	0x1f575, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman detective: light skin tone
+	0x1f575, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man detective: light skin tone
+	0x1f575, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman detective: medium-light skin tone
+	0x1f575, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man detective: medium-light skin tone
+	0x1f575, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman detective: medium skin tone
+	0x1f575, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man detective: medium skin tone
+	0x1f575, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman detective: medium-dark skin tone
+	0x1f575, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man detective: medium-dark skin tone
+	0x1f575, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman detective: dark skin tone
+	0x1f575, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man detective: dark skin tone
+	0x1f575, 0xfe0f, 0x200d, 0x2640, 0xfe0f, 0, // woman detective
+	0x1f575, 0xfe0f, 0x200d, 0x2642, 0xfe0f, 0, // man detective
+	0x1f645, 0x200d, 0x2640, 0xfe0f, 0, // woman gesturing NO
+	0x1f645, 0x200d, 0x2642, 0xfe0f, 0, // man gesturing NO
+	0x1f645, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman gesturing NO: light skin tone
+	0x1f645, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man gesturing NO: light skin tone
+	0x1f645, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman gesturing NO: medium-light skin tone
+	0x1f645, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man gesturing NO: medium-light skin tone
+	0x1f645, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman gesturing NO: medium skin tone
+	0x1f645, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man gesturing NO: medium skin tone
+	0x1f645, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman gesturing NO: medium-dark skin tone
+	0x1f645, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man gesturing NO: medium-dark skin tone
+	0x1f645, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman gesturing NO: dark skin tone
+	0x1f645, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man gesturing NO: dark skin tone
+	0x1f646, 0x200d, 0x2640, 0xfe0f, 0, // woman gesturing OK
+	0x1f646, 0x200d, 0x2642, 0xfe0f, 0, // man gesturing OK
+	0x1f646, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman gesturing OK: light skin tone
+	0x1f646, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man gesturing OK: light skin tone
+	0x1f646, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman gesturing OK: medium-light skin tone
+	0x1f646, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man gesturing OK: medium-light skin tone
+	0x1f646, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman gesturing OK: medium skin tone
+	0x1f646, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man gesturing OK: medium skin tone
+	0x1f646, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman gesturing OK: medium-dark skin tone
+	0x1f646, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man gesturing OK: medium-dark skin tone
+	0x1f646, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman gesturing OK: dark skin tone
+	0x1f646, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man gesturing OK: dark skin tone
+	0x1f647, 0x200d, 0x2640, 0xfe0f, 0, // woman bowing
+	0x1f647, 0x200d, 0x2642, 0xfe0f, 0, // man bowing
+	0x1f647, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman bowing: light skin tone
+	0x1f647, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man bowing: light skin tone
+	0x1f647, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman bowing: medium-light skin tone
+	0x1f647, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man bowing: medium-light skin tone
+	0x1f647, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman bowing: medium skin tone
+	0x1f647, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man bowing: medium skin tone
+	0x1f647, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman bowing: medium-dark skin tone
+	0x1f647, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man bowing: medium-dark skin tone
+	0x1f647, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman bowing: dark skin tone
+	0x1f647, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man bowing: dark skin tone
+	0x1f64b, 0x200d, 0x2640, 0xfe0f, 0, // woman raising hand
+	0x1f64b, 0x200d, 0x2642, 0xfe0f, 0, // man raising hand
+	0x1f64b, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman raising hand: light skin tone
+	0x1f64b, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man raising hand: light skin tone
+	0x1f64b, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman raising hand: medium-light skin tone
+	0x1f64b, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man raising hand: medium-light skin tone
+	0x1f64b, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman raising hand: medium skin tone
+	0x1f64b, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man raising hand: medium skin tone
+	0x1f64b, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman raising hand: medium-dark skin tone
+	0x1f64b, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man raising hand: medium-dark skin tone
+	0x1f64b, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman raising hand: dark skin tone
+	0x1f64b, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man raising hand: dark skin tone
+	0x1f64d, 0x200d, 0x2640, 0xfe0f, 0, // woman frowning
+	0x1f64d, 0x200d, 0x2642, 0xfe0f, 0, // man frowning
+	0x1f64d, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman frowning: light skin tone
+	0x1f64d, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man frowning: light skin tone
+	0x1f64d, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman frowning: medium-light skin tone
+	0x1f64d, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man frowning: medium-light skin tone
+	0x1f64d, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman frowning: medium skin tone
+	0x1f64d, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man frowning: medium skin tone
+	0x1f64d, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman frowning: medium-dark skin tone
+	0x1f64d, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man frowning: medium-dark skin tone
+	0x1f64d, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman frowning: dark skin tone
+	0x1f64d, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man frowning: dark skin tone
+	0x1f64e, 0x200d, 0x2640, 0xfe0f, 0, // woman pouting
+	0x1f64e, 0x200d, 0x2642, 0xfe0f, 0, // man pouting
+	0x1f64e, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman pouting: light skin tone
+	0x1f64e, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man pouting: light skin tone
+	0x1f64e, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman pouting: medium-light skin tone
+	0x1f64e, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man pouting: medium-light skin tone
+	0x1f64e, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman pouting: medium skin tone
+	0x1f64e, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man pouting: medium skin tone
+	0x1f64e, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman pouting: medium-dark skin tone
+	0x1f64e, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man pouting: medium-dark skin tone
+	0x1f64e, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman pouting: dark skin tone
+	0x1f64e, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man pouting: dark skin tone
+	0x1f6a3, 0x200d, 0x2640, 0xfe0f, 0, // woman rowing boat
+	0x1f6a3, 0x200d, 0x2642, 0xfe0f, 0, // man rowing boat
+	0x1f6a3, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman rowing boat: light skin tone
+	0x1f6a3, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man rowing boat: light skin tone
+	0x1f6a3, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman rowing boat: medium-light skin tone
+	0x1f6a3, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man rowing boat: medium-light skin tone
+	0x1f6a3, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman rowing boat: medium skin tone
+	0x1f6a3, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man rowing boat: medium skin tone
+	0x1f6a3, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman rowing boat: medium-dark skin tone
+	0x1f6a3, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man rowing boat: medium-dark skin tone
+	0x1f6a3, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman rowing boat: dark skin tone
+	0x1f6a3, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man rowing boat: dark skin tone
+	0x1f6b4, 0x200d, 0x2640, 0xfe0f, 0, // woman biking
+	0x1f6b4, 0x200d, 0x2642, 0xfe0f, 0, // man biking
+	0x1f6b4, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman biking: light skin tone
+	0x1f6b4, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man biking: light skin tone
+	0x1f6b4, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman biking: medium-light skin tone
+	0x1f6b4, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man biking: medium-light skin tone
+	0x1f6b4, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman biking: medium skin tone
+	0x1f6b4, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man biking: medium skin tone
+	0x1f6b4, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman biking: medium-dark skin tone
+	0x1f6b4, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man biking: medium-dark skin tone
+	0x1f6b4, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman biking: dark skin tone
+	0x1f6b4, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man biking: dark skin tone
+	0x1f6b5, 0x200d, 0x2640, 0xfe0f, 0, // woman mountain biking
+	0x1f6b5, 0x200d, 0x2642, 0xfe0f, 0, // man mountain biking
+	0x1f6b5, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman mountain biking: light skin tone
+	0x1f6b5, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man mountain biking: light skin tone
+	0x1f6b5, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman mountain biking: medium-light skin tone
+	0x1f6b5, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man mountain biking: medium-light skin tone
+	0x1f6b5, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman mountain biking: medium skin tone
+	0x1f6b5, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man mountain biking: medium skin tone
+	0x1f6b5, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman mountain biking: medium-dark skin tone
+	0x1f6b5, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man mountain biking: medium-dark skin tone
+	0x1f6b5, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman mountain biking: dark skin tone
+	0x1f6b5, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man mountain biking: dark skin tone
+	0x1f6b6, 0x200d, 0x2640, 0xfe0f, 0, // woman walking
+	0x1f6b6, 0x200d, 0x2642, 0xfe0f, 0, // man walking
+	0x1f6b6, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman walking: light skin tone
+	0x1f6b6, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man walking: light skin tone
+	0x1f6b6, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman walking: medium-light skin tone
+	0x1f6b6, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man walking: medium-light skin tone
+	0x1f6b6, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman walking: medium skin tone
+	0x1f6b6, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man walking: medium skin tone
+	0x1f6b6, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman walking: medium-dark skin tone
+	0x1f6b6, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man walking: medium-dark skin tone
+	0x1f6b6, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman walking: dark skin tone
+	0x1f6b6, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man walking: dark skin tone
+	0x1f926, 0x200d, 0x2640, 0xfe0f, 0, // woman facepalming
+	0x1f926, 0x200d, 0x2642, 0xfe0f, 0, // man facepalming
+	0x1f926, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman facepalming: light skin tone
+	0x1f926, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man facepalming: light skin tone
+	0x1f926, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman facepalming: medium-light skin tone
+	0x1f926, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man facepalming: medium-light skin tone
+	0x1f926, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman facepalming: medium skin tone
+	0x1f926, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man facepalming: medium skin tone
+	0x1f926, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman facepalming: medium-dark skin tone
+	0x1f926, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man facepalming: medium-dark skin tone
+	0x1f926, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman facepalming: dark skin tone
+	0x1f926, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man facepalming: dark skin tone
+	0x1f935, 0x200d, 0x2640, 0xfe0f, 0, // woman in tuxedo
+	0x1f935, 0x200d, 0x2642, 0xfe0f, 0, // man in tuxedo
+	0x1f935, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman in tuxedo: light skin tone
+	0x1f935, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man in tuxedo: light skin tone
+	0x1f935, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman in tuxedo: medium-light skin tone
+	0x1f935, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man in tuxedo: medium-light skin tone
+	0x1f935, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman in tuxedo: medium skin tone
+	0x1f935, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man in tuxedo: medium skin tone
+	0x1f935, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman in tuxedo: medium-dark skin tone
+	0x1f935, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man in tuxedo: medium-dark skin tone
+	0x1f935, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman in tuxedo: dark skin tone
+	0x1f935, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man in tuxedo: dark skin tone
+	0x1f937, 0x200d, 0x2640, 0xfe0f, 0, // woman shrugging
+	0x1f937, 0x200d, 0x2642, 0xfe0f, 0, // man shrugging
+	0x1f937, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman shrugging: light skin tone
+	0x1f937, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man shrugging: light skin tone
+	0x1f937, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman shrugging: medium-light skin tone
+	0x1f937, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man shrugging: medium-light skin tone
+	0x1f937, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman shrugging: medium skin tone
+	0x1f937, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man shrugging: medium skin tone
+	0x1f937, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman shrugging: medium-dark skin tone
+	0x1f937, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man shrugging: medium-dark skin tone
+	0x1f937, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman shrugging: dark skin tone
+	0x1f937, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man shrugging: dark skin tone
+	0x1f938, 0x200d, 0x2640, 0xfe0f, 0, // woman cartwheeling
+	0x1f938, 0x200d, 0x2642, 0xfe0f, 0, // man cartwheeling
+	0x1f938, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman cartwheeling: light skin tone
+	0x1f938, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man cartwheeling: light skin tone
+	0x1f938, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman cartwheeling: medium-light skin tone
+	0x1f938, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man cartwheeling: medium-light skin tone
+	0x1f938, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman cartwheeling: medium skin tone
+	0x1f938, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man cartwheeling: medium skin tone
+	0x1f938, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman cartwheeling: medium-dark skin tone
+	0x1f938, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man cartwheeling: medium-dark skin tone
+	0x1f938, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman cartwheeling: dark skin tone
+	0x1f938, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man cartwheeling: dark skin tone
+	0x1f939, 0x200d, 0x2640, 0xfe0f, 0, // woman juggling
+	0x1f939, 0x200d, 0x2642, 0xfe0f, 0, // man juggling
+	0x1f939, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman juggling: light skin tone
+	0x1f939, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man juggling: light skin tone
+	0x1f939, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman juggling: medium-light skin tone
+	0x1f939, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man juggling: medium-light skin tone
+	0x1f939, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman juggling: medium skin tone
+	0x1f939, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man juggling: medium skin tone
+	0x1f939, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman juggling: medium-dark skin tone
+	0x1f939, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man juggling: medium-dark skin tone
+	0x1f939, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman juggling: dark skin tone
+	0x1f939, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man juggling: dark skin tone
+	0x1f93c, 0x200d, 0x2640, 0xfe0f, 0, // women wrestling
+	0x1f93c, 0x200d, 0x2642, 0xfe0f, 0, // men wrestling
+	0x1f93d, 0x200d, 0x2640, 0xfe0f, 0, // woman playing water polo
+	0x1f93d, 0x200d, 0x2642, 0xfe0f, 0, // man playing water polo
+	0x1f93d, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman playing water polo: light skin tone
+	0x1f93d, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man playing water polo: light skin tone
+	0x1f93d, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman playing water polo: medium-light skin tone
+	0x1f93d, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man playing water polo: medium-light skin tone
+	0x1f93d, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman playing water polo: medium skin tone
+	0x1f93d, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man playing water polo: medium skin tone
+	0x1f93d, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman playing water polo: medium-dark skin tone
+	0x1f93d, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man playing water polo: medium-dark skin tone
+	0x1f93d, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman playing water polo: dark skin tone
+	0x1f93d, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man playing water polo: dark skin tone
+	0x1f93e, 0x200d, 0x2640, 0xfe0f, 0, // woman playing handball
+	0x1f93e, 0x200d, 0x2642, 0xfe0f, 0, // man playing handball
+	0x1f93e, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman playing handball: light skin tone
+	0x1f93e, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man playing handball: light skin tone
+	0x1f93e, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman playing handball: medium-light skin tone
+	0x1f93e, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man playing handball: medium-light skin tone
+	0x1f93e, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman playing handball: medium skin tone
+	0x1f93e, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man playing handball: medium skin tone
+	0x1f93e, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman playing handball: medium-dark skin tone
+	0x1f93e, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man playing handball: medium-dark skin tone
+	0x1f93e, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman playing handball: dark skin tone
+	0x1f93e, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man playing handball: dark skin tone
+	0x1f9b8, 0x200d, 0x2640, 0xfe0f, 0, // woman superhero
+	0x1f9b8, 0x200d, 0x2642, 0xfe0f, 0, // man superhero
+	0x1f9b8, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman superhero: light skin tone
+	0x1f9b8, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man superhero: light skin tone
+	0x1f9b8, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman superhero: medium-light skin tone
+	0x1f9b8, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man superhero: medium-light skin tone
+	0x1f9b8, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman superhero: medium skin tone
+	0x1f9b8, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man superhero: medium skin tone
+	0x1f9b8, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman superhero: medium-dark skin tone
+	0x1f9b8, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man superhero: medium-dark skin tone
+	0x1f9b8, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman superhero: dark skin tone
+	0x1f9b8, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man superhero: dark skin tone
+	0x1f9b9, 0x200d, 0x2640, 0xfe0f, 0, // woman supervillain
+	0x1f9b9, 0x200d, 0x2642, 0xfe0f, 0, // man supervillain
+	0x1f9b9, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman supervillain: light skin tone
+	0x1f9b9, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man supervillain: light skin tone
+	0x1f9b9, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman supervillain: medium-light skin tone
+	0x1f9b9, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man supervillain: medium-light skin tone
+	0x1f9b9, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman supervillain: medium skin tone
+	0x1f9b9, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man supervillain: medium skin tone
+	0x1f9b9, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman supervillain: medium-dark skin tone
+	0x1f9b9, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man supervillain: medium-dark skin tone
+	0x1f9b9, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman supervillain: dark skin tone
+	0x1f9b9, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man supervillain: dark skin tone
+	0x1f9cd, 0x200d, 0x2640, 0xfe0f, 0, // woman standing
+	0x1f9cd, 0x200d, 0x2642, 0xfe0f, 0, // man standing
+	0x1f9cd, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman standing: light skin tone
+	0x1f9cd, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man standing: light skin tone
+	0x1f9cd, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman standing: medium-light skin tone
+	0x1f9cd, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man standing: medium-light skin tone
+	0x1f9cd, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman standing: medium skin tone
+	0x1f9cd, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man standing: medium skin tone
+	0x1f9cd, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman standing: medium-dark skin tone
+	0x1f9cd, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man standing: medium-dark skin tone
+	0x1f9cd, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman standing: dark skin tone
+	0x1f9cd, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man standing: dark skin tone
+	0x1f9ce, 0x200d, 0x2640, 0xfe0f, 0, // woman kneeling
+	0x1f9ce, 0x200d, 0x2642, 0xfe0f, 0, // man kneeling
+	0x1f9ce, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman kneeling: light skin tone
+	0x1f9ce, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man kneeling: light skin tone
+	0x1f9ce, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman kneeling: medium-light skin tone
+	0x1f9ce, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man kneeling: medium-light skin tone
+	0x1f9ce, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman kneeling: medium skin tone
+	0x1f9ce, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man kneeling: medium skin tone
+	0x1f9ce, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman kneeling: medium-dark skin tone
+	0x1f9ce, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man kneeling: medium-dark skin tone
+	0x1f9ce, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman kneeling: dark skin tone
+	0x1f9ce, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man kneeling: dark skin tone
+	0x1f9cf, 0x200d, 0x2640, 0xfe0f, 0, // deaf woman
+	0x1f9cf, 0x200d, 0x2642, 0xfe0f, 0, // deaf man
+	0x1f9cf, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // deaf woman: light skin tone
+	0x1f9cf, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // deaf man: light skin tone
+	0x1f9cf, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // deaf woman: medium-light skin tone
+	0x1f9cf, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // deaf man: medium-light skin tone
+	0x1f9cf, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // deaf woman: medium skin tone
+	0x1f9cf, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // deaf man: medium skin tone
+	0x1f9cf, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // deaf woman: medium-dark skin tone
+	0x1f9cf, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // deaf man: medium-dark skin tone
+	0x1f9cf, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // deaf woman: dark skin tone
+	0x1f9cf, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // deaf man: dark skin tone
+	0x1f9d4, 0x200d, 0x2640, 0xfe0f, 0, // woman: beard
+	0x1f9d4, 0x200d, 0x2642, 0xfe0f, 0, // man: beard
+	0x1f9d4, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman: light skin tone, beard
+	0x1f9d4, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man: light skin tone, beard
+	0x1f9d4, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman: medium-light skin tone, beard
+	0x1f9d4, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man: medium-light skin tone, beard
+	0x1f9d4, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman: medium skin tone, beard
+	0x1f9d4, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man: medium skin tone, beard
+	0x1f9d4, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman: medium-dark skin tone, beard
+	0x1f9d4, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man: medium-dark skin tone, beard
+	0x1f9d4, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman: dark skin tone, beard
+	0x1f9d4, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man: dark skin tone, beard
+	0x1f9d6, 0x200d, 0x2640, 0xfe0f, 0, // woman in steamy room
+	0x1f9d6, 0x200d, 0x2642, 0xfe0f, 0, // man in steamy room
+	0x1f9d6, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman in steamy room: light skin tone
+	0x1f9d6, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man in steamy room: light skin tone
+	0x1f9d6, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman in steamy room: medium-light skin tone
+	0x1f9d6, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man in steamy room: medium-light skin tone
+	0x1f9d6, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman in steamy room: medium skin tone
+	0x1f9d6, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man in steamy room: medium skin tone
+	0x1f9d6, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman in steamy room: medium-dark skin tone
+	0x1f9d6, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man in steamy room: medium-dark skin tone
+	0x1f9d6, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman in steamy room: dark skin tone
+	0x1f9d6, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man in steamy room: dark skin tone
+	0x1f9d7, 0x200d, 0x2640, 0xfe0f, 0, // woman climbing
+	0x1f9d7, 0x200d, 0x2642, 0xfe0f, 0, // man climbing
+	0x1f9d7, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman climbing: light skin tone
+	0x1f9d7, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man climbing: light skin tone
+	0x1f9d7, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman climbing: medium-light skin tone
+	0x1f9d7, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man climbing: medium-light skin tone
+	0x1f9d7, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman climbing: medium skin tone
+	0x1f9d7, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man climbing: medium skin tone
+	0x1f9d7, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman climbing: medium-dark skin tone
+	0x1f9d7, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man climbing: medium-dark skin tone
+	0x1f9d7, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman climbing: dark skin tone
+	0x1f9d7, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man climbing: dark skin tone
+	0x1f9d8, 0x200d, 0x2640, 0xfe0f, 0, // woman in lotus position
+	0x1f9d8, 0x200d, 0x2642, 0xfe0f, 0, // man in lotus position
+	0x1f9d8, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman in lotus position: light skin tone
+	0x1f9d8, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man in lotus position: light skin tone
+	0x1f9d8, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman in lotus position: medium-light skin tone
+	0x1f9d8, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man in lotus position: medium-light skin tone
+	0x1f9d8, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman in lotus position: medium skin tone
+	0x1f9d8, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man in lotus position: medium skin tone
+	0x1f9d8, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman in lotus position: medium-dark skin tone
+	0x1f9d8, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man in lotus position: medium-dark skin tone
+	0x1f9d8, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman in lotus position: dark skin tone
+	0x1f9d8, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man in lotus position: dark skin tone
+	0x1f9d9, 0x200d, 0x2640, 0xfe0f, 0, // woman mage
+	0x1f9d9, 0x200d, 0x2642, 0xfe0f, 0, // man mage
+	0x1f9d9, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman mage: light skin tone
+	0x1f9d9, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man mage: light skin tone
+	0x1f9d9, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman mage: medium-light skin tone
+	0x1f9d9, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man mage: medium-light skin tone
+	0x1f9d9, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman mage: medium skin tone
+	0x1f9d9, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man mage: medium skin tone
+	0x1f9d9, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman mage: medium-dark skin tone
+	0x1f9d9, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man mage: medium-dark skin tone
+	0x1f9d9, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman mage: dark skin tone
+	0x1f9d9, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man mage: dark skin tone
+	0x1f9da, 0x200d, 0x2640, 0xfe0f, 0, // woman fairy
+	0x1f9da, 0x200d, 0x2642, 0xfe0f, 0, // man fairy
+	0x1f9da, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman fairy: light skin tone
+	0x1f9da, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man fairy: light skin tone
+	0x1f9da, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman fairy: medium-light skin tone
+	0x1f9da, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man fairy: medium-light skin tone
+	0x1f9da, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman fairy: medium skin tone
+	0x1f9da, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man fairy: medium skin tone
+	0x1f9da, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman fairy: medium-dark skin tone
+	0x1f9da, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man fairy: medium-dark skin tone
+	0x1f9da, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman fairy: dark skin tone
+	0x1f9da, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man fairy: dark skin tone
+	0x1f9db, 0x200d, 0x2640, 0xfe0f, 0, // woman vampire
+	0x1f9db, 0x200d, 0x2642, 0xfe0f, 0, // man vampire
+	0x1f9db, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman vampire: light skin tone
+	0x1f9db, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man vampire: light skin tone
+	0x1f9db, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman vampire: medium-light skin tone
+	0x1f9db, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man vampire: medium-light skin tone
+	0x1f9db, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman vampire: medium skin tone
+	0x1f9db, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man vampire: medium skin tone
+	0x1f9db, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman vampire: medium-dark skin tone
+	0x1f9db, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man vampire: medium-dark skin tone
+	0x1f9db, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman vampire: dark skin tone
+	0x1f9db, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man vampire: dark skin tone
+	0x1f9dc, 0x200d, 0x2640, 0xfe0f, 0, // mermaid
+	0x1f9dc, 0x200d, 0x2642, 0xfe0f, 0, // merman
+	0x1f9dc, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // mermaid: light skin tone
+	0x1f9dc, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // merman: light skin tone
+	0x1f9dc, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // mermaid: medium-light skin tone
+	0x1f9dc, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // merman: medium-light skin tone
+	0x1f9dc, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // mermaid: medium skin tone
+	0x1f9dc, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // merman: medium skin tone
+	0x1f9dc, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // mermaid: medium-dark skin tone
+	0x1f9dc, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // merman: medium-dark skin tone
+	0x1f9dc, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // mermaid: dark skin tone
+	0x1f9dc, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // merman: dark skin tone
+	0x1f9dd, 0x200d, 0x2640, 0xfe0f, 0, // woman elf
+	0x1f9dd, 0x200d, 0x2642, 0xfe0f, 0, // man elf
+	0x1f9dd, 0x1f3fb, 0x200d, 0x2640, 0xfe0f, 0, // woman elf: light skin tone
+	0x1f9dd, 0x1f3fb, 0x200d, 0x2642, 0xfe0f, 0, // man elf: light skin tone
+	0x1f9dd, 0x1f3fc, 0x200d, 0x2640, 0xfe0f, 0, // woman elf: medium-light skin tone
+	0x1f9dd, 0x1f3fc, 0x200d, 0x2642, 0xfe0f, 0, // man elf: medium-light skin tone
+	0x1f9dd, 0x1f3fd, 0x200d, 0x2640, 0xfe0f, 0, // woman elf: medium skin tone
+	0x1f9dd, 0x1f3fd, 0x200d, 0x2642, 0xfe0f, 0, // man elf: medium skin tone
+	0x1f9dd, 0x1f3fe, 0x200d, 0x2640, 0xfe0f, 0, // woman elf: medium-dark skin tone
+	0x1f9dd, 0x1f3fe, 0x200d, 0x2642, 0xfe0f, 0, // man elf: medium-dark skin tone
+	0x1f9dd, 0x1f3ff, 0x200d, 0x2640, 0xfe0f, 0, // woman elf: dark skin tone
+	0x1f9dd, 0x1f3ff, 0x200d, 0x2642, 0xfe0f, 0, // man elf: dark skin tone
+	0x1f9de, 0x200d, 0x2640, 0xfe0f, 0, // woman genie
+	0x1f9de, 0x200d, 0x2642, 0xfe0f, 0, // man genie
+	0x1f9df, 0x200d, 0x2640, 0xfe0f, 0, // woman zombie
+	0x1f9df, 0x200d, 0x2642, 0xfe0f, 0, // man zombie
+	0x1f468, 0x200d, 0x1f9b0, 0, // man: red hair
+	0x1f468, 0x200d, 0x1f9b1, 0, // man: curly hair
+	0x1f468, 0x200d, 0x1f9b2, 0, // man: bald
+	0x1f468, 0x200d, 0x1f9b3, 0, // man: white hair
+	0x1f468, 0x1f3fb, 0x200d, 0x1f9b0, 0, // man: light skin tone, red hair
+	0x1f468, 0x1f3fb, 0x200d, 0x1f9b1, 0, // man: light skin tone, curly hair
+	0x1f468, 0x1f3fb, 0x200d, 0x1f9b2, 0, // man: light skin tone, bald
+	0x1f468, 0x1f3fb, 0x200d, 0x1f9b3, 0, // man: light skin tone, white hair
+	0x1f468, 0x1f3fc, 0x200d, 0x1f9b0, 0, // man: medium-light skin tone, red hair
+	0x1f468, 0x1f3fc, 0x200d, 0x1f9b1, 0, // man: medium-light skin tone, curly hair
+	0x1f468, 0x1f3fc, 0x200d, 0x1f9b2, 0, // man: medium-light skin tone, bald
+	0x1f468, 0x1f3fc, 0x200d, 0x1f9b3, 0, // man: medium-light skin tone, white hair
+	0x1f468, 0x1f3fd, 0x200d, 0x1f9b0, 0, // man: medium skin tone, red hair
+	0x1f468, 0x1f3fd, 0x200d, 0x1f9b1, 0, // man: medium skin tone, curly hair
+	0x1f468, 0x1f3fd, 0x200d, 0x1f9b2, 0, // man: medium skin tone, bald
+	0x1f468, 0x1f3fd, 0x200d, 0x1f9b3, 0, // man: medium skin tone, white hair
+	0x1f468, 0x1f3fe, 0x200d, 0x1f9b0, 0, // man: medium-dark skin tone, red hair
+	0x1f468, 0x1f3fe, 0x200d, 0x1f9b1, 0, // man: medium-dark skin tone, curly hair
+	0x1f468, 0x1f3fe, 0x200d, 0x1f9b2, 0, // man: medium-dark skin tone, bald
+	0x1f468, 0x1f3fe, 0x200d, 0x1f9b3, 0, // man: medium-dark skin tone, white hair
+	0x1f468, 0x1f3ff, 0x200d, 0x1f9b0, 0, // man: dark skin tone, red hair
+	0x1f468, 0x1f3ff, 0x200d, 0x1f9b1, 0, // man: dark skin tone, curly hair
+	0x1f468, 0x1f3ff, 0x200d, 0x1f9b2, 0, // man: dark skin tone, bald
+	0x1f468, 0x1f3ff, 0x200d, 0x1f9b3, 0, // man: dark skin tone, white hair
+	0x1f469, 0x200d, 0x1f9b0, 0, // woman: red hair
+	0x1f469, 0x200d, 0x1f9b1, 0, // woman: curly hair
+	0x1f469, 0x200d, 0x1f9b2, 0, // woman: bald
+	0x1f469, 0x200d, 0x1f9b3, 0, // woman: white hair
+	0x1f469, 0x1f3fb, 0x200d, 0x1f9b0, 0, // woman: light skin tone, red hair
+	0x1f469, 0x1f3fb, 0x200d, 0x1f9b1, 0, // woman: light skin tone, curly hair
+	0x1f469, 0x1f3fb, 0x200d, 0x1f9b2, 0, // woman: light skin tone, bald
+	0x1f469, 0x1f3fb, 0x200d, 0x1f9b3, 0, // woman: light skin tone, white hair
+	0x1f469, 0x1f3fc, 0x200d, 0x1f9b0, 0, // woman: medium-light skin tone, red hair
+	0x1f469, 0x1f3fc, 0x200d, 0x1f9b1, 0, // woman: medium-light skin tone, curly hair
+	0x1f469, 0x1f3fc, 0x200d, 0x1f9b2, 0, // woman: medium-light skin tone, bald
+	0x1f469, 0x1f3fc, 0x200d, 0x1f9b3, 0, // woman: medium-light skin tone, white hair
+	0x1f469, 0x1f3fd, 0x200d, 0x1f9b0, 0, // woman: medium skin tone, red hair
+	0x1f469, 0x1f3fd, 0x200d, 0x1f9b1, 0, // woman: medium skin tone, curly hair
+	0x1f469, 0x1f3fd, 0x200d, 0x1f9b2, 0, // woman: medium skin tone, bald
+	0x1f469, 0x1f3fd, 0x200d, 0x1f9b3, 0, // woman: medium skin tone, white hair
+	0x1f469, 0x1f3fe, 0x200d, 0x1f9b0, 0, // woman: medium-dark skin tone, red hair
+	0x1f469, 0x1f3fe, 0x200d, 0x1f9b1, 0, // woman: medium-dark skin tone, curly hair
+	0x1f469, 0x1f3fe, 0x200d, 0x1f9b2, 0, // woman: medium-dark skin tone, bald
+	0x1f469, 0x1f3fe, 0x200d, 0x1f9b3, 0, // woman: medium-dark skin tone, white hair
+	0x1f469, 0x1f3ff, 0x200d, 0x1f9b0, 0, // woman: dark skin tone, red hair
+	0x1f469, 0x1f3ff, 0x200d, 0x1f9b1, 0, // woman: dark skin tone, curly hair
+	0x1f469, 0x1f3ff, 0x200d, 0x1f9b2, 0, // woman: dark skin tone, bald
+	0x1f469, 0x1f3ff, 0x200d, 0x1f9b3, 0, // woman: dark skin tone, white hair
+	0x1f9d1, 0x200d, 0x1f9b0, 0, // person: red hair
+	0x1f9d1, 0x200d, 0x1f9b1, 0, // person: curly hair
+	0x1f9d1, 0x200d, 0x1f9b2, 0, // person: bald
+	0x1f9d1, 0x200d, 0x1f9b3, 0, // person: white hair
+	0x1f9d1, 0x1f3fb, 0x200d, 0x1f9b0, 0, // person: light skin tone, red hair
+	0x1f9d1, 0x1f3fb, 0x200d, 0x1f9b1, 0, // person: light skin tone, curly hair
+	0x1f9d1, 0x1f3fb, 0x200d, 0x1f9b2, 0, // person: light skin tone, bald
+	0x1f9d1, 0x1f3fb, 0x200d, 0x1f9b3, 0, // person: light skin tone, white hair
+	0x1f9d1, 0x1f3fc, 0x200d, 0x1f9b0, 0, // person: medium-light skin tone, red hair
+	0x1f9d1, 0x1f3fc, 0x200d, 0x1f9b1, 0, // person: medium-light skin tone, curly hair
+	0x1f9d1, 0x1f3fc, 0x200d, 0x1f9b2, 0, // person: medium-light skin tone, bald
+	0x1f9d1, 0x1f3fc, 0x200d, 0x1f9b3, 0, // person: medium-light skin tone, white hair
+	0x1f9d1, 0x1f3fd, 0x200d, 0x1f9b0, 0, // person: medium skin tone, red hair
+	0x1f9d1, 0x1f3fd, 0x200d, 0x1f9b1, 0, // person: medium skin tone, curly hair
+	0x1f9d1, 0x1f3fd, 0x200d, 0x1f9b2, 0, // person: medium skin tone, bald
+	0x1f9d1, 0x1f3fd, 0x200d, 0x1f9b3, 0, // person: medium skin tone, white hair
+	0x1f9d1, 0x1f3fe, 0x200d, 0x1f9b0, 0, // person: medium-dark skin tone, red hair
+	0x1f9d1, 0x1f3fe, 0x200d, 0x1f9b1, 0, // person: medium-dark skin tone, curly hair
+	0x1f9d1, 0x1f3fe, 0x200d, 0x1f9b2, 0, // person: medium-dark skin tone, bald
+	0x1f9d1, 0x1f3fe, 0x200d, 0x1f9b3, 0, // person: medium-dark skin tone, white hair
+	0x1f9d1, 0x1f3ff, 0x200d, 0x1f9b0, 0, // person: dark skin tone, red hair
+	0x1f9d1, 0x1f3ff, 0x200d, 0x1f9b1, 0, // person: dark skin tone, curly hair
+	0x1f9d1, 0x1f3ff, 0x200d, 0x1f9b2, 0, // person: dark skin tone, bald
+	0x1f9d1, 0x1f3ff, 0x200d, 0x1f9b3, 0, // person: dark skin tone, white hair
+	0x2764, 0xfe0f, 0x200d, 0x1f525, 0, // heart on fire
+	0x2764, 0xfe0f, 0x200d, 0x1fa79, 0, // mending heart
+	0x1f3f3, 0xfe0f, 0x200d, 0x26a7, 0xfe0f, 0, // transgender flag
+	0x1f3f3, 0xfe0f, 0x200d, 0x1f308, 0, // rainbow flag
+	0x1f3f4, 0x200d, 0x2620, 0xfe0f, 0, // pirate flag
+	0x1f408, 0x200d, 0x2b1b, 0, // black cat
+	0x1f415, 0x200d, 0x1f9ba, 0, // service dog
+	0x1f426, 0x200d, 0x2b1b, 0, // black bird
+	0x1f43b, 0x200d, 0x2744, 0xfe0f, 0, // polar bear
+	0x1f441, 0xfe0f, 0x200d, 0x1f5e8, 0xfe0f, 0, // eye in speech bubble
+	0x1f62e, 0x200d, 0x1f4a8, 0, // face exhaling
+	0x1f635, 0x200d, 0x1f4ab, 0, // face with spiral eyes
+	0x1f636, 0x200d, 0x1f32b, 0xfe0f, 0, // face in clouds
+	0x1f9d1, 0x200d, 0x1f384, 0, // mx claus
+}
+
+var splitRGIEmojiZWJSequence lazyStrings
+
+var charsRGIEmoji = []ast.Range{
+	{Lo: 0x231a, Hi: 0x231b},
+	{Lo: 0x23e9, Hi: 0x23ec},
+	{Lo: 0x23f0, Hi: 0x23f0},
+	{Lo: 0x23f3, Hi: 0x23f3},
+	{Lo: 0x25fd, Hi: 0x25fe},
+	{Lo: 0x2614, Hi: 0x2615},
+	{Lo: 0x2648, Hi: 0x2653},
+	{Lo: 0x267f, Hi: 0x267f},
+	{Lo: 0x2693, Hi: 0x2693},
+	{Lo: 0x26a1, Hi: 0x26a1},
+	{Lo: 0x26aa, Hi: 0x26ab},
+	{Lo: 0x26bd, Hi: 0x26be},
+	{Lo: 0x26c4, Hi: 0x26c5},
+	{Lo: 0x26ce, Hi: 0x26ce},
+	{Lo: 0x26d4, Hi: 0x26d4},
+	{Lo: 0x26ea, Hi: 0x26ea},
+	{Lo: 0x26f2, Hi: 0x26f3},
+	{Lo: 0x26f5, Hi: 0x26f5},
+	{Lo: 0x26fa, Hi: 0x26fa},
+	{Lo: 0x26fd, Hi: 0x26fd},
+	{Lo: 0x2705, Hi: 0x2705},
+	{Lo: 0x270a, Hi: 0x270b},
+	{Lo: 0x2728, Hi: 0x2728},
+	{Lo: 0x274c, Hi: 0x274c},
+	{Lo: 0x274e, Hi: 0x274e},
+	{Lo: 0x2753, Hi: 0x2755},
+	{Lo: 0x2757, Hi: 0x2757},
+	{Lo: 0x2795, Hi: 0x2797},
+	{Lo: 0x27b0, Hi: 0x27b0},
+	{Lo: 0x27bf, Hi: 0x27bf},
+	{Lo: 0x2b1b, Hi: 0x2b1c},
+	{Lo: 0x2b50, Hi: 0x2b50},
+	{Lo: 0x2b55, Hi: 0x2b55},
+	{Lo: 0x1f004, Hi: 0x1f004},
+	{Lo: 0x1f0cf, Hi: 0x1f0cf},
+	{Lo: 0x1f18e, Hi: 0x1f18e},
+	{Lo: 0x1f191, Hi: 0x1f19a},
+	{Lo: 0x1f201, Hi: 0x1f201},
+	{Lo: 0x1f21a, Hi: 0x1f21a},
+	{Lo: 0x1f22f, Hi: 0x1f22f},
+	{Lo: 0x1f232, Hi: 0x1f236},
+	{Lo: 0x1f238, Hi: 0x1f23a},
+	{Lo: 0x1f250, Hi: 0x1f251},
+	{Lo: 0x1f300, Hi: 0x1f320},
+	{Lo: 0x1f32d, Hi: 0x1f335},
+	{Lo: 0x1f337, Hi: 0x1f37c},
+	{Lo: 0x1f37e, Hi: 0x1f393},
+	{Lo: 0x1f3a0, Hi: 0x1f3ca},
+	{Lo: 0x1f3cf, Hi: 0x1f3d3},
+	{Lo: 0x1f3e0, Hi: 0x1f3f0},
+	{Lo: 0x1f3f4, Hi: 0x1f3f4},
+	{Lo: 0x1f3f8, Hi: 0x1f43e},
+	{Lo: 0x1f440, Hi: 0x1f440},
+	{Lo: 0x1f442, Hi: 0x1f4fc},
+	{Lo: 0x1f4ff, Hi: 0x1f53d},
+	{Lo: 0x1f54b, Hi: 0x1f54e},
+	{Lo: 0x1f550, Hi: 0x1f567},
+	{Lo: 0x1f57a, Hi: 0x1f57a},
+	{Lo: 0x1f595, Hi: 0x1f596},
+	{Lo: 0x1f5a4, Hi: 0x1f5a4},
+	{Lo: 0x1f5fb, Hi: 0x1f64f},
+	{Lo: 0x1f680, Hi: 0x1f6c5},
+	{Lo: 0x1f6cc, Hi: 0x1f6cc},
+	{Lo: 0x1f6d0, Hi: 0x1f6d2},
+	{Lo: 0x1f6d5, Hi: 0x1f6d7},
+	{Lo: 0x1f6dc, Hi: 0x1f6df},
+	{Lo: 0x1f6eb, Hi: 0x1f6ec},
+	{Lo: 0x1f6f4, Hi: 0x1f6fc},
+	{Lo: 0x1f7e0, Hi: 0x1f7eb},
+	{Lo: 0x1f7f0, Hi: 0x1f7f0},
+	{Lo: 0x1f90c, Hi: 0x1f93a},
+	{Lo: 0x1f93c, Hi: 0x1f945},
+	{Lo: 0x1f947, Hi: 0x1f9ff},
+	{Lo: 0x1fa70, Hi: 0x1fa7c},
+	{Lo: 0x1fa80, Hi: 0x1fa88},
+	{Lo: 0x1fa90, Hi: 0x1fabd},
+	{Lo: 0x1fabf, Hi: 0x1fac5},
+	{Lo: 0x1face, Hi: 0x1fadb},
+	{Lo: 0x1fae0, Hi: 0x1fae8},
+	{Lo: 0x1faf0, Hi: 0x1faf8},
+}
+
+var splitRGIEmoji lazyStrings
+
+// OfStrings returns the characters and the strings of a property of strings by its name.
+func OfStrings(name string) ([]ast.Range, []string, bool) {
 	switch name {
 	case "Basic_Emoji":
-		return strings.Split(sequencesBasicEmoji, "\n"), true
+		return charsBasicEmoji, splitBasicEmoji.split(stringsBasicEmoji), true
 	case "Emoji_Keycap_Sequence":
-		return strings.Split(sequencesEmojiKeycapSequence, "\n"), true
+		return charsEmojiKeycapSequence, splitEmojiKeycapSequence.split(stringsEmojiKeycapSequence), true
 	case "RGI_Emoji_Flag_Sequence":
-		return strings.Split(sequencesRGIEmojiFlagSequence, "\n"), true
+		return charsRGIEmojiFlagSequence, splitRGIEmojiFlagSequence.split(stringsRGIEmojiFlagSequence), true
 	case "RGI_Emoji_Modifier_Sequence":
-		return strings.Split(sequencesRGIEmojiModifierSequence, "\n"), true
+		return charsRGIEmojiModifierSequence, splitRGIEmojiModifierSequence.split(stringsRGIEmojiModifierSequence), true
 	case "RGI_Emoji_Tag_Sequence":
-		return strings.Split(sequencesRGIEmojiTagSequence, "\n"), true
+		return charsRGIEmojiTagSequence, splitRGIEmojiTagSequence.split(stringsRGIEmojiTagSequence), true
 	case "RGI_Emoji_ZWJ_Sequence":
-		return strings.Split(sequencesRGIEmojiZWJSequence, "\n"), true
+		return charsRGIEmojiZWJSequence, splitRGIEmojiZWJSequence.split(stringsRGIEmojiZWJSequence), true
+	case "RGI_Emoji":
+		return charsRGIEmoji, splitRGIEmoji.join(func() [][]string {
+			return [][]string{
+				splitBasicEmoji.split(stringsBasicEmoji),
+				splitEmojiKeycapSequence.split(stringsEmojiKeycapSequence),
+				splitRGIEmojiFlagSequence.split(stringsRGIEmojiFlagSequence),
+				splitRGIEmojiModifierSequence.split(stringsRGIEmojiModifierSequence),
+				splitRGIEmojiTagSequence.split(stringsRGIEmojiTagSequence),
+				splitRGIEmojiZWJSequence.split(stringsRGIEmojiZWJSequence),
+			}
+		}), true
 	}
-	return nil, false
+	return []ast.Range(nil), []string(nil), false
 }

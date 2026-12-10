@@ -6,12 +6,9 @@ package es
 import (
 	"slices"
 	"strings"
-	"sync"
-	"unicode/utf8"
 
 	"github.com/tom96da/re7/internal/ast"
 	"github.com/tom96da/re7/internal/parse"
-	"github.com/tom96da/re7/internal/ucd"
 )
 
 // maxClassDepth bounds how deep classes are nested.
@@ -215,17 +212,17 @@ func (r *classReader) escapedSet() (classSet, bool, bool, error) {
 		return r.set(escape.Set, escape.Negate), false, true, nil
 	case 'p', 'P':
 		r.c.Rune()
-		set, strs, err := setOfProperty(r.c)
+		// A negated property is complemented by set, after case is ignored.
+		escape, err := setsProperty(r.c)
 		switch {
 		case err != nil:
 			return classSet{}, false, true, err
-		case strs && next == 'P':
+		case len(escape.Strings) > 0 && next == 'P':
 			return classSet{}, false, true, r.fail("negated property of strings")
-		case strs:
-			set.ranges = r.set(set.ranges, false).ranges
-			return set, true, true, nil
 		}
-		return r.set(set.ranges, next == 'P'), false, true, nil
+		set := r.set(escape.Set, next == 'P')
+		set.strings = escape.Strings
+		return set, len(escape.Strings) > 0, true, nil
 	}
 	r.c.Reset(pos)
 	return classSet{}, false, false, nil
@@ -332,66 +329,12 @@ func (r *classReader) escaped() (rune, error) {
 	return 0, r.fail("invalid escape in class")
 }
 
-// propertyOfStrings is what a property of strings holds, or false if name is not one.
-func propertyOfStrings(name string) (classSet, bool) {
-	if known, found := lazyStringProperties.Load(name); found {
-		return known.(classSet), true //nolint:forcetypeassert // only this function stores
-	}
-	var sequences []string
-	if name == "RGI_Emoji" {
-		for _, kind := range []string{
-			"Basic_Emoji", "Emoji_Keycap_Sequence", "RGI_Emoji_Flag_Sequence", "RGI_Emoji_Modifier_Sequence",
-			"RGI_Emoji_Tag_Sequence", "RGI_Emoji_ZWJ_Sequence",
-		} {
-			more, _ := ucd.Sequences(kind)
-			sequences = append(sequences, more...)
-		}
-	} else {
-		var found bool
-		if sequences, found = ucd.Sequences(name); !found {
-			return classSet{}, false
-		}
-	}
-	var set classSet
-	for _, sequence := range sequences {
-		if char, width := utf8.DecodeRuneInString(sequence); width == len(sequence) {
-			set.ranges = append(set.ranges, ast.Range{Lo: char, Hi: char})
-		} else {
-			set.strings = append(set.strings, sequence)
-		}
-	}
-	set.ranges = parse.Union(set.ranges)
-	known, _ := lazyStringProperties.LoadOrStore(name, set)
-	return known.(classSet), true //nolint:forcetypeassert // only this function stores
-}
-
-//nolint:gochecknoglobals // not built for each pattern
-var lazyStringProperties sync.Map
-
-// setOfProperty reads what follows \p. The flag tells whether it is a property of strings.
-func setOfProperty(c *parse.Cursor) (classSet, bool, error) {
-	pos := c.Pos()
-	named, found := c.Property()
-	c.Reset(pos)
-	if found && !named.HasValue {
-		if set, ok := propertyOfStrings(named.Name); ok {
-			c.Property()
-			return set, true, nil
-		}
-	}
-	escape, err := property(c)
-	return classSet{ranges: escape.Set}, false, err
-}
-
 // setsEscape reads an escape as the v flag does, where \p can name a property of strings but \P cannot.
 func setsEscape(c byte, inClass bool) (parse.Escape, bool) {
 	if c == 'p' || c == 'P' {
-		read := func(cursor *parse.Cursor) (parse.Escape, error) {
-			set, strs, err := setOfProperty(cursor)
-			if strs && c == 'P' {
-				return parse.Escape{}, cursor.Fail("negated property of strings")
-			}
-			return parse.Escape{Set: set.ranges, Strings: set.strings, Negate: c == 'P'}, err
+		read := setsProperty
+		if c == 'P' {
+			read = notSetsProperty
 		}
 		return parse.Escape{Kind: parse.EscapeReadSet, ReadSet: read}, true
 	}

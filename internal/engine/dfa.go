@@ -413,30 +413,107 @@ func (d *dfa) restart(id *int) bool {
 // searchDFA looks for the leftmost match at from or later with the DFAs, and fills m.caps with it. It reports false
 // in the second result if it gave up, and the search is to go on as before.
 func searchDFA[M mode, T Unit](p *Code, m *Machine, s []T, from int) (bool, bool) {
+	start, end, ok := dfaFind[M](p, m, s, from)
+	if !ok || start < 0 {
+		return false, ok
+	}
+	return capture[M](p, m, s, start, end), true
+}
+
+// dfaFind returns where the leftmost match at from or later starts and ends, with -1 if there is none, and false if
+// the DFAs gave up, which keeps them from being asked again for the text.
+func dfaFind[M mode, T Unit](p *Code, m *Machine, s []T, from int) (int, int, bool) {
+	next := &m.oracle
+	if next.failed {
+		return 0, 0, false
+	}
+	// Avoids reading the text again for a match that the DFAs have already found.
+	if next.known && from >= next.from && (next.at < 0 || from <= next.at) {
+		return next.at, next.end, true
+	}
+	if !m.made(p) {
+		return 0, 0, false
+	}
+	end, ok := matchEnd[M](m.dfas[0], s, from)
+	start := -1
+	if ok && end >= 0 {
+		start, ok = matchStart[M](m.dfas[1], s, from, end)
+		ok = ok && start >= 0
+	}
+	if !ok {
+		next.failed = true
+		return 0, 0, false
+	}
+	next.known, next.from, next.at, next.end = true, from, start, end
+	return start, end, true
+}
+
+// made makes the DFAs on first use, and reports false if they cannot be, which keeps them from being asked again.
+func (m *Machine) made(p *Code) bool {
 	if m.dfas[0] == nil {
 		reversed := p.reversed()
 		if reversed == nil {
-			return false, false
+			m.oracle.failed = true
+			return false
 		}
 		m.dfas[0], m.dfas[1] = newDFA(p, false), newDFA(reversed, true)
 	}
-	end, ok := matchEnd[M](m.dfas[0], s, from)
-	if !ok || end < 0 {
-		return false, ok
-	}
-	start, ok := matchStart[M](m.dfas[1], s, from, end)
-	if !ok || start < 0 {
-		return false, false
-	}
+	return true
+}
+
+// capture fills m.caps with the match that the DFAs found from start to end.
+func capture[M mode, T Unit](p *Code, m *Machine, s []T, start, end int) bool {
 	if p.NumGroups == 0 {
 		m.caps[0], m.caps[1] = start, end
-		return true, true
+		return true
 	}
-	// The captures come from a run at the start, which ends where the DFA found.
-	if run[M](m, p, s, start) {
-		return true, true
+	// The groups come from a run at the start, which remembers failures so that it takes time in proportion to the text.
+	if m.memo.on {
+		return execute[M, uncounted](m, p.remembering(), s, start)
 	}
-	return false, false
+	budget := m.budget
+	if !m.remember(p, len(s)) {
+		m.budget = budget
+		return execute[M, uncounted](m, p, s, start)
+	}
+	matched := execute[M, uncounted](m, p.remembering(), s, start)
+	// Keeps the runs that follow from the table, which is slower than backtracking when that is cheap.
+	m.memo.on, m.budget = false, budget
+	return matched
+}
+
+// oracle is the next match that the DFAs found, which answers the runs at the starts up to it.
+type oracle struct {
+	on, failed bool
+	tries      int  // Runs made so far in the text.
+	backtracks int  // Backtracks of those runs.
+	known      bool // From, at and end hold a match that was looked for.
+	from       int  // Where the DFAs began to look.
+	at, end    int  // The match, or -1 if there is none.
+}
+
+// note counts a run with its backtracks, and has the DFAs answer the runs that follow if the runs take long.
+func (next *oracle) note(p *Code, backtracks int) {
+	next.tries++
+	next.backtracks += backtracks
+	// A run that tries each branch about once makes as many backtracks as there are branches, which is not long.
+	if p.DFA && !next.failed && next.backtracks > heavyRuns && next.backtracks > next.tries*(heavyRun+p.Splits) {
+		next.on = true
+	}
+}
+
+// ask answers a run at start from the match that the DFAs find next, and reports false in the second result if they
+// gave up.
+func ask[M mode, T Unit](p *Code, m *Machine, s []T, start int) (bool, bool) {
+	at, end, ok := dfaFind[M](p, m, s, start)
+	if !ok {
+		m.oracle.on = false
+		return false, false
+	}
+	if start != at {
+		return false, true
+	}
+	return capture[M](p, m, s, at, end), true
 }
 
 // reversed returns Reverse once made, or nil if it cannot be.

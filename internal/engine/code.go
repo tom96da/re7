@@ -98,7 +98,7 @@ type Code struct {
 	Anchored   bool     // A match can start only at the beginning of the text.
 	Inners     []*Inner // One for each alternative of the pattern, or one for all of it.
 	Splits     int      // How many branches there are, each numbered in Arg.
-	Cyclic     bool     // A jump goes back.
+	Counted    bool     // The backtracks are counted, as the program can run for long.
 	Memoizable bool     // False when a back reference reads the captures.
 	// DFA tells that the program can be run as a DFA, which needs Reverse, the program read from right to left.
 	DFA         bool

@@ -36,6 +36,7 @@ type Machine struct {
 	retry    bool // The last run stopped as the allowance was used up.
 	literals lookout
 	dfas     [2]*dfa // Forward and backward, made on first use.
+	oracle   oracle
 }
 
 func NewMachine(p *Code) *Machine {
@@ -91,11 +92,7 @@ func search[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
 	m.reset()
 	// Avoids a try at each position of a match that can start only at the first.
 	if p.Anchored {
-		// Avoids the cost of a try for a short text that lacks what every match contains.
-		if p.Required != "" && len(s)-from <= shortText && !has(p, s, from) {
-			return false
-		}
-		return from == 0 && run[M](m, p, s, 0)
+		return searchAnchored[M](p, m, s, from)
 	}
 	// Avoids a try at each position by looking for a literal that comes after where a match starts.
 	if len(p.Inners) > 0 {
@@ -113,6 +110,14 @@ func search[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
 		return searchFirst[M](p, m, s, from)
 	}
 	return searchPositions[M](p, m, s, from)
+}
+
+func searchAnchored[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
+	// Avoids the cost of a try for a short text that lacks what every match contains.
+	if p.Required != "" && len(s)-from <= shortText && !has(p, s, from) {
+		return false
+	}
+	return from == 0 && run[M](m, p, s, 0)
 }
 
 func searchPositions[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
@@ -134,6 +139,16 @@ func searchPositions[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool 
 	}
 }
 
+// dfaRunBudget is how many backtracks a run makes at most before the DFAs take over.
+const dfaRunBudget = 1 << 14
+
+// Avoids backtracking once the runs in a text have made so many backtracks each, and in all, after which the DFAs
+// answer the runs.
+const (
+	heavyRun  = 32
+	heavyRuns = 4096
+)
+
 // shortText is the length of a text that is looked through for what every match contains before a try at one position.
 const shortText = 256
 
@@ -144,29 +159,66 @@ func has[T Unit](p *Code, s []T, from int) bool {
 
 // run tries to match at start. A failed run leaves m.caps as it found them.
 func run[M mode, T Unit](m *Machine, p *Code, s []T, start int) bool {
-	// Avoids counting backtracks for a program that has no loop, which cannot take long to fail.
-	if !p.Cyclic {
+	// Avoids counting backtracks for a program that cannot take long to fail.
+	if !p.Counted {
 		return execute[M, uncounted](m, p, s, start)
 	}
 	return runCounted[M](m, p, s, start)
 }
 
 func runCounted[M mode, T Unit](m *Machine, p *Code, s []T, start int) bool {
+	if m.oracle.on {
+		if matched, ok := ask[M](p, m, s, start); ok {
+			return matched
+		}
+	}
 	if m.memo.on {
 		return execute[M, uncounted](m, p.remembering(), s, start)
 	}
-	if execute[M, counted](m, p, s, start) {
-		return true
+	matched := runBounded[M](m, p, s, start)
+	if matched || !m.retry {
+		return matched
 	}
-	if !m.retry {
-		return false
-	}
-	// A search that used up its allowance goes again from the same start, and it remembers failures if it can.
 	m.retry = false
+	return runSpent[M](m, p, s, start)
+}
+
+// runSpent goes on with a run that used up its allowance.
+func runSpent[M mode, T Unit](m *Machine, p *Code, s []T, start int) bool {
+	// A search that used up its allowance asks the DFAs from now on, or goes again from the same start and remembers
+	// failures.
+	if p.DFA && !m.oracle.failed {
+		m.oracle.on = true
+		if matched, ok := ask[M](p, m, s, start); ok {
+			return matched
+		}
+	}
+	// A run that stopped at its own bound goes on with what the search has left, once the DFAs gave up.
+	if m.budget > 0 {
+		if matched := runBounded[M](m, p, s, start); matched || !m.retry {
+			return matched
+		}
+		m.retry = false
+	}
 	if m.remember(p, len(s)) {
 		p = p.remembering()
 	}
 	return execute[M, uncounted](m, p, s, start)
+}
+
+// runBounded runs at start with the backtracks counted, and notes how many it made.
+func runBounded[M mode, T Unit](m *Machine, p *Code, s []T, start int) bool {
+	allowed := m.budget
+	// Avoids a long run when the DFAs can take over, as they take time in proportion to the text.
+	if p.DFA && !m.oracle.failed {
+		allowed = min(allowed, dfaRunBudget)
+	}
+	rest := m.budget - allowed
+	m.budget = allowed
+	matched := execute[M, counted](m, p, s, start)
+	m.oracle.note(p, allowed-m.budget)
+	m.budget += rest
+	return matched
 }
 
 //nolint:cyclop,funlen,gocognit // one switch over the opcodes keeps dispatch in one place

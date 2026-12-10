@@ -26,6 +26,7 @@ type memo struct {
 	stride int  // Positions of the text, one more than its length.
 	marks  int  // Where the instructions that remember a failure begin, one for each branch.
 	on     bool // Failures are being remembered.
+	ready  bool // The table holds the failures in the text being searched, which stay true for it.
 }
 
 // Types, not values, to keep a branch on counting out of the code made for one.
@@ -45,15 +46,17 @@ func counts[B budgeting]() bool {
 
 func (m *Machine) begin(p *Code, units int) {
 	m.literals.ready = false
-	// Avoids the allowance for a program that has no loop, which does not use it.
-	if p.Cyclic {
-		m.memo.on = false
+	m.oracle = oracle{}
+	// A table is of one text, and a search of a program that does not count its backtracks can still make one.
+	m.memo.on, m.memo.ready = false, false
+	// Avoids the allowance for a program whose backtracks are not counted.
+	if p.Counted {
 		m.rearm(p, 0, units)
 	}
 }
 
 func (m *Machine) rearm(p *Code, pos, units int) {
-	if p.Cyclic && !m.memo.on {
+	if p.Counted && !m.memo.on {
 		// Avoids the table for a program that tries each of its branches about once at each position.
 		m.budget = (backtracksPerUnit+p.Splits)*(units-pos) + backtracksBase
 	}
@@ -70,12 +73,16 @@ func (m *Machine) remember(p *Code, units int) bool {
 		m.budget = math.MaxInt
 		return false
 	}
-	if cap(m.memo.bits) < words {
-		m.memo.bits = make([]uint64, words)
+	// Avoids clearing a table that already holds failures in the text, which a capture may use again and again.
+	if !m.memo.ready {
+		if cap(m.memo.bits) < words {
+			m.memo.bits = make([]uint64, words)
+		}
+		m.memo.bits = m.memo.bits[:words]
+		// Avoids clearing a table that a search does not use, as one that stays below the allowance never does.
+		clear(m.memo.bits)
+		m.memo.ready = true
 	}
-	m.memo.bits = m.memo.bits[:words]
-	// Avoids clearing a table that a search does not use, as one that stays below the allowance never does.
-	clear(m.memo.bits)
 	m.memo.stride = units + 1
 	m.memo.marks = len(p.Insts)
 	m.memo.on = true

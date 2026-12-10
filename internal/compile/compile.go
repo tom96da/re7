@@ -73,7 +73,7 @@ func Compile(tree *ast.Tree, rules ast.Rules) (*engine.Code, error) {
 	setFirst(code)
 	setAnchored(code)
 	setInner(code, tree, &rules)
-	number(code)
+	number(code, risky(tree.Root))
 	code.Terminators = c.terminators
 	if code.DFA = forDFA(code); code.DFA {
 		code.Reverse = func() *engine.Code { return reverse(tree, rules) }
@@ -124,15 +124,17 @@ func setAnchored(code *engine.Code) {
 	}
 }
 
-// number numbers the branches, and finds out whether the program has a loop and whether failures can be remembered.
-func number(code *engine.Code) {
+// number numbers the branches, and finds out whether backtracks are counted and whether failures can be remembered.
+func number(code *engine.Code, risky bool) {
 	code.Memoizable = true
+	// A program with a loop, or with a repetition that can go many ways, can take long to fail.
+	code.Counted = risky
 	for i := range code.Insts {
 		switch inst := &code.Insts[i]; inst.Op { //nolint:exhaustive // only these matter here
 		case engine.OpJmp:
-			code.Cyclic = code.Cyclic || inst.Out <= i
+			code.Counted = code.Counted || inst.Out <= i
 		case engine.OpSplit:
-			code.Cyclic = code.Cyclic || inst.Out <= i || inst.Alt <= i
+			code.Counted = code.Counted || inst.Out <= i || inst.Alt <= i
 			inst.Arg = code.Splits
 			code.Splits++
 			// A loop head sets its register to the position just before the branch, and so it always holds it.

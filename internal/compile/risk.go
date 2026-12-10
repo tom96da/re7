@@ -94,3 +94,28 @@ func (rs ranges) meets(other []ast.Range) bool {
 	}
 	return false
 }
+
+// shortest returns how many characters a match of n has at the fewest.
+func shortest(n *ast.Node) int {
+	switch n.Kind { //nolint:exhaustive // what is not read here takes no character
+	case ast.KindRune, ast.KindClass, ast.KindAny:
+		return 1
+	case ast.KindConcat:
+		total := 0
+		for _, sub := range n.Subs {
+			total += shortest(sub)
+		}
+		return total
+	case ast.KindGroup:
+		return shortest(n.Subs[0])
+	case ast.KindRepeat:
+		return n.Lo * shortest(n.Subs[0])
+	case ast.KindAlt:
+		fewest := shortest(n.Subs[0])
+		for _, sub := range n.Subs[1:] {
+			fewest = min(fewest, shortest(sub))
+		}
+		return fewest
+	}
+	return 0
+}

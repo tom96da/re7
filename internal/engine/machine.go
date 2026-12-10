@@ -86,7 +86,8 @@ func (m *Machine) reset() {
 }
 
 func search[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
-	if from < 0 || from > len(s) {
+	// Avoids a search in text too short for a match.
+	if from < 0 || len(s)-from < p.MinLength {
 		return false
 	}
 	m.reset()

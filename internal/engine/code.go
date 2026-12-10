@@ -5,6 +5,9 @@
 package engine
 
 import (
+	"cmp"
+	"slices"
+	"sync"
 	"sync/atomic"
 	"unicode"
 
@@ -59,7 +62,16 @@ type Set struct {
 	Ranges []ast.Range
 	Negate bool
 	Fold   bool // Also match a code point whose case variant is in Ranges.
+	// Once Prepare has run, Ranges are in order and the bits tell for each character below lowLimit whether the set
+	// holds it, with Negate and Fold applied.
+	low [lowLimit / wordBits]uint64
 }
+
+// lowLimit is where the characters end that a set tells by a bit.
+const lowLimit = 256
+
+// fewRanges is how many ranges a set reads one by one, which is quicker than halving them.
+const fewRanges = 8
 
 // MaxInners is how many alternatives a search looks for the literals of.
 const MaxInners = 8
@@ -96,6 +108,7 @@ type Code struct {
 	// Jumps tells that a search can jump over the units that First leaves out.
 	Jumps      bool
 	Anchored   bool     // A match can start only at the beginning of the text.
+	MinLength  int      // The fewest characters that a match has, each of which takes a unit at least.
 	Inners     []*Inner // One for each alternative of the pattern, or one for all of it.
 	Splits     int      // How many branches there are, each numbered in Arg.
 	Counted    bool     // The backtracks are counted, as the program can run for long.
@@ -111,6 +124,118 @@ type Code struct {
 }
 
 func (s *Set) Contains(r rune) bool {
+	// Avoids going through the ranges for a character below lowLimit, as most characters of most text are.
+	if 0 <= r && r < lowLimit {
+		return s.low[r/wordBits]&(1<<(r%wordBits)) != 0
+	}
+	return s.slow(r)
+}
+
+// Prepare puts the ranges in order and fills the bits of the characters below lowLimit.
+func (s *Set) Prepare() {
+	// Avoids sorting ranges that are in order, as a parsed class has them.
+	if !ordered(s.Ranges) {
+		s.Ranges = sorted(s.Ranges)
+	}
+	s.low = [lowLimit / wordBits]uint64{}
+	// Avoids a test for each low character, as the ranges tell the bits.
+	for _, rg := range s.Ranges {
+		// Avoids the ranges beyond the low characters, which come after them in order.
+		if rg.Lo >= lowLimit {
+			break
+		}
+		for r := max(rg.Lo, 0); r <= min(rg.Hi, lowLimit-1); r++ {
+			s.low[r/wordBits] |= 1 << (r % wordBits)
+		}
+	}
+	if s.Fold {
+		s.foldLow()
+	}
+	if s.Negate {
+		for i := range s.low {
+			s.low[i] = ^s.low[i]
+		}
+	}
+}
+
+// ordered tells whether each range comes after the one before it.
+func ordered(ranges []ast.Range) bool {
+	for i := 1; i < len(ranges); i++ {
+		if ranges[i].Lo <= ranges[i-1].Hi {
+			return false
+		}
+	}
+	return true
+}
+
+// sorted returns the ranges in order and joined where they meet.
+func sorted(ranges []ast.Range) []ast.Range {
+	ranges = slices.Clone(ranges)
+	slices.SortFunc(ranges, func(a, b ast.Range) int { return cmp.Compare(a.Lo, b.Lo) })
+	merged := ranges[:0]
+	for _, rg := range ranges {
+		if n := len(merged); n > 0 && rg.Lo <= merged[n-1].Hi+1 {
+			merged[n-1].Hi = max(merged[n-1].Hi, rg.Hi)
+			continue
+		}
+		merged = append(merged, rg)
+	}
+	return merged
+}
+
+// Prepare prepares the sets of the program, which is done once the program is made.
+func (p *Code) Prepare() {
+	for i := range p.Sets {
+		p.Sets[i].Prepare()
+	}
+}
+
+// foldLow adds the low characters whose case variants the set holds.
+func (s *Set) foldLow() {
+	folds := lowFolds()
+	held := s.low
+	for r := range rune(lowLimit) {
+		if held[r/wordBits]&(1<<(r%wordBits)) != 0 {
+			for i, word := range folds.low[r] {
+				s.low[i] |= word
+			}
+		}
+	}
+	// A character beyond lowLimit can be the case variant of a low one.
+	for _, pair := range folds.high {
+		if s.has(pair.high) {
+			s.low[pair.low/wordBits] |= 1 << (pair.low % wordBits)
+		}
+	}
+}
+
+// foldTable holds, for each low character, the bits of its low case variants, and the pairs of a low character with
+// a case variant beyond lowLimit, which are few.
+type foldTable struct {
+	low  [lowLimit][lowLimit / wordBits]uint64
+	high []variant
+}
+
+type variant struct{ low, high rune }
+
+// lowFolds returns the table, which is made once for all the sets.
+//
+//nolint:gochecknoglobals // made once for all the sets
+var lowFolds = sync.OnceValue(func() *foldTable {
+	table := &foldTable{}
+	for r := range rune(lowLimit) {
+		for f := unicode.SimpleFold(r); f != r; f = unicode.SimpleFold(f) {
+			if f < lowLimit {
+				table.low[r][f/wordBits] |= 1 << (f % wordBits)
+			} else {
+				table.high = append(table.high, variant{low: r, high: f})
+			}
+		}
+	}
+	return table
+})
+
+func (s *Set) slow(r rune) bool {
 	in := s.has(r)
 	if !in && s.Fold {
 		for f := unicode.SimpleFold(r); f != r && !in; f = unicode.SimpleFold(f) {
@@ -121,7 +246,20 @@ func (s *Set) Contains(r rune) bool {
 }
 
 func (s *Set) has(r rune) bool {
-	for _, rg := range s.Ranges {
+	ranges := s.Ranges
+	// Avoids reading each range of a large set, such as a category, as the ranges are in order.
+	for len(ranges) > fewRanges {
+		half := len(ranges) >> 1
+		switch {
+		case r < ranges[half].Lo:
+			ranges = ranges[:half]
+		case r > ranges[half].Hi:
+			ranges = ranges[half+1:]
+		default:
+			return true
+		}
+	}
+	for _, rg := range ranges {
 		if rg.Lo <= r && r <= rg.Hi {
 			return true
 		}

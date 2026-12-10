@@ -41,8 +41,9 @@ type compiler struct {
 	terminators int // Index in Sets of the line terminators, -1 until an assertion needs them.
 	emptyLoops  int // Depth of loops with a nullable body.
 	closures    map[*ast.Node][]ast.Range
-	copied      bool // A repetition compiles its body more than once.
-	backward    bool // What is being compiled is read from right to left.
+	classes     map[*ast.Node]int // The set of each class compiled so far.
+	copied      bool              // A repetition compiles its body more than once.
+	backward    bool              // What is being compiled is read from right to left.
 }
 
 func Compile(tree *ast.Tree, rules ast.Rules) (*engine.Code, error) {
@@ -72,9 +73,11 @@ func Compile(tree *ast.Tree, rules ast.Rules) (*engine.Code, error) {
 	c.emit(engine.Inst{Op: engine.OpMatch})
 	setFirst(code)
 	setAnchored(code)
+	code.MinLength = shortest(tree.Root)
 	setInner(code, tree, &rules)
 	number(code, risky(tree.Root))
 	code.Terminators = c.terminators
+	code.Prepare()
 	if code.DFA = forDFA(code); code.DFA {
 		code.Reverse = func() *engine.Code { return reverse(tree, rules) }
 	}
@@ -113,6 +116,7 @@ func reverse(tree *ast.Tree, rules ast.Rules) *engine.Code {
 	}
 	c.emit(engine.Inst{Op: engine.OpMatch})
 	code.Terminators = c.terminators
+	code.Prepare()
 	return code
 }
 

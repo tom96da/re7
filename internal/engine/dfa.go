@@ -55,7 +55,7 @@ type dstate struct {
 	threads   []int // Instructions to go on from, highest priority first.
 	kind      uint8
 	searching bool  // A match can still start at a later position.
-	next      []int // The state that each class leads to, times 2, plus 1 if a match ends before the character.
+	next      []int // The state that each class leads to, shifted by stepBits, with the flags of the step.
 }
 
 type dfa struct {
@@ -218,10 +218,10 @@ func holds(a ast.Assertion, before, after uint8) bool {
 
 // step computes the transition of a state on a class, and returns the next state and whether a match ends before
 // the character of the class.
-func (d *dfa) step(id, class int) (int, bool) {
+func (d *dfa) step(id, class int) (int, int) {
 	if st := &d.states[id]; class < len(st.next) && st.next[class] != unknown {
 		t := st.next[class]
-		return t >> 1, t&1 != 0
+		return t >> stepBits, t & stepFlags
 	}
 	info := d.classes[class]
 	matched, searching := d.closure(id, info.kind)
@@ -235,16 +235,32 @@ func (d *dfa) step(id, class int) (int, bool) {
 	}
 	next := d.state(threads, info.kind, searching)
 	// The states may have moved as one was added.
-	st := &d.states[id]
-	for class >= len(st.next) {
-		st.next = append(st.next, unknown)
+	current := &d.states[id]
+	for class >= len(current.next) {
+		current.next = append(current.next, unknown)
 	}
-	st.next[class] = next << 1
+	flags := 0
 	if matched {
-		st.next[class] |= 1
+		flags |= stepMatched
 	}
-	return next, matched
+	if d.dead(next) {
+		flags |= stepDead
+	}
+	current.next[class] = next<<stepBits | flags
+	return next, flags
 }
+
+// The flags of a transition, kept with the state it leads to.
+const (
+	stepMatched = 1 << iota // A match ends before the character.
+	stepDead                // No match can come from the state.
+)
+
+// stepBits is how many bits the flags of a transition take.
+const (
+	stepBits  = 2
+	stepFlags = 1<<stepBits - 1
+)
 
 // closure puts in the buffer the consumers that the threads of a state reach before a character of kind, and
 // reports whether a match ends there and whether a later match can still start.
@@ -328,21 +344,24 @@ func matchEnd[M mode, T Unit](machine *dfa, s []T, from int) (int, bool) {
 	}
 	machine.resets = 0
 	id := machine.state([]int{0}, kind, true)
-	end := -1
+	end, steps := -1, 0
 	for pos := from; ; {
 		r, w := next[M](s, pos)
 		class := endClass
 		if w > 0 {
 			class = machine.classOf(r)
 		}
-		var matched bool
-		if id, matched = machine.step(id, class); matched {
+		var flags int
+		if id, flags = machine.step(id, class); flags&stepMatched != 0 {
 			end = pos
 		}
-		if w == 0 || machine.dead(id) {
+		if w == 0 || flags&stepDead != 0 {
+			machine.scanned += steps
 			return end, true
 		}
-		if !machine.bounded(&id) {
+		steps++
+		// Avoids keeping count of the states while they are few.
+		if len(machine.states) > fewStates && !machine.bounded(&id, &steps) {
 			return 0, false
 		}
 		pos += w
@@ -356,12 +375,13 @@ func (d *dfa) dead(id int) bool {
 }
 
 // bounded keeps the states within their bound, and reports false if the search is to give up.
-func (d *dfa) bounded(id *int) bool {
-	d.scanned++
+// The characters read so far by a search are counted in steps until it ends.
+func (d *dfa) bounded(id, steps *int) bool {
 	switch {
-	case len(d.states) > fewStates && d.scanned < len(d.states)*charsPerNewState:
+	case d.scanned+*steps < len(d.states)*charsPerNewState:
 		return false
 	case len(d.states) > maxStates:
+		*steps = 0
 		return d.restart(id)
 	}
 	return true
@@ -376,7 +396,7 @@ func matchStart[M mode, T Unit](machine *dfa, s []T, from, end int) (int, bool) 
 	}
 	machine.resets = 0
 	id := machine.state([]int{0}, kind, false)
-	start := -1
+	start, steps := -1, 0
 	for pos := end; ; {
 		class, w := endClass, 0
 		if pos > 0 {
@@ -384,14 +404,17 @@ func matchStart[M mode, T Unit](machine *dfa, s []T, from, end int) (int, bool) 
 			r, w = prev[M](s, pos)
 			class = machine.classOf(r)
 		}
-		var matched bool
-		if id, matched = machine.step(id, class); matched {
+		var flags int
+		if id, flags = machine.step(id, class); flags&stepMatched != 0 {
 			start = pos
 		}
-		if w == 0 || pos <= from || machine.dead(id) {
+		if w == 0 || pos <= from || flags&stepDead != 0 {
+			machine.scanned += steps
 			return start, true
 		}
-		if !machine.bounded(&id) {
+		steps++
+		// Avoids keeping count of the states while they are few.
+		if len(machine.states) > fewStates && !machine.bounded(&id, &steps) {
 			return 0, false
 		}
 		pos -= w

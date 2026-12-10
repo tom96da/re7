@@ -57,11 +57,24 @@ func (c *compiler) canonicalCharacter(r rune) {
 }
 
 func (c *compiler) class(n *ast.Node) {
+	// Avoids a set for each copy of a class in a counted repetition, as each set is prepared.
+	if index, ok := c.classes[n]; ok {
+		c.emit(engine.Inst{Op: engine.OpClass, Arg: index})
+		return
+	}
 	set := engine.Set{Ranges: n.Ranges, Negate: n.Negate, Fold: n.Fold}
 	if n.Fold && c.rules.Canonicalize != nil {
 		set.Ranges, set.Fold = c.closedOnce(n), false
 	}
 	c.set(set)
+	// Avoids a map for a pattern that compiles each class once.
+	if !c.copied {
+		return
+	}
+	if c.classes == nil {
+		c.classes = map[*ast.Node]int{}
+	}
+	c.classes[n] = len(c.code.Sets) - 1
 }
 
 func (c *compiler) set(set engine.Set) {

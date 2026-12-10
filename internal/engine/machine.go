@@ -28,12 +28,13 @@ type frame struct {
 // Machine holds the working state of a match. It is reused between matches so that matching does not
 // allocate. One Machine serves one match at a time.
 type Machine struct {
-	caps   []int
-	regs   []int
-	stack  []frame
-	memo   memo
-	budget int  // Backtracks left before failures are remembered.
-	retry  bool // The last run stopped as the allowance was used up.
+	caps     []int
+	regs     []int
+	stack    []frame
+	memo     memo
+	budget   int  // Backtracks left before failures are remembered.
+	retry    bool // The last run stopped as the allowance was used up.
+	literals lookout
 }
 
 func NewMachine(p *Code) *Machine {
@@ -96,7 +97,7 @@ func search[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
 		return from == 0 && run[M](m, p, s, 0)
 	}
 	// Avoids a try at each position by looking for a literal that comes after where a match starts.
-	if p.Inner != nil {
+	if len(p.Inners) > 0 {
 		return searchInner[M](p, m, s, from)
 	}
 	// Avoids a try at each position when what every match contains is not there.

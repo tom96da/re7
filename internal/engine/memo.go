@@ -44,6 +44,7 @@ func counts[B budgeting]() bool {
 }
 
 func (m *Machine) begin(p *Code, units int) {
+	m.literals.ready = false
 	// Avoids the allowance for a program that has no loop, which does not use it.
 	if p.Cyclic {
 		m.memo.on = false

@@ -8,20 +8,24 @@ import (
 	"unicode/utf8"
 )
 
-// searchInner is for a program with an Inner. It looks for the literal and tries the starts before it, from left to
-// right, so the match that it finds is the leftmost one.
+// searchInner is for a program with Inners. It looks for the literals and tries the starts before the first of them,
+// from left to right, so the match that it finds is the leftmost one.
 func searchInner[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
-	inner := p.Inner
+	look := &m.literals
+	// Keeps where the literals are for the searches that follow in the same text, as finding each match again would
+	// look through the text again for the literals that are rare.
+	if !look.ready {
+		look.ready = true
+		for i := range p.Inners {
+			look.found[i] = unsearched
+		}
+	}
 	for pos := from; ; {
-		if pos+inner.Min > len(s) {
+		first, last, ok := nearest[M](look, p, s, pos)
+		if !ok {
 			return false
 		}
-		found, _ := indexOf(inner.Literal, &inner.encoded, s, pos+inner.Min)
-		if found < 0 {
-			return false
-		}
-		last := found - inner.Min
-		start, aligned := align[M](s, earliest[M](p, s, pos, found))
+		start, aligned := align[M](s, first)
 		if !aligned {
 			// Avoids guessing where characters begin in text that is not valid.
 			return searchPositions[M](p, m, s, pos)
@@ -33,22 +37,60 @@ func searchInner[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
 	}
 }
 
-func earliest[M mode, T Unit](p *Code, s []T, pos, found int) int {
-	inner := p.Inner
+// lookout is where each literal is next found, and where a match with it can start at the earliest.
+type lookout struct {
+	found, first [MaxInners]int
+	ready        bool // The positions are of the text being searched.
+}
+
+// nearest returns the starts that the literal whose matches can start first allows, and false if no literal is left.
+func nearest[M mode, T Unit](look *lookout, p *Code, s []T, pos int) (int, int, bool) {
+	first, last, ok := 0, 0, false
+	for i, inner := range p.Inners {
+		// Avoids looking again for a literal that is found beyond where the search is.
+		if look.found[i] == unsearched || look.found[i] >= 0 && look.found[i] < pos+inner.Min {
+			look.found[i] = locate(inner, s, pos)
+			if look.found[i] >= 0 {
+				look.first[i] = earliest[M](p, inner, s, pos, look.found[i])
+			}
+		}
+		if at := look.found[i]; at >= 0 && (!ok || max(look.first[i], pos) < first) {
+			first, last, ok = max(look.first[i], pos), at-inner.Min, true
+		}
+	}
+	return first, last, ok
+}
+
+// unsearched is where a literal is before a search has looked for it.
+const unsearched = -2
+
+func locate[T Unit](inner *Inner, s []T, pos int) int {
+	if pos+inner.Min > len(s) {
+		return -1
+	}
+	at, _ := indexOf(inner.Literal, &inner.encoded, s, pos+inner.Min)
+	return at
+}
+
+func earliest[M mode, T Unit](p *Code, inner *Inner, s []T, pos, found int) int {
 	switch {
 	case inner.Max >= 0:
 		return max(pos, found-inner.Max*maxWidth[M, T]())
 	case inner.Run != AnyRun:
-		return takenBefore[M](&p.Sets[inner.Run], s, pos, found)
+		// Avoids reading back over the characters before a literal that no match can start before.
+		if p.Jumps && candidate(&p.First, s[:found], pos) < 0 {
+			return found
+		}
+		return max(pos, takenBefore[M](&p.Sets[inner.Run], s, pos, found)-inner.Before*maxWidth[M, T]())
 	}
 	return pos
 }
 
 func tryStarts[M mode, T Unit](p *Code, m *Machine, s []T, start, last int) bool {
 	for start <= last {
-		// Avoids a try at a position that no match can start with.
+		// Avoids a try at a position that no match can start with, and looks no further than the window.
 		if p.Jumps {
-			if start = candidate(&p.First, s, start); start < 0 || start > last {
+			if start = candidate(&p.First, s[:last+1], start); start < 0 {
 				return false
 			}
 		}

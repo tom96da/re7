@@ -61,6 +61,9 @@ type Set struct {
 	Fold   bool // Also match a code point whose case variant is in Ranges.
 }
 
+// MaxInners is how many alternatives a search looks for the literals of.
+const MaxInners = 8
+
 // AnyRun is the Run of an Inner whose characters before the literal can be any.
 const AnyRun = -1
 
@@ -69,7 +72,8 @@ const AnyRun = -1
 type Inner struct {
 	Literal  string
 	Min, Max int // Characters before the literal, and -1 if there is no bound.
-	Run      int // With no bound, the set that those characters are in, or AnyRun.
+	Run      int // With no bound, the set that the last of those characters are in, or AnyRun.
+	Before   int // With no bound, how many characters can come before those of Run.
 	encoded  atomic.Pointer[encodings]
 }
 
@@ -91,11 +95,11 @@ type Code struct {
 	First [4]uint64
 	// Jumps tells that a search can jump over the units that First leaves out.
 	Jumps      bool
-	Anchored   bool // A match can start only at the beginning of the text.
-	Inner      *Inner
-	Splits     int  // How many branches there are, each numbered in Arg.
-	Cyclic     bool // A jump goes back.
-	Memoizable bool // False when a back reference reads the captures.
+	Anchored   bool     // A match can start only at the beginning of the text.
+	Inners     []*Inner // One for each alternative of the pattern, or one for all of it.
+	Splits     int      // How many branches there are, each numbered in Arg.
+	Cyclic     bool     // A jump goes back.
+	Memoizable bool     // False when a back reference reads the captures.
 	encoded    atomic.Pointer[encodings]
 	requiredIn atomic.Pointer[encodings]
 	memoized   atomic.Pointer[Code] // The same with OpSplitMemo, made when a search first remembers failures.

@@ -12,13 +12,42 @@ import (
 	"github.com/tom96da/re7/internal/engine"
 )
 
-// setInner finds a literal that a search can look for ahead of where a match starts.
+// setInner finds a literal that a search can look for ahead of where a match starts, or one for each alternative
+// of a pattern that is an alternation.
 func setInner(code *engine.Code, tree *ast.Tree, rules *ast.Rules) {
 	if code.Prefix != "" || code.Anchored {
 		return
 	}
+	alternatives := []*ast.Node{tree.Root}
+	if top := outermost(tree.Root); top.Kind == ast.KindAlt {
+		alternatives = top.Subs
+	}
+	if len(alternatives) > engine.MaxInners {
+		return
+	}
+	inners := make([]*engine.Inner, 0, len(alternatives))
+	for _, alternative := range alternatives {
+		found := innerOf(code, alternative, rules)
+		if found == nil {
+			return
+		}
+		inners = append(inners, found)
+	}
+	code.Inners = inners
+}
+
+// outermost returns what a pattern is inside the groups that wrap all of it.
+func outermost(n *ast.Node) *ast.Node {
+	for n.Kind == ast.KindGroup {
+		n = n.Subs[0]
+	}
+	return n
+}
+
+// innerOf returns the rarest long literal that every match of n has, or nil.
+func innerOf(code *engine.Code, n *ast.Node, rules *ast.Rules) *engine.Inner {
 	var walk inner
-	walk.collect(tree.Root, rules)
+	walk.collect(n, rules)
 	walk.flush()
 	best := -1
 	for i := range walk.found {
@@ -28,27 +57,29 @@ func setInner(code *engine.Code, tree *ast.Tree, rules *ast.Rules) {
 		}
 	}
 	if best < 0 {
-		return
+		return nil
 	}
 	c := walk.found[best]
-	found := &engine.Inner{Literal: c.literal, Min: c.min, Max: c.max, Run: engine.AnyRun}
-	if c.max < 0 && c.atom.Kind != ast.KindAny {
-		set := engine.Set{Ranges: c.atom.Ranges, Negate: c.atom.Negate, Fold: c.atom.Fold}
-		if c.atom.Kind == ast.KindRune {
-			set = engine.Set{Ranges: []ast.Range{{Lo: c.atom.Rune, Hi: c.atom.Rune}}}
+	found := &engine.Inner{Literal: c.literal, Min: c.min, Max: c.max, Run: engine.AnyRun, Before: c.before}
+	if c.max < 0 && c.loop.Kind != ast.KindAny {
+		set := engine.Set{Ranges: c.loop.Ranges, Negate: c.loop.Negate, Fold: c.loop.Fold}
+		if c.loop.Kind == ast.KindRune {
+			set = engine.Set{Ranges: []ast.Range{{Lo: c.loop.Rune, Hi: c.loop.Rune}}}
 		}
 		code.Sets = append(code.Sets, set)
 		found.Run = len(code.Sets) - 1
 	}
-	code.Inner = found
+	return found
 }
 
 // A candidate is a run of characters that every match has, and what comes before it.
 type candidate struct {
 	literal  string
-	min, max int // How many characters come before, and -1 where there is no bound.
-	atoms    int // How many characters, or repetitions of one, come before.
-	atom     *ast.Node
+	min, max int       // How many characters come before, and -1 where there is no bound.
+	loops    int       // How many repetitions with no bound come before.
+	loop     *ast.Node // What the first of them repeats.
+	before   int       // How many characters can come before it at most.
+	after    int       // How many characters, or repetitions of one, come after it.
 }
 
 // usable tells whether a search can find where a match starts from the literal.
@@ -56,17 +87,17 @@ func (c *candidate) usable(rules *ast.Rules) bool {
 	if c.max >= 0 {
 		return true
 	}
-	// A loop with no bound is read backward over the characters it takes, so it has to be all that comes before.
-	if c.atoms != 1 {
+	// A loop with no bound is read backward over the characters it takes, so it has to come right before the literal.
+	if c.loops != 1 || c.after != 0 {
 		return false
 	}
-	switch c.atom.Kind { //nolint:exhaustive // only these are one character
+	switch c.loop.Kind { //nolint:exhaustive // only these are one character
 	case ast.KindAny:
 		return true
 	case ast.KindClass:
-		return !c.atom.Fold || rules.Canonicalize == nil
+		return !c.loop.Fold || rules.Canonicalize == nil
 	case ast.KindRune:
-		return !c.atom.Fold
+		return !c.loop.Fold
 	}
 	return false
 }
@@ -75,11 +106,8 @@ type inner struct {
 	found []candidate
 	run   []rune
 	start candidate // What came before the run.
-	min   int
-	max   int // -1 once a repetition has no bound.
-	atoms int
-	atom  *ast.Node
-	done  bool // Something that cannot be told the length of has come.
+	ahead candidate // What has come so far.
+	done  bool      // Something that cannot be told the length of has come.
 }
 
 func (w *inner) flush() {
@@ -122,7 +150,7 @@ func (w *inner) character(n *ast.Node, rules *ast.Rules) {
 	switch {
 	case fixed(n, rules):
 		if len(w.run) == 0 {
-			w.start = candidate{min: w.min, max: w.max, atoms: w.atoms, atom: w.atom}
+			w.start = w.ahead
 		}
 		w.run = append(w.run, n.Rune)
 	case rules.CodeUnits && n.Rune > 0xffff:
@@ -137,14 +165,22 @@ func (w *inner) character(n *ast.Node, rules *ast.Rules) {
 }
 
 func (w *inner) take(n *ast.Node, low, high int) {
-	w.atoms++
-	w.atom = n
-	w.min += low
-	if high < 0 || w.max < 0 {
-		w.max = -1
+	sofar := &w.ahead
+	switch {
+	case high < 0:
+		if sofar.loops == 0 {
+			sofar.loop, sofar.before = n, sofar.max
+		}
+		sofar.loops++
+	case sofar.loops > 0:
+		sofar.after++
+	}
+	sofar.min += low
+	if high < 0 || sofar.max < 0 {
+		sofar.max = -1
 		return
 	}
-	w.max += high
+	sofar.max += high
 }
 
 func repeated(n *ast.Node) *ast.Node {

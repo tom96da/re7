@@ -26,6 +26,9 @@ type Source interface {
 	string | Pattern
 }
 
+// QuoteMeta returns a pattern of the default syntax that matches s itself.
+func QuoteMeta(s string) string { return standard.Quote(s) }
+
 // Regexp is safe for concurrent use.
 type Regexp struct {
 	source  Pattern

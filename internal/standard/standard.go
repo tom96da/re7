@@ -5,6 +5,7 @@
 package standard
 
 import (
+	"strings"
 	"sync/atomic"
 	"unicode"
 
@@ -209,4 +210,28 @@ func hexEscape(c *parse.Cursor) (rune, error) {
 		return 0, c.Fail("invalid escape sequence") //nolint:wrapcheck // already a *re7.SyntaxError
 	}
 	return value, nil
+}
+
+const metacharacters = `\.+*?()|[]{}^$`
+
+// Quote returns s with a backslash before each metacharacter.
+func Quote(s string) string {
+	count := 0
+	for i := range len(s) {
+		if strings.IndexByte(metacharacters, s[i]) >= 0 {
+			count++
+		}
+	}
+	// Avoids a copy of a string that has nothing to quote.
+	if count == 0 {
+		return s
+	}
+	quoted := make([]byte, 0, len(s)+count)
+	for i := range len(s) {
+		if strings.IndexByte(metacharacters, s[i]) >= 0 {
+			quoted = append(quoted, '\\')
+		}
+		quoted = append(quoted, s[i])
+	}
+	return string(quoted)
 }

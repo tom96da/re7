@@ -7,6 +7,7 @@ import (
 	"math/bits"
 	"unicode"
 
+	"github.com/tom96da/re7/internal/ast"
 	"github.com/tom96da/re7/internal/engine"
 )
 
@@ -148,19 +149,12 @@ func (b *bitset) orbit(c rune) {
 func (r *reach) members(set *engine.Set) bool {
 	var held bitset
 	for _, span := range set.Ranges {
-		// A character beyond a byte can be the case variant of one in it.
-		if set.Fold && span.Hi >= units {
+		if !held.span(span, set.Fold) {
 			return false
 		}
-		low, high := max(span.Lo, 0), min(span.Hi, units-1)
-		switch {
-		case low > high:
-		case set.Fold:
-			for c := low; c <= high; c++ {
-				held.orbit(c)
-			}
-		default:
-			held.addRange(low, high)
+		// Avoids going through the ranges of a set that has too many already, as a letter has hundreds.
+		if !set.Negate && held.count() > maxFirst {
+			return false
 		}
 	}
 	for i := range held {
@@ -168,6 +162,24 @@ func (r *reach) members(set *engine.Set) bool {
 			held[i] = ^held[i]
 		}
 		r.first[i] |= held[i]
+	}
+	return true
+}
+
+// span adds the units of a range, or returns false if a character beyond a byte can be a case variant of one in it.
+func (b *bitset) span(span ast.Range, fold bool) bool {
+	if fold && span.Hi >= units {
+		return false
+	}
+	low, high := max(span.Lo, 0), min(span.Hi, units-1)
+	switch {
+	case low > high:
+	case fold:
+		for c := low; c <= high; c++ {
+			b.orbit(c)
+		}
+	default:
+		b.addRange(low, high)
 	}
 	return true
 }

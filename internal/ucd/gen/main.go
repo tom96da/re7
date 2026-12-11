@@ -191,7 +191,7 @@ func parseSpan(text string) span {
 	first, err1 := strconv.ParseInt(low, 16, 32)
 	last, err2 := strconv.ParseInt(high, 16, 32)
 	if err := errors.Join(err1, err2); err != nil {
-		log.Fatal(err) //nolint:forbidigo // a command reports its failure
+		log.Fatal(err) //nolint:forbidigo,revive // a command reports its failure, and ends there
 	}
 	return span{rune(first), rune(last)}
 }

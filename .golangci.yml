@@ -1,0 +1,168 @@
+version: "2"
+
+run:
+  timeout: 5m
+  tests: true
+
+linters:
+  default: all
+  disable:
+    - exhaustruct
+    - exhaustruct_v5
+    - gomodguard     # depguard covers it
+    - gomodguard_v2  # depguard covers it
+    - wsl            # the layout is left to gofumpt
+    - wsl_v5         # the layout is left to gofumpt
+    - nlreturn       # the layout is left to gofumpt
+    - noinlineerr
+    - gocyclo        # cyclop covers it
+    - testpackage    # the engine needs internal tests
+
+  settings:
+    cyclop:
+      max-complexity: 15
+    gocognit:
+      min-complexity: 15
+    funlen:
+      lines: 60
+      statements: 40
+    nestif:
+      min-complexity: 4
+    maintidx:
+      under: 20
+    lll:
+      line-length: 120
+    interfacebloat:
+      max: 5
+
+    varnamelen:
+      max-distance: 8
+      min-name-length: 3
+      ignore-names: [i, j, k, n, c, r, s, b, p, t, w, ok, id, pc, re]
+      ignore-decls:
+        - t testing.TB
+        - b *testing.B
+        - f *testing.F
+        - m *Machine
+    revive:
+      enable-all-rules: true
+      rules:
+        - name: var-naming
+        - name: filename-format
+          arguments: ["^[a-z][a-z0-9]*(_[a-z0-9]+)*\\.go$"]
+        - name: import-alias-naming
+        - name: confusing-naming
+        - name: redefines-builtin-id
+        - name: exported
+        - name: package-comments
+        - name: unused-parameter
+        - name: unused-receiver
+        - name: max-control-nesting
+          arguments: [4]
+        - name: file-length-limit
+          arguments: [{max: 500, skipComments: true, skipBlankLines: true}]
+        - {name: add-constant, disabled: true}  # mnd covers it
+        - {name: cognitive-complexity, disabled: true}  # gocognit covers it
+        - {name: cyclomatic, disabled: true}  # cyclop covers it
+        - {name: function-length, disabled: true}  # funlen covers it
+        - {name: line-length-limit, disabled: true}  # lll covers it
+        - {name: max-public-structs, disabled: true}
+        - {name: banned-characters, disabled: true}
+        - {name: file-header, disabled: true}  # goheader covers it
+        - {name: flag-parameter, disabled: true}
+        - {name: function-result-limit, disabled: true}
+        - {name: unchecked-type-assertion, disabled: true}  # forcetypeassert covers it
+        - {name: bare-return, disabled: true}  # nakedret covers it
+        - {name: unhandled-error, disabled: true}  # errcheck covers it
+        - {name: enforce-switch-style, disabled: true}  # exhaustive covers it
+        - {name: confusing-results, disabled: true}  # nonamedreturns forbids the alternative
+    goheader:
+      values:
+        regexp:
+          year: 20\d\d
+      template: |-
+        Copyright (c) {{ year }} tom96da
+        SPDX-License-Identifier: MIT OR Apache-2.0
+    godot:
+      scope: all
+      exclude:
+        - '^Copyright'
+        - 'SPDX-License-Identifier'
+      capital: true
+    godox:
+      keywords: [TODO, FIXME, HACK, XXX, BUG]
+    misspell:
+      locale: US
+
+    depguard:
+      rules:
+        main:
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/tom96da/re7
+    forbidigo:
+      forbid:
+        - pattern: ^(fmt\.Print.*|print|println)$
+          msg: do not print from library code
+        - pattern: ^log\.
+          msg: a library does not log
+        - pattern: ^reflect\.
+          msg: matching must not depend on reflection
+        - pattern: ^panic$
+          msg: return an error, or use a nolint with a reason for an unreachable state
+    nolintlint:
+      allow-unused: false
+      require-explanation: true
+      require-specific: true
+
+    govet:
+      enable-all: true
+      disable:
+        - fieldalignment  # struct layout is tuned by hand where it matters
+        - shadow
+    staticcheck:
+      checks: ["all"]
+    gocritic:
+      enabled-tags: [diagnostic, style, performance, experimental, opinionated]
+      disabled-checks:
+        - hugeParam
+        - ifElseChain
+        - unnamedResult  # nonamedreturns forbids the alternative
+    exhaustive:
+      default-signifies-exhaustive: false
+
+  exclusions:
+    presets:
+      - comments
+      - std-error-handling
+    rules:
+      - path: _test\.go
+        linters: [revive]
+        text: file-length-limit
+      - path: _test\.go
+        linters:
+          - funlen
+          - gocognit
+          - cyclop
+          - maintidx
+          - mnd
+          - dupl
+          - goconst
+          - varnamelen
+          - err113
+          - wrapcheck
+          - gochecknoglobals
+          - gosec
+          - errcheck
+          - prealloc
+          - lll
+          - gosmopolitan
+
+formatters:
+  enable:
+    - gofumpt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes: [github.com/tom96da/re7]

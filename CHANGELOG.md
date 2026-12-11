@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `Longest` makes the searches prefer the leftmost-longest match, like Go's regexp ([1a1a3be](https://github.com/tom96da/re7/commit/1a1a3be))
+
+### Fixed
+
+- stop taking exponential time on nested loops that can match nothing, such as `((0*)*){40}$` ([b6d2129](https://github.com/tom96da/re7/commit/b6d2129))
+
 ## [0.0.1] - 2026-12-11
 
 The first release.

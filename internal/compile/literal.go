@@ -68,6 +68,11 @@ func copies(n *ast.Node, prefix *strings.Builder, rules *ast.Rules) bool {
 	}
 	body := prefix.String()[start:]
 	for range n.Lo - 1 {
+		// Keeps a repetition of a high count from making a prefix that no program could have, as each character of it is
+		// an instruction.
+		if prefix.Len()+len(body) > maxInsts*utf8.UTFMax {
+			return false
+		}
 		prefix.WriteString(body)
 	}
 	return n.Lo == n.Hi

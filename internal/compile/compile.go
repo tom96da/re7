@@ -159,10 +159,6 @@ func number(code *engine.Code, risky bool) {
 			code.Counted = code.Counted || inst.Out <= i || inst.Alt <= i
 			inst.Arg = code.Splits
 			code.Splits++
-			// A loop head sets its register to the position just before the branch, and so it always holds it.
-			if i > 0 && inst.Arg2 == 0 && code.Insts[i-1].Op == engine.OpLoopMark {
-				inst.Arg2 = code.Insts[i-1].Arg + 1
-			}
 		case engine.OpBackref, engine.OpBackrefFold:
 			references = true
 		}

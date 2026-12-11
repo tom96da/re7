@@ -146,10 +146,8 @@ func (m *Machine) enter(inst *Inst, pos int) bool {
 		return true
 	}
 	// Avoids a state that the table cannot tell apart, as a loop register at the position decides what follows.
-	for i, r := range m.regs {
-		if r == pos && i != inst.Arg2-1 {
-			return true
-		}
+	if slices.Contains(m.regs, pos) {
+		return true
 	}
 	if m.memo.bits[bit/wordBits]&(1<<(bit%wordBits)) != 0 {
 		return false

@@ -555,3 +555,27 @@ func (p *Code) reversed() *Code {
 
 // dfaAfter is how many starts a search tries before it gives the rest to the DFAs.
 const dfaAfter = 8
+
+// What crowding holds.
+const (
+	unasked uint32 = iota
+	crowded
+	spacious
+)
+
+// isCrowded asks Crowded once for p.
+func (p *Code) isCrowded() bool {
+	switch p.crowding.Load() {
+	case crowded:
+		return true
+	case spacious:
+		return false
+	}
+	found := p.Crowded != nil && p.Crowded()
+	state := spacious
+	if found {
+		state = crowded
+	}
+	p.crowding.Store(state)
+	return found
+}

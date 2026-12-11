@@ -155,6 +155,13 @@ func searchPositions[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool 
 // dfaRunBudget is how many backtracks a run makes at most before the DFAs take over.
 const dfaRunBudget = 1 << 14
 
+// A run of a program that can backtrack in proportion to the square of the text makes at most crowdedPerUnit
+// backtracks for each unit left and crowdedBase more before the DFAs take over.
+const (
+	crowdedPerUnit = 2
+	crowdedBase    = 64
+)
+
 // Avoids backtracking once the runs in a text have made so many backtracks each, and in all, after which the DFAs
 // answer the runs.
 const (
@@ -221,16 +228,28 @@ func runSpent[M mode, T Unit](m *Machine, p *Code, s []T, start int) bool {
 
 // runBounded runs at start with the backtracks counted, and notes how many it made.
 func runBounded[M mode, T Unit](m *Machine, p *Code, s []T, start int) bool {
-	allowed := m.budget
+	allowed, guessed := m.budget, false
 	// Avoids a long run when the DFAs can take over, as they take time in proportion to the text.
 	if p.DFA && !m.oracle.failed {
 		allowed = min(allowed, dfaRunBudget)
+		// Avoids a run that goes on backtracking where the DFAs would take time in proportion to the text, as in a
+		// crowded program, or in one not yet asked whether it is.
+		if state := p.crowding.Load(); state != spacious {
+			short := crowdedPerUnit*(len(s)-start) + crowdedBase
+			guessed = state == unasked && short < allowed
+			allowed = min(allowed, short)
+		}
 	}
 	rest := m.budget - allowed
 	m.budget = allowed
 	matched := execute[M, counted](m, p, s, start)
 	m.oracle.note(p, allowed-m.budget)
 	m.budget += rest
+	// A run cut short on the guess goes again with the usual allowance, once the program is found not to be crowded.
+	if guessed && m.retry && !p.isCrowded() {
+		m.retry = false
+		return runBounded[M](m, p, s, start)
+	}
 	return matched
 }
 

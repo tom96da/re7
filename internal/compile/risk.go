@@ -4,6 +4,7 @@
 package compile
 
 import (
+	"math/bits"
 	"slices"
 
 	"github.com/tom96da/re7/internal/ast"
@@ -93,6 +94,186 @@ func (rs ranges) meets(other []ast.Range) bool {
 		}
 	}
 	return false
+}
+
+// crowded tells whether n has two repetitions without a limit that can take the same characters one right after the
+// other, which can make one run backtrack in proportion to the square of the text.
+func crowded(n *ast.Node) bool {
+	// Avoids the search in a pattern with fewer than two repetitions, and gives up on one with more than the sets of
+	// edges hold.
+	count := unbounded(n)
+	if count < 2 || count > maxEdgeLoops {
+		return false
+	}
+	// Avoids growing the list of repetitions, whose length is known.
+	c := crowding{loops: make([]loopStart, 0, count)}
+	_, found := c.edges(n)
+	return found
+}
+
+// maxEdgeLoops is how many repetitions without a limit the sets of edges can tell apart.
+const maxEdgeLoops = 64
+
+// crowding numbers the repetitions without a limit in the order that it reads them, with what their bodies can start
+// with.
+type crowding struct {
+	loops []loopStart
+}
+
+type loopStart struct {
+	body   *ast.Node
+	starts startSet
+	known  bool // The body can start only with starts.
+	read   bool // Starts and known are set.
+}
+
+// startSet holds the characters below lowStarts by bit, and only whether there is any other.
+type startSet struct {
+	low    [4]uint64
+	beyond bool
+}
+
+func (s *startSet) add(lo, hi rune) {
+	for r := max(lo, 0); r <= min(hi, lowStarts-1); r++ {
+		s.low[r/wordStarts] |= 1 << (r % wordStarts)
+	}
+	s.beyond = s.beyond || hi >= lowStarts
+}
+
+const (
+	lowStarts  = 256
+	wordStarts = 64
+)
+
+// meets tells whether the sets can share a character, which is assumed for two that both have some above the bits.
+func (s *startSet) meets(other *startSet) bool {
+	return s.low[0]&other.low[0]|s.low[1]&other.low[1]|s.low[2]&other.low[2]|s.low[3]&other.low[3] != 0 ||
+		s.beyond && other.beyond
+}
+
+// startsOf finds the starts of a body once, and only for a repetition that is compared with another.
+func (l *loopStart) startsOf() (*startSet, bool) {
+	if !l.read {
+		l.known, l.read = collect(l.body, &l.starts), true
+	}
+	return &l.starts, l.known
+}
+
+// collect adds the characters that a match of n can start with to set, and reports false if n can match nothing or
+// the characters are not told.
+func collect(n *ast.Node, set *startSet) bool {
+	switch n.Kind { //nolint:exhaustive // what is not read here is not told
+	case ast.KindRune:
+		set.add(n.Rune, n.Rune)
+		return !n.Fold
+	case ast.KindClass:
+		for _, rg := range n.Ranges {
+			set.add(rg.Lo, rg.Hi)
+		}
+		return !n.Fold && !n.Negate
+	case ast.KindConcat:
+		return len(n.Subs) > 0 && collect(n.Subs[0], set)
+	case ast.KindGroup:
+		return collect(n.Subs[0], set)
+	case ast.KindRepeat:
+		return n.Lo > 0 && collect(n.Subs[0], set)
+	case ast.KindAlt:
+		for _, sub := range n.Subs {
+			if !collect(sub, set) {
+				return false
+			}
+		}
+		return true
+	}
+	return false
+}
+
+// edges are the repetitions without a limit, as sets of their numbers, that a match of a node can begin with and
+// end with.
+type edges struct {
+	first, last uint64
+	empty       bool // The node can match the empty string.
+}
+
+// edges reads n once, and reports true as soon as it finds crowded repetitions.
+func (c *crowding) edges(n *ast.Node) (edges, bool) {
+	switch n.Kind { //nolint:exhaustive // what reads no character can match the empty string
+	case ast.KindRune, ast.KindAny, ast.KindClass:
+		return edges{}, false
+	case ast.KindRepeat:
+		body, found := c.edges(n.Subs[0])
+		if found || n.Hi >= 0 {
+			body.empty = body.empty || n.Lo == 0
+			return body, found
+		}
+		bit := uint64(1) << len(c.loops)
+		c.loops = append(c.loops, loopStart{body: n.Subs[0]})
+		return edges{first: bit, last: bit, empty: n.Lo == 0 || body.empty}, false
+	case ast.KindGroup:
+		return c.edges(n.Subs[0])
+	case ast.KindAlt:
+		var all edges
+		for _, sub := range n.Subs {
+			one, found := c.edges(sub)
+			if found {
+				return edges{}, true
+			}
+			all.first, all.last = all.first|one.first, all.last|one.last
+			all.empty = all.empty || one.empty
+		}
+		return all, false
+	case ast.KindConcat:
+		return c.concat(n.Subs)
+	}
+	return edges{empty: true}, false
+}
+
+func (c *crowding) concat(subs []*ast.Node) (edges, bool) {
+	all := edges{empty: true}
+	var open uint64
+	for _, sub := range subs {
+		one, found := c.edges(sub)
+		if found || c.meets(open, one.first) {
+			return edges{}, true
+		}
+		if all.empty {
+			all.first |= one.first
+		}
+		if !one.empty {
+			open = 0
+		}
+		open |= one.last
+		all.empty = all.empty && one.empty
+	}
+	// What can end the concatenation is what can end just before a sub that would follow it.
+	all.last = open
+	return all, false
+}
+
+// meets tells whether a repetition in before can take the same characters as one in after.
+func (c *crowding) meets(before, after uint64) bool {
+	for one := before; one != 0; one &= one - 1 {
+		for two := after; two != 0; two &= two - 1 {
+			first, known := c.loops[bits.TrailingZeros64(one)].startsOf()
+			second, alsoKnown := c.loops[bits.TrailingZeros64(two)].startsOf()
+			if !known || !alsoKnown || first.meets(second) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// unbounded counts the repetitions without a limit in n.
+func unbounded(n *ast.Node) int {
+	count := 0
+	if n.Kind == ast.KindRepeat && n.Hi < 0 {
+		count++
+	}
+	for _, sub := range n.Subs {
+		count += unbounded(sub)
+	}
+	return count
 }
 
 // shortest returns how many characters a match of n has at the fewest.

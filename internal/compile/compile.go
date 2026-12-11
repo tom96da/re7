@@ -85,6 +85,7 @@ func Compile(tree *ast.Tree, rules ast.Rules) (*engine.Code, error) {
 	code.Prepare()
 	if code.DFA = forDFA(code); code.DFA {
 		code.Reverse = func() *engine.Code { return reverse(tree, rules) }
+		code.Crowded = func() bool { return crowded(tree.Root) }
 	}
 	return c.code, nil
 }

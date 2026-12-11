@@ -113,14 +113,18 @@ type Code struct {
 	// VisitOnce has a search that remembers failures take a branch only once at a position. That is the rule of Go's
 	// regexp, which the loop registers stand in for.
 	VisitOnce  bool
-	MinLength  int      // The fewest characters that a match has, each of which takes a unit at least.
-	Inners     []*Inner // One for each alternative of the pattern, or one for all of it.
-	Splits     int      // How many branches there are, each numbered in Arg.
-	Counted    bool     // The backtracks are counted, as the program can run for long.
-	Memoizable bool     // False when a back reference reads the captures.
+	crowding   atomic.Uint32 // What Crowded has found, or unasked.
+	MinLength  int           // The fewest characters that a match has, each of which takes a unit at least.
+	Inners     []*Inner      // One for each alternative of the pattern, or one for all of it.
+	Splits     int           // How many branches there are, each numbered in Arg.
+	Counted    bool          // The backtracks are counted, as the program can run for long.
+	Memoizable bool          // False when a back reference reads the captures.
 	// DFA tells that the program can be run as a DFA, which needs Reverse, the program read from right to left.
-	DFA         bool
-	Reverse     func() *Code
+	DFA     bool
+	Reverse func() *Code
+	// Crowded tells whether one run can backtrack in proportion to the square of the text. A run asks it only once it
+	// takes long, which keeps finding out from slowing every compile.
+	Crowded     func() bool
 	Terminators int // Index in Sets of the line terminators, or -1.
 	encoded     atomic.Pointer[encodings]
 	requiredIn  atomic.Pointer[encodings]

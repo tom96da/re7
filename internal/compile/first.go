@@ -80,7 +80,7 @@ func (r *reach) follow(code *engine.Code, pc int) bool {
 	for !r.visited(pc) {
 		inst := &code.Insts[pc]
 		switch inst.Op { //nolint:exhaustive // anything else gives up
-		case engine.OpSave, engine.OpResetCaps, engine.OpLoopMark, engine.OpLoopCheck, engine.OpAssert:
+		case engine.OpSave, engine.OpResetCaps, engine.OpLoopMark, engine.OpLoopCheck, engine.OpAssert, engine.OpNeed:
 			pc++
 		case engine.OpJmp, engine.OpSplit:
 			var ok bool

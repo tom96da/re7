@@ -321,7 +321,8 @@ func (d *dfa) close(pc int, before, after uint8, matched *bool) bool {
 				return true
 			}
 			pc = inst.Alt
-		case OpSave, OpResetCaps, OpLoopMark, OpLoopCheck:
+		// A way that lacks the text it needs dies on its own in a DFA.
+		case OpSave, OpResetCaps, OpLoopMark, OpLoopCheck, OpNeed:
 			pc++
 		case OpAssert:
 			if !holds(inst.Assert, before, after) {

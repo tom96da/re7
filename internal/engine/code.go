@@ -47,6 +47,7 @@ const (
 	OpNot                   // Start a body that must not match, using register Arg, and continue at Out if it fails.
 	OpNotEnd                // Fail, as the body of register Arg matched.
 	OpBack                  // Match the next instruction against what ends at the position, and skip it.
+	OpNeed                  // Fail unless at least Arg code units follow the position.
 )
 
 // Inst is one instruction. Instructions that do not jump continue at the next one.

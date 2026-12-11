@@ -285,6 +285,9 @@ func execute[M mode, B budgeting, T Unit](m *Machine, p *Code, s []T, start int)
 		case OpAssert:
 			ok = check[M](inst.Assert, &p.Sets[inst.Arg], s, pos)
 			pc++
+		case OpNeed:
+			ok = len(s)-pos >= inst.Arg
+			pc++
 		case OpResetCaps:
 			for slot := inst.Arg; slot < inst.Arg2; slot++ {
 				m.setCap(slot, unset)

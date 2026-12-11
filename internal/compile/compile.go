@@ -44,6 +44,9 @@ type compiler struct {
 	classes     map[*ast.Node]int // The set of each class compiled so far.
 	copied      bool              // A repetition compiles its body more than once.
 	backward    bool              // What is being compiled is read from right to left.
+	risky       bool              // A repetition in the pattern can match one text in many ways.
+	// The alternation that the whole pattern is, whose alternatives each check that the text left is long enough.
+	top *ast.Node
 }
 
 func Compile(tree *ast.Tree, rules ast.Rules) (*engine.Code, error) {
@@ -52,7 +55,7 @@ func Compile(tree *ast.Tree, rules ast.Rules) (*engine.Code, error) {
 	code.VisitOnce = !rules.RejectEmptyIterations
 	setPrefix(code, tree, &rules)
 	setRequired(code, tree, &rules)
-	c := &compiler{code: code, rules: rules, terminators: -1}
+	c := &compiler{code: code, rules: rules, terminators: -1, risky: risky(tree.Root)}
 	if tree.Names != nil {
 		names := tree.Names
 		code.Names = &names
@@ -66,6 +69,7 @@ func Compile(tree *ast.Tree, rules ast.Rules) (*engine.Code, error) {
 			root = emptied(tree.Root)
 		}
 	}
+	c.top = topAlternation(root)
 	c.emit(engine.Inst{Op: engine.OpSave, Arg: 0})
 	if err := c.node(root); err != nil {
 		return nil, err
@@ -76,13 +80,24 @@ func Compile(tree *ast.Tree, rules ast.Rules) (*engine.Code, error) {
 	setAnchored(code)
 	code.MinLength = shortest(tree.Root)
 	setInner(code, tree, &rules)
-	number(code, risky(tree.Root))
+	number(code, c.risky)
 	code.Terminators = c.terminators
 	code.Prepare()
 	if code.DFA = forDFA(code); code.DFA {
 		code.Reverse = func() *engine.Code { return reverse(tree, rules) }
 	}
 	return c.code, nil
+}
+
+// topAlternation returns the alternation that n is, inside the groups around it, or nil.
+func topAlternation(n *ast.Node) *ast.Node {
+	for n.Kind == ast.KindGroup {
+		n = n.Subs[0]
+	}
+	if n.Kind != ast.KindAlt {
+		return nil
+	}
+	return n
 }
 
 // maxDFAInsts bounds the programs that are run as a DFA, as each state can hold each instruction.
@@ -226,7 +241,7 @@ func (c *compiler) node(n *ast.Node) error {
 	case ast.KindConcat:
 		return c.concat(n.Subs)
 	case ast.KindAlt:
-		return c.alt(n.Subs)
+		return c.alt(n.Subs, n == c.top)
 	case ast.KindRepeat:
 		return c.repeat(n)
 	case ast.KindGroup:
@@ -257,7 +272,7 @@ func (c *compiler) concat(subs []*ast.Node) error {
 	return nil
 }
 
-func (c *compiler) alt(subs []*ast.Node) error {
+func (c *compiler) alt(subs []*ast.Node, top bool) error {
 	if subs = factored(subs); len(subs) == 1 {
 		return c.node(subs[0])
 	}
@@ -268,6 +283,12 @@ func (c *compiler) alt(subs []*ast.Node) error {
 		if !last {
 			split = c.split()
 			c.code.Insts[split].Out = split + 1
+		}
+		// Avoids trying an alternative that can backtrack long where the text left is too short for it.
+		if top && c.risky && risky(sub) {
+			if fewest := shortest(sub); fewest > 1 {
+				c.emit(engine.Inst{Op: engine.OpNeed, Arg: fewest})
+			}
 		}
 		if err := c.node(sub); err != nil {
 			return err

@@ -35,7 +35,7 @@ type Machine struct {
 	budget   int  // Backtracks left before failures are remembered.
 	retry    bool // The last run stopped as the allowance was used up.
 	literals lookout
-	dfas     [2]*dfa // Forward and backward, made on first use.
+	dfas     [3]*dfa // Forward, backward, and backward over what comes before the Pivot, made on first use.
 	oracle   oracle
 	longest  bool // A search finds the longest of the leftmost matches.
 	target   int  // Where a match must end, or anyEnd, or widest for a run that looks for the farthest end.
@@ -110,6 +110,12 @@ func search[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
 	// Avoids a try at each position by looking for a literal that comes after where a match starts.
 	if len(p.Inners) > 0 {
 		return searchInner[M](p, m, s, from)
+	}
+	// Avoids a try at each position by looking for a literal and reading back from it to where a match starts.
+	if p.Pivot != nil {
+		if found, ok := searchPivot[M](p, m, s, from); ok {
+			return found
+		}
 	}
 	// Avoids a try at each position when what every match contains is not there.
 	if p.Required != "" && !has(p, s, from) {

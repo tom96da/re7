@@ -36,15 +36,14 @@ const maxInsts = 128 << 20 / int(unsafe.Sizeof(engine.Inst{}))
 const preallocated = 1 << 16
 
 type compiler struct {
-	code        *engine.Code
-	rules       ast.Rules
-	terminators int // Index in Sets of the line terminators, -1 until an assertion needs them.
-	emptyLoops  int // Depth of loops with a nullable body.
-	closures    map[*ast.Node][]ast.Range
-	classes     map[*ast.Node]int // The set of each class compiled so far.
-	copied      bool              // A repetition compiles its body more than once.
-	backward    bool              // What is being compiled is read from right to left.
-	risky       bool              // A repetition in the pattern can match one text in many ways.
+	code       *engine.Code
+	rules      ast.Rules
+	emptyLoops int // Depth of loops with a nullable body.
+	closures   map[*ast.Node][]ast.Range
+	classes    map[*ast.Node]int // The set of each class compiled so far.
+	copied     bool              // A repetition compiles its body more than once.
+	backward   bool              // What is being compiled is read from right to left.
+	risky      bool              // A repetition in the pattern can match one text in many ways.
 	// The alternation that the whole pattern is, whose alternatives each check that the text left is long enough.
 	top *ast.Node
 }
@@ -55,7 +54,8 @@ func Compile(tree *ast.Tree, rules ast.Rules) (*engine.Code, error) {
 	code.VisitOnce = !rules.RejectEmptyIterations
 	setPrefix(code, tree, &rules)
 	setRequired(code, tree, &rules)
-	c := &compiler{code: code, rules: rules, terminators: -1, risky: risky(tree.Root)}
+	code.Terminators = -1
+	c := &compiler{code: code, rules: rules, risky: risky(tree.Root)}
 	if tree.Names != nil {
 		names := tree.Names
 		code.Names = &names
@@ -81,11 +81,11 @@ func Compile(tree *ast.Tree, rules ast.Rules) (*engine.Code, error) {
 	code.MinLength = shortest(tree.Root)
 	setInner(code, tree, &rules)
 	number(code, c.risky)
-	code.Terminators = c.terminators
 	code.Prepare()
 	if code.DFA = forDFA(code); code.DFA {
-		code.Reverse = func() *engine.Code { return reverse(tree, rules) }
-		code.Crowded = func() bool { return crowded(tree.Root) }
+		deferred := &later{tree: tree, rules: rules}
+		code.Later = deferred
+		setPivot(code, deferred)
 	}
 	return c.code, nil
 }
@@ -127,12 +127,12 @@ func forDFA(code *engine.Code) bool {
 // reverse compiles the pattern read from right to left, for a DFA that finds where a match starts, or returns nil.
 func reverse(tree *ast.Tree, rules ast.Rules) *engine.Code {
 	code := &engine.Code{NumGroups: tree.NumGroups, CodeUnits: rules.CodeUnits, Canonicalize: rules.Canonicalize}
-	c := &compiler{code: code, rules: rules, terminators: -1, backward: true}
+	code.Terminators = -1
+	c := &compiler{code: code, rules: rules, backward: true}
 	if err := c.node(tree.Root); err != nil {
 		return nil
 	}
 	c.emit(engine.Inst{Op: engine.OpMatch})
-	code.Terminators = c.terminators
 	code.Prepare()
 	return code
 }
@@ -182,15 +182,15 @@ func (c *compiler) assertion(n *ast.Node) ast.Assertion {
 
 func (c *compiler) lineTerminators() int {
 	// Avoids allocating the set for a pattern without assertions.
-	if c.terminators < 0 {
+	if c.code.Terminators < 0 {
 		ranges := c.rules.LineTerminators
 		if len(ranges) == 0 {
 			ranges = []ast.Range{{Lo: '\n', Hi: '\n'}}
 		}
 		c.code.Sets = append(c.code.Sets, engine.Set{Ranges: ranges})
-		c.terminators = len(c.code.Sets) - 1
+		c.code.Terminators = int32(len(c.code.Sets) - 1) //nolint:gosec // fewer sets than the limited instructions
 	}
-	return c.terminators
+	return int(c.code.Terminators)
 }
 
 func (c *compiler) emit(in engine.Inst) int {

@@ -72,6 +72,7 @@ type dfa struct {
 	seen      []uint // Generation stamps of the instructions visited by a closure.
 	stamp     uint
 	buffer    []int
+	key       []byte
 	resets    int
 }
 
@@ -125,9 +126,14 @@ func (d *dfa) takes(pc int, r rune) bool {
 
 // classOf returns the class of r, which is made the first time a character with its signature is seen.
 func (d *dfa) classOf(r rune) int {
+	// Avoids a call for a character below 256, as most characters of most text are.
 	if 0 <= r && r < 256 {
 		return d.byte[r]
 	}
+	return d.paged(r)
+}
+
+func (d *dfa) paged(r rune) int {
 	if d.pages == nil {
 		d.pages = make([]*[pageSize]int, (unicode.MaxRune+1)/pageSize)
 	}
@@ -171,7 +177,7 @@ func (d *dfa) kindOf(r rune) uint8 {
 	if isWord(r) {
 		kind |= kindWord
 	}
-	if d.code.Terminators >= 0 && d.code.Sets[d.code.Terminators].Contains(r) {
+	if t := d.code.Terminators; t >= 0 && d.code.Sets[t].Contains(r) {
 		kind |= kindTerminator
 	}
 	return kind
@@ -179,7 +185,8 @@ func (d *dfa) kindOf(r rune) uint8 {
 
 // state returns the state of the threads, which is made if it is new.
 func (d *dfa) state(threads []int, kind uint8, searching bool) int {
-	var key []byte
+	// Avoids making a key for each lookup, as a search looks up its first state.
+	key := d.key[:0]
 	for _, t := range threads {
 		key = strconv.AppendInt(key, int64(t), keyBase)
 		key = append(key, ',')
@@ -188,6 +195,7 @@ func (d *dfa) state(threads []int, kind uint8, searching bool) int {
 	if searching {
 		key = append(key, 1)
 	}
+	d.key = key
 	if id, ok := d.index[string(key)]; ok {
 		return id
 	}
@@ -336,15 +344,16 @@ func (d *dfa) close(pc int, before, after uint8, matched *bool) bool {
 	}
 }
 
-// matchEnd returns where the leftmost match at from or later ends, or -1. It returns false if it gave up.
-func matchEnd[M mode, T Unit](machine *dfa, s []T, from int) (int, bool) {
+// matchEnd returns where the leftmost match at from or later ends, or -1, and where it stopped reading. With searching
+// false, it looks only for a match that starts at from. It returns false if it gave up.
+func matchEnd[M mode, T Unit](machine *dfa, s []T, from int, searching bool) (int, int, bool) {
 	kind := uint8(kindEdge)
 	if from > 0 {
 		r, _ := prev[M](s, from)
 		kind = machine.classes[machine.classOf(r)].kind
 	}
 	machine.resets = 0
-	id := machine.state([]int{0}, kind, true)
+	id := machine.state([]int{0}, kind, searching)
 	end, steps := -1, 0
 	for pos := from; ; {
 		r, w := next[M](s, pos)
@@ -358,12 +367,12 @@ func matchEnd[M mode, T Unit](machine *dfa, s []T, from int) (int, bool) {
 		}
 		if w == 0 || flags&stepDead != 0 {
 			machine.scanned += steps
-			return end, true
+			return end, pos, true
 		}
 		steps++
 		// Avoids keeping count of the states while they are few.
 		if len(machine.states) > fewStates && !machine.bounded(&id, &steps) {
-			return 0, false
+			return 0, 0, false
 		}
 		pos += w
 	}
@@ -388,8 +397,9 @@ func (d *dfa) bounded(id, steps *int) bool {
 	return true
 }
 
-// matchStart returns where the match that ends at end starts at the earliest, no earlier than from.
-func matchStart[M mode, T Unit](machine *dfa, s []T, from, end int) (int, bool) {
+// matchStart returns where the match that ends at end starts at the earliest, no earlier than from, and where it
+// stopped reading, which is -1 if a start before from could have been found. It returns false if it gave up.
+func matchStart[M mode, T Unit](machine *dfa, s []T, from, end int) (int, int, bool) {
 	kind := uint8(kindEdge)
 	if end < len(s) {
 		r, _ := next[M](s, end)
@@ -411,15 +421,23 @@ func matchStart[M mode, T Unit](machine *dfa, s []T, from, end int) (int, bool) 
 		}
 		if w == 0 || pos <= from || flags&stepDead != 0 {
 			machine.scanned += steps
-			return start, true
+			return start, stopped(pos, w, flags), true
 		}
 		steps++
 		// Avoids keeping count of the states while they are few.
 		if len(machine.states) > fewStates && !machine.bounded(&id, &steps) {
-			return 0, false
+			return 0, 0, false
 		}
 		pos -= w
 	}
+}
+
+// stopped returns where reading back stopped at pos, or -1 if it could have gone on.
+func stopped(pos, width, flags int) int {
+	if width > 0 && flags&stepDead == 0 {
+		return -1
+	}
+	return pos
 }
 
 // restart drops the states but the one at id, and reports false if that has happened too often.
@@ -458,10 +476,10 @@ func dfaFind[M mode, T Unit](p *Code, m *Machine, s []T, from int) (int, int, bo
 	if !m.made(p) {
 		return 0, 0, false
 	}
-	end, ok := matchEnd[M](m.dfas[0], s, from)
+	end, _, ok := matchEnd[M](m.dfas[0], s, from, true)
 	start := -1
 	if ok && end >= 0 {
-		start, ok = matchStart[M](m.dfas[1], s, from, end)
+		start, _, ok = matchStart[M](m.dfas[1], s, from, end)
 		ok = ok && start >= 0
 	}
 	if !ok {
@@ -540,12 +558,12 @@ func ask[M mode, T Unit](p *Code, m *Machine, s []T, start int) (bool, bool) {
 	return capture[M](p, m, s, at, end), true
 }
 
-// reversed returns Reverse once made, or nil if it cannot be.
+// reversed returns the program read from right to left once made, or nil if it cannot be.
 func (p *Code) reversed() *Code {
 	if known := p.backward.Load(); known != nil {
 		return known
 	}
-	made := p.Reverse()
+	made := p.Later.Reverse()
 	if made == nil {
 		return nil
 	}
@@ -563,7 +581,7 @@ const (
 	spacious
 )
 
-// isCrowded asks Crowded once for p.
+// isCrowded asks once whether p is crowded.
 func (p *Code) isCrowded() bool {
 	switch p.crowding.Load() {
 	case crowded:
@@ -571,7 +589,7 @@ func (p *Code) isCrowded() bool {
 	case spacious:
 		return false
 	}
-	found := p.Crowded != nil && p.Crowded()
+	found := p.Later != nil && p.Later.Crowded()
 	state := spacious
 	if found {
 		state = crowded

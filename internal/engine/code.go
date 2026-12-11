@@ -112,24 +112,35 @@ type Code struct {
 	Anchored bool // A match can start only at the beginning of the text.
 	// VisitOnce has a search that remembers failures take a branch only once at a position. That is the rule of Go's
 	// regexp, which the loop registers stand in for.
-	VisitOnce  bool
-	crowding   atomic.Uint32 // What Crowded has found, or unasked.
-	MinLength  int           // The fewest characters that a match has, each of which takes a unit at least.
-	Inners     []*Inner      // One for each alternative of the pattern, or one for all of it.
-	Splits     int           // How many branches there are, each numbered in Arg.
-	Counted    bool          // The backtracks are counted, as the program can run for long.
-	Memoizable bool          // False when a back reference reads the captures.
-	// DFA tells that the program can be run as a DFA, which needs Reverse, the program read from right to left.
-	DFA     bool
-	Reverse func() *Code
-	// Crowded tells whether one run can backtrack in proportion to the square of the text. A run asks it only once it
-	// takes long, which keeps finding out from slowing every compile.
-	Crowded     func() bool
-	Terminators int // Index in Sets of the line terminators, or -1.
+	VisitOnce bool
+	crowding  atomic.Uint32 // Whether the program is crowded, or unasked.
+	MinLength int           // The fewest characters that a match has, each of which takes a unit at least.
+	Inners    []*Inner      // One for each alternative of the pattern, or one for all of it.
+	Pivot     *Pivot        // Nil if there is a Prefix, Inners, or no DFA.
+	Splits    int           // How many branches there are, each numbered in Arg.
+	// Terminators is the index in Sets of the line terminators, or -1. It is narrow so that it shares a word with the
+	// flags that follow, which keeps the struct in its allocation size.
+	Terminators int32
+	Counted     bool  // The backtracks are counted, as the program can run for long.
+	Memoizable  bool  // False when a back reference reads the captures.
+	DFA         bool  // The program can be run as a DFA.
+	Later       Later // Nil if the program cannot be run as a DFA.
 	encoded     atomic.Pointer[encodings]
 	requiredIn  atomic.Pointer[encodings]
 	memoized    atomic.Pointer[Code] // The same with OpSplitMemo, made when a search first remembers failures.
 	backward    atomic.Pointer[Code]
+}
+
+// Later finds out from the pattern what a search needs only once it needs it, as finding out at each compile would
+// slow down compiling a pattern that is never searched that way.
+type Later interface {
+	// Reverse returns the program read from right to left, for a DFA that finds where a match starts, or nil.
+	Reverse() *Code
+	// Crowded tells whether one run can backtrack in proportion to the square of the text.
+	Crowded() bool
+	// Pivot returns the literal of the Pivot with the part before it compiled from right to left, or a nil part if
+	// there is no such literal or the part cannot be compiled.
+	Pivot() (string, *Code)
 }
 
 func (s *Set) Contains(r rune) bool {

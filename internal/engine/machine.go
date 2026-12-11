@@ -37,12 +37,21 @@ type Machine struct {
 	literals lookout
 	dfas     [2]*dfa // Forward and backward, made on first use.
 	oracle   oracle
+	longest  bool // A search finds the longest of the leftmost matches.
+	target   int  // Where a match must end, or anyEnd, or widest for a run that looks for the farthest end.
+	farthest int  // The farthest end that a run with the target widest has reached.
 }
+
+const (
+	anyEnd = -1
+	widest = -2
+)
 
 func NewMachine(p *Code) *Machine {
 	return &Machine{
-		caps: make([]int, SlotsPerGroup*(p.NumGroups+1)),
-		regs: make([]int, p.NumRegs),
+		caps:   make([]int, SlotsPerGroup*(p.NumGroups+1)),
+		regs:   make([]int, p.NumRegs),
+		target: anyEnd,
 	}
 }
 
@@ -89,6 +98,9 @@ func search[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
 	// Avoids a search in text too short for a match.
 	if from < 0 || len(s)-from < p.MinLength {
 		return false
+	}
+	if m.longest {
+		return searchLongest[M](p, m, s, from)
 	}
 	m.reset()
 	// Avoids a try at each position of a match that can start only at the first.
@@ -286,10 +298,10 @@ func execute[M mode, B budgeting, T Unit](m *Machine, p *Code, s []T, start int)
 			ok = pos != m.regs[inst.Arg]
 			pc++
 		case OpMatch:
-			if m.memo.on && m.memo.once {
-				m.forget()
+			if m.accepts(pos) {
+				return true
 			}
-			return true
+			ok = false
 		case OpBackref, OpBackrefFold:
 			pos, ok = matchAgain[M](p, inst, m.caps, s, pos)
 			pc++
@@ -311,6 +323,20 @@ func execute[M mode, B budgeting, T Unit](m *Machine, p *Code, s []T, start int)
 			}
 		}
 	}
+}
+
+// accepts reports whether a run ends with a match at pos.
+func (m *Machine) accepts(pos int) bool {
+	if m.target == anyEnd || m.target == pos {
+		if m.memo.on && m.memo.once {
+			m.forget()
+		}
+		return true
+	}
+	if m.target == widest {
+		m.farthest = max(m.farthest, pos)
+	}
+	return false
 }
 
 func (m *Machine) setCap(slot, pos int) {

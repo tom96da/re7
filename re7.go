@@ -114,6 +114,9 @@ func MatchString[S Source](pattern S, s string) (bool, error) {
 
 func (re *Regexp) String() string { return re.source.String() }
 
+// Longest makes the searches of re prefer the longest of the leftmost matches, and is not to be called during a search.
+func (re *Regexp) Longest() { engine.SetLongest(&re.program) }
+
 // LiteralPrefix returns what every match starts with, and whether that is all of the pattern.
 func (re *Regexp) LiteralPrefix() (string, bool) {
 	return engine.LiteralPrefix(&re.program)

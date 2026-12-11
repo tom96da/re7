@@ -11,8 +11,9 @@ import (
 // Program is a compiled pattern ready to be searched with, and safe for concurrent use. It has no
 // exported field or method, as a user outside the module can do nothing with it.
 type Program struct {
-	code *Code
-	pool sync.Pool // Pool of *Machine, so that matching does not allocate.
+	code    *Code
+	pool    sync.Pool // Pool of *Machine, so that matching does not allocate.
+	longest bool      // Searches prefer the longest of the leftmost matches.
 }
 
 // Init fills p in place. A Program returned by value would need an allocation of its own.
@@ -23,6 +24,9 @@ func NumGroups(p *Program) int { return p.code.NumGroups }
 
 // LiteralPrefix returns what every match starts with, as UTF-8, and whether that is all of the pattern.
 func LiteralPrefix(p *Program) (string, bool) { return p.code.Prefix, p.code.Literal }
+
+// SetLongest makes the searches of p prefer the longest of the leftmost matches.
+func SetLongest(p *Program) { p.longest = true }
 
 // Names returns the names by group number, which are not to be changed, or nil if no group is named.
 func Names(p *Program) []string {
@@ -37,6 +41,8 @@ func Names(p *Program) []string {
 // Match reports whether s contains a match anywhere.
 func Match[T Unit](p *Program, s []T) bool {
 	m := p.acquire()
+	// Avoids looking for the longest match, as whether there is one is the same.
+	m.longest = false
 	ok := Exec(p.code, m, s, 0)
 	p.pool.Put(m)
 	return ok
@@ -85,10 +91,12 @@ func Units[E Unit, S byte | uint16](s []S) []E {
 }
 
 func (p *Program) acquire() *Machine {
-	if m, ok := p.pool.Get().(*Machine); ok {
-		return m
+	m, ok := p.pool.Get().(*Machine)
+	if !ok {
+		m = NewMachine(p.code)
 	}
-	return NewMachine(p.code)
+	m.longest = p.longest
+	return m
 }
 
 // All calls yield with the caps of each successive match in s, at most limit of them unless limit is

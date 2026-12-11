@@ -346,6 +346,8 @@ func execute[M mode, B budgeting, T Unit](m *Machine, p *Code, s []T, start int)
 		case OpBack:
 			pos, ok = behind[M](p, &p.Insts[pc+1], m.caps, s, pos)
 			pc += BackInsts
+		case OpCount, OpFewer, OpMore, OpLoop, OpLoopHead, OpLoopNext:
+			pc, pos, ok = repeat[M](m, p, inst, pc, s, pos)
 		}
 		if !ok {
 			if counts[B]() && m.spent() {

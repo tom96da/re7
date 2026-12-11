@@ -50,7 +50,21 @@ const (
 	OpNeed                  // Fail unless at least Arg code units follow the position.
 	OpSplitKeyed            // As OpSplitMemo, for a failure that is remembered with what the groups hold.
 	OpMarkKeyed             // As OpMark, keyed by the capture slots in Arg of the instructions from Out up to Alt.
+	// OpCount takes Arg to Arg2 characters, or any number from Arg if Arg2 is below zero, that the next instruction
+	// takes, the most first if OpFewer follows it and the fewest first if OpMore does, with register Out, and skips the
+	// three.
+	OpCount
+	OpFewer    // Give back the last character that the OpCount two before took.
+	OpMore     // Take one more character for the OpCount two before.
+	OpLoop     // Start the count in register Arg of a loop that is to make at least Arg2 iterations.
+	OpLoopHead // Enter the body below the least count of the OpLoop before, leave at Arg2, and in between act as OpSplit.
+	// OpLoopNext counts an iteration in register Arg and continues at Out. Past the least count, an iteration that
+	// began at register Arg+1 fails if it matched nothing and Arg2 is set.
+	OpLoopNext
 )
+
+// CountInsts is the length of OpCount with the instructions it reads.
+const CountInsts = 3
 
 // Inst is one instruction. Instructions that do not jump continue at the next one.
 type Inst struct {

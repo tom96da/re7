@@ -80,9 +80,16 @@ func (r *reach) follow(code *engine.Code, pc int) bool {
 	for !r.visited(pc) {
 		inst := &code.Insts[pc]
 		switch inst.Op { //nolint:exhaustive // anything else gives up
-		case engine.OpSave, engine.OpResetCaps, engine.OpLoopMark, engine.OpLoopCheck, engine.OpAssert, engine.OpNeed:
+		case engine.OpSave, engine.OpResetCaps, engine.OpLoopMark, engine.OpLoopCheck, engine.OpAssert, engine.OpNeed,
+			engine.OpLoop:
 			pc++
-		case engine.OpJmp, engine.OpSplit:
+		case engine.OpCount:
+			// A count that can be of nothing goes on after the character too.
+			if inst.Arg == 0 && !r.put(pc+engine.CountInsts) {
+				return false
+			}
+			pc++
+		case engine.OpJmp, engine.OpSplit, engine.OpLoopHead, engine.OpLoopNext:
 			var ok bool
 			if pc, ok = r.branch(code, pc); !ok {
 				return false
@@ -112,14 +119,21 @@ func (r *reach) branch(code *engine.Code, pc int) (int, bool) {
 		r.seen = make([]uint64, len(code.Insts)/bits.UintSize+1)
 		r.visited(pc)
 	}
-	if inst.Op == engine.OpSplit {
-		if r.waiting == maxPending {
-			return 0, false
-		}
-		r.pending[r.waiting] = inst.Alt
-		r.waiting++
+	// A loop head is taken as a branch both ways, which is all that its count can choose from.
+	if (inst.Op == engine.OpSplit || inst.Op == engine.OpLoopHead) && !r.put(inst.Alt) {
+		return 0, false
 	}
 	return inst.Out, true
+}
+
+// put sets pc aside for the walk to go on from later, and reports false if there is no room.
+func (r *reach) put(pc int) bool {
+	if r.waiting == maxPending {
+		return false
+	}
+	r.pending[r.waiting] = pc
+	r.waiting++
+	return true
 }
 
 // visited reports whether the walk has been at pc, and marks that it is there now.

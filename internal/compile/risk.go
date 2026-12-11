@@ -276,7 +276,7 @@ func unbounded(n *ast.Node) int {
 	return count
 }
 
-// shortest returns how many characters a match of n has at the fewest.
+// shortest returns how many characters a match of n has at the fewest, and no more than math.MaxInt.
 func shortest(n *ast.Node) int {
 	switch n.Kind { //nolint:exhaustive // what is not read here takes no character
 	case ast.KindRune, ast.KindClass, ast.KindAny:
@@ -284,13 +284,14 @@ func shortest(n *ast.Node) int {
 	case ast.KindConcat:
 		total := 0
 		for _, sub := range n.Subs {
-			total += shortest(sub)
+			total = sumOf(total, shortest(sub))
 		}
 		return total
 	case ast.KindGroup:
 		return shortest(n.Subs[0])
 	case ast.KindRepeat:
-		return n.Lo * shortest(n.Subs[0])
+		// Keeps a count too high for any text from wrapping around to a length that a text can have.
+		return productOf(n.Lo, shortest(n.Subs[0]))
 	case ast.KindAlt:
 		fewest := shortest(n.Subs[0])
 		for _, sub := range n.Subs[1:] {

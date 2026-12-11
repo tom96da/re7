@@ -172,9 +172,9 @@ func predecessorsOf(insts []Inst) [][]int {
 // successors returns where the instruction at pc can go on, with -1 for none.
 func successors(insts []Inst, pc int) [2]int {
 	switch inst := &insts[pc]; inst.Op { //nolint:exhaustive // the others go on at the next instruction
-	case OpSplit:
+	case OpSplit, OpLoopHead:
 		return [2]int{inst.Out, inst.Alt}
-	case OpJmp:
+	case OpJmp, OpLoopNext:
 		return [2]int{inst.Out, -1}
 	case OpMatch, OpNotEnd:
 		return [2]int{-1, -1}

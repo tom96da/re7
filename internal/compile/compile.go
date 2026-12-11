@@ -35,10 +35,19 @@ const maxInsts = 128 << 20 / int(unsafe.Sizeof(engine.Inst{}))
 // preallocated is how many instructions are made room for at once.
 const preallocated = 1 << 16
 
+// maxUnrolled is how many instructions a repetition is written out to at most in a pattern that counts some.
+// Keeps a short repetition written out, as copies run faster than a count and let the failures in them be remembered.
+const maxUnrolled = 1 << 10
+
+// unrolled is the value of countAbove for a compiler that counts no repetition.
+const unrolled = -1
+
 type compiler struct {
 	code       *engine.Code
 	rules      ast.Rules
 	emptyLoops int // Depth of loops with a nullable body.
+	counting   int // Depth of counted loops.
+	countAbove int // A repetition that would be written out to more instructions than this is counted.
 	closures   map[*ast.Node][]ast.Range
 	classes    map[*ast.Node]int // The set of each class compiled so far.
 	copied     bool              // A repetition compiles its body more than once.
@@ -49,19 +58,46 @@ type compiler struct {
 }
 
 func Compile(tree *ast.Tree, rules ast.Rules) (*engine.Code, error) {
+	c := newCompiler(tree, rules, unrolled)
+	size := c.size(tree.Root)
+	// Avoids writing out a pattern that cannot fit, which would take long and much memory before it fails.
+	if size+frameInsts <= maxInsts || least(tree.Root)+frameInsts <= maxInsts {
+		code, err := c.compile(tree, size)
+		if !errors.Is(err, ErrTooLarge) {
+			return code, err
+		}
+	}
+	// A pattern that does not fit written out counts its long repetitions, and then all of them.
+	for _, above := range [...]int{maxUnrolled, 0} {
+		c = newCompiler(tree, rules, above)
+		code, err := c.compile(tree, c.size(tree.Root))
+		if !errors.Is(err, ErrTooLarge) {
+			return code, err
+		}
+	}
+	return nil, ErrTooLarge
+}
+
+func newCompiler(tree *ast.Tree, rules ast.Rules, countAbove int) *compiler {
 	code := &engine.Code{NumGroups: tree.NumGroups, CodeUnits: rules.CodeUnits, Canonicalize: rules.Canonicalize}
 	code.EmptyAfterMatch = rules.EmptyAfterMatch
 	code.VisitOnce = !rules.RejectEmptyIterations
 	setPrefix(code, tree, &rules)
 	setRequired(code, tree, &rules)
 	code.Terminators = -1
-	c := &compiler{code: code, rules: rules, risky: risky(tree.Root)}
+	c := &compiler{code: code, rules: rules, risky: risky(tree.Root), countAbove: countAbove}
 	if tree.Names != nil {
 		names := tree.Names
 		code.Names = &names
 	}
+	return c
+}
+
+// compile emits the program of a pattern of which size is the estimated number of instructions.
+func (c *compiler) compile(tree *ast.Tree, size int) (*engine.Code, error) {
+	code := c.code
 	// Avoids growing the list again and again, and a large list that a pattern too large for it never fills.
-	code.Insts = make([]engine.Inst, 0, min(c.size(tree.Root), preallocated)+frameInsts)
+	code.Insts = make([]engine.Inst, 0, min(size, preallocated)+frameInsts)
 	root := tree.Root
 	// Avoids pruning a tree that has no copies.
 	if c.copied {
@@ -79,15 +115,15 @@ func Compile(tree *ast.Tree, rules ast.Rules) (*engine.Code, error) {
 	setFirst(code)
 	setAnchored(code)
 	code.MinLength = shortest(tree.Root)
-	setInner(code, tree, &rules)
+	setInner(code, tree, &c.rules)
 	number(code, c.risky)
 	code.Prepare()
 	if code.DFA = forDFA(code); code.DFA {
-		deferred := &later{tree: tree, rules: rules}
+		deferred := &later{tree: tree, rules: c.rules}
 		code.Later = deferred
 		setPivot(code, deferred)
 	}
-	return c.code, nil
+	return code, nil
 }
 
 // topAlternation returns the alternation that n is, inside the groups around it, or nil.
@@ -111,9 +147,10 @@ func forDFA(code *engine.Code) bool {
 	for i := range code.Insts {
 		inst := &code.Insts[i]
 		switch inst.Op { //nolint:exhaustive // only these keep a program from the DFA
-		// An iteration that is to fail when it matches nothing depends on where it began, which no state holds.
+		// An iteration that is to fail when it matches nothing depends on where it began, and a count on the
+		// iterations before, which no state holds.
 		case engine.OpLook, engine.OpLookEnd, engine.OpNot, engine.OpNotEnd, engine.OpBack, engine.OpBackref,
-			engine.OpBackrefFold, engine.OpLoopMark, engine.OpLoopCheck:
+			engine.OpBackrefFold, engine.OpLoopMark, engine.OpLoopCheck, engine.OpCount, engine.OpLoop:
 			return false
 		case engine.OpAssert:
 			if inst.Assert == ast.AssertFoldedWordBoundary || inst.Assert == ast.AssertNotFoldedWordBoundary {
@@ -128,7 +165,7 @@ func forDFA(code *engine.Code) bool {
 func reverse(tree *ast.Tree, rules ast.Rules) *engine.Code {
 	code := &engine.Code{NumGroups: tree.NumGroups, CodeUnits: rules.CodeUnits, Canonicalize: rules.Canonicalize}
 	code.Terminators = -1
-	c := &compiler{code: code, rules: rules, backward: true}
+	c := &compiler{code: code, rules: rules, backward: true, countAbove: unrolled}
 	if err := c.node(tree.Root); err != nil {
 		return nil
 	}
@@ -159,6 +196,8 @@ func number(code *engine.Code, risky bool) {
 			code.Counted = code.Counted || inst.Out <= i || inst.Alt <= i
 			inst.Arg = code.Splits
 			code.Splits++
+		case engine.OpLoopNext:
+			code.Counted = true
 		case engine.OpBackref, engine.OpBackrefFold:
 			references = true
 		}

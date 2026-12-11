@@ -12,6 +12,9 @@ import (
 
 func (c *compiler) repeat(n *ast.Node) error {
 	sub := n.Subs[0]
+	if c.counts(n) {
+		return c.counted(n)
+	}
 	switch {
 	case n.Hi >= 0:
 		return c.bounded(sub, n.Lo, n.Hi, n.Lazy)
@@ -41,6 +44,15 @@ func (c *compiler) repeat(n *ast.Node) error {
 }
 
 func (c *compiler) repeatSize(n *ast.Node) int {
+	written, body := c.writtenSize(n)
+	if c.countable(n) && written > c.countAbove {
+		return body + engine.CountInsts + branchInsts
+	}
+	return written
+}
+
+// writtenSize returns the size of n written out, and the size of one iteration.
+func (c *compiler) writtenSize(n *ast.Node) (int, int) {
 	c.copied = c.copied || n.Lo > 1 || n.Hi > 1
 	body := c.size(n.Subs[0])
 	if first, end := groupSlots(n.Subs[0]); c.rules.ResetCaptures && first < end {
@@ -53,11 +65,11 @@ func (c *compiler) repeatSize(n *ast.Node) int {
 	required := times(n.Lo, body)
 	switch {
 	case n.Hi >= 0:
-		return required + times(n.Hi-n.Lo, body+guard+1)
+		return required + times(n.Hi-n.Lo, body+guard+1), body + guard
 	case !c.rules.RejectEmptyIterations && n.Lo > 0:
-		return required + 1
+		return required + 1, body + guard
 	default:
-		return required + body + guard + branchInsts
+		return required + body + guard + branchInsts, body + guard
 	}
 }
 
@@ -129,7 +141,8 @@ func (c *compiler) split() int {
 		c.emit(engine.Inst{Op: engine.OpLoopMark, Arg: reg})
 	}
 	// Avoids remembering failures of a branch read from right to left. An iteration there can come back to where it began.
-	if c.backward {
+	// In a counted loop, what follows a branch depends on the count.
+	if c.backward || c.counting > 0 {
 		return c.emit(engine.Inst{Op: engine.OpSplit, Arg2: engine.Unremembered})
 	}
 	return c.emit(engine.Inst{Op: engine.OpSplit})

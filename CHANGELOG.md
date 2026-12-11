@@ -11,6 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `Longest` makes the searches prefer the leftmost-longest match, like Go's regexp ([1a1a3be](https://github.com/tom96da/re7/commit/1a1a3be))
 
+### Changed
+
+- searches with ECMAScript patterns whose loops cannot match nothing can use the DFA ([40c2cb4](https://github.com/tom96da/re7/commit/40c2cb4))
+- give up at once on an alternative of the pattern that the text left is too short for ([f582872](https://github.com/tom96da/re7/commit/f582872))
+- hand runs of repetitions that share characters, as in `.*.*=.*`, to the DFA sooner ([411c7de](https://github.com/tom96da/re7/commit/411c7de))
+- find where a match starts by reading back from a literal after a part with no bound ([931f9e5](https://github.com/tom96da/re7/commit/931f9e5))
+
 ### Fixed
 
 - stop taking exponential time on nested loops that can match nothing, such as `((0*)*){40}$` ([b6d2129](https://github.com/tom96da/re7/commit/b6d2129))

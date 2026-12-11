@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.2] - 2026-12-11
+
 ### Added
 
 - `Longest` makes the searches prefer the leftmost-longest match, like Go's regexp ([1a1a3be](https://github.com/tom96da/re7/commit/1a1a3be))
@@ -35,5 +37,6 @@ The first release.
 - No exponential time on backtracking, except with back references.
 - The functions and methods of Go's regexp, so that code that uses regexp moves to re7 with few changes.
 
-[unreleased]: https://github.com/tom96da/re7/compare/v0.0.1...HEAD
+[Unreleased]: https://github.com/tom96da/re7/compare/v0.0.2...HEAD
+[0.0.2]: https://github.com/tom96da/re7/releases/tag/v0.0.2
 [0.0.1]: https://github.com/tom96da/re7/releases/tag/v0.0.1

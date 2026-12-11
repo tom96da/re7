@@ -81,8 +81,7 @@ func main() {
 ## Compared with regexp and regexp2
 
 The numbers come from [rebar](https://github.com/BurntSushi/rebar), run on one core of an Intel Core i7-14650HX
-on 2026-12-11, with Go 1.27.4 and regexp2 v2.14.0. Each engine is compared only on the benchmarks that all three
-pass.
+with re7 v0.0.2, Go 1.27.4 and regexp2 v2.14.0. Each engine is compared only on the benchmarks that all three pass.
 
 ### Speed
 

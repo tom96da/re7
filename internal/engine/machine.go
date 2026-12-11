@@ -225,6 +225,8 @@ func runBounded[M mode, T Unit](m *Machine, p *Code, s []T, start int) bool {
 //nolint:cyclop,funlen,gocognit // one switch over the opcodes keeps dispatch in one place
 func execute[M mode, B budgeting, T Unit](m *Machine, p *Code, s []T, start int) bool {
 	m.stack = m.stack[:0]
+	// The marks of a run that failed are failures, which stay.
+	m.memo.marked = m.memo.marked[:0]
 	pc, pos := 0, start
 	for {
 		// Avoids copying the instruction at each step.
@@ -284,6 +286,9 @@ func execute[M mode, B budgeting, T Unit](m *Machine, p *Code, s []T, start int)
 			ok = pos != m.regs[inst.Arg]
 			pc++
 		case OpMatch:
+			if m.memo.on && m.memo.once {
+				m.forget()
+			}
 			return true
 		case OpBackref, OpBackrefFold:
 			pos, ok = matchAgain[M](p, inst, m.caps, s, pos)

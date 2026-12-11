@@ -107,8 +107,11 @@ type Code struct {
 	// First is which of the units below 256 a match can start with, if Jumps is set.
 	First [4]uint64
 	// Jumps tells that a search can jump over the units that First leaves out.
-	Jumps      bool
-	Anchored   bool     // A match can start only at the beginning of the text.
+	Jumps    bool
+	Anchored bool // A match can start only at the beginning of the text.
+	// VisitOnce has a search that remembers failures take a branch only once at a position. That is the rule of Go's
+	// regexp, which the loop registers stand in for.
+	VisitOnce  bool
 	MinLength  int      // The fewest characters that a match has, each of which takes a unit at least.
 	Inners     []*Inner // One for each alternative of the pattern, or one for all of it.
 	Splits     int      // How many branches there are, each numbered in Arg.

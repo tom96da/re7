@@ -49,6 +49,7 @@ type compiler struct {
 func Compile(tree *ast.Tree, rules ast.Rules) (*engine.Code, error) {
 	code := &engine.Code{NumGroups: tree.NumGroups, CodeUnits: rules.CodeUnits, Canonicalize: rules.Canonicalize}
 	code.EmptyAfterMatch = rules.EmptyAfterMatch
+	code.VisitOnce = !rules.RejectEmptyIterations
 	setPrefix(code, tree, &rules)
 	setRequired(code, tree, &rules)
 	c := &compiler{code: code, rules: rules, terminators: -1}

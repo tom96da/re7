@@ -23,10 +23,12 @@ const (
 
 type memo struct {
 	bits   []uint64
-	stride int  // Positions of the text, one more than its length.
-	marks  int  // Where the instructions that remember a failure begin, one for each branch.
-	on     bool // Failures are being remembered.
-	ready  bool // The table holds the failures in the text being searched, which stay true for it.
+	stride int   // Positions of the text, one more than its length.
+	marks  int   // Where the instructions that remember a failure begin, one for each branch.
+	on     bool  // Failures are being remembered.
+	once   bool  // A branch is marked when it is taken, not when it fails.
+	marked []int // The marks made by the run, which a match does not leave behind.
+	ready  bool  // The table holds the failures in the text being searched, which stay true for it.
 }
 
 // Types, not values, to keep a branch on counting out of the code made for one.
@@ -85,6 +87,7 @@ func (m *Machine) remember(p *Code, units int) bool {
 	}
 	m.memo.stride = units + 1
 	m.memo.marks = len(p.Insts)
+	m.memo.once = p.VisitOnce
 	m.memo.on = true
 	m.budget = math.MaxInt
 	return true
@@ -108,6 +111,7 @@ func (p *Code) remembering() *Code {
 	copied := &Code{
 		Insts: insts, Sets: p.Sets, NumGroups: p.NumGroups, Names: p.Names, Canonicalize: p.Canonicalize,
 		NumRegs: p.NumRegs, CodeUnits: p.CodeUnits, EmptyAfterMatch: p.EmptyAfterMatch, Splits: p.Splits,
+		VisitOnce: p.VisitOnce,
 	}
 	p.memoized.CompareAndSwap(nil, copied)
 	return p.memoized.Load()
@@ -119,18 +123,36 @@ func (m *Machine) enter(inst *Inst, pos int) bool {
 	if inst.Arg2 == Unremembered {
 		return true
 	}
+	bit := inst.Arg*m.memo.stride + pos
+	if m.memo.once {
+		// A way back to the branch at the position, or a way that has failed from it, ends here.
+		if m.memo.bits[bit/wordBits]&(1<<(bit%wordBits)) != 0 {
+			return false
+		}
+		m.memo.bits[bit/wordBits] |= 1 << (bit % wordBits)
+		m.memo.marked = append(m.memo.marked, bit)
+		return true
+	}
 	// Avoids a state that the table cannot tell apart, as a loop register at the position decides what follows.
 	for i, r := range m.regs {
 		if r == pos && i != inst.Arg2-1 {
 			return true
 		}
 	}
-	bit := inst.Arg*m.memo.stride + pos
 	if m.memo.bits[bit/wordBits]&(1<<(bit%wordBits)) != 0 {
 		return false
 	}
 	m.stack = append(m.stack, frame{frameBranch, m.memo.marks + inst.Arg, pos})
 	return true
+}
+
+// forget clears the marks of a run that matched. A mark on the way that matched is no failure, and a search from
+// another position could take that way.
+func (m *Machine) forget() {
+	for _, bit := range m.memo.marked {
+		m.memo.bits[bit/wordBits] &^= 1 << (bit % wordBits)
+	}
+	m.memo.marked = m.memo.marked[:0]
 }
 
 func (m *Machine) unwind() {

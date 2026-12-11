@@ -101,6 +101,7 @@ type Code struct {
 	CodeUnits       bool
 	EmptyAfterMatch bool
 	Whole           bool   // The pattern is the prefix and nothing else.
+	Literal         bool   // As Whole, but the pattern may have groups.
 	Prefix          string // What every match starts with, as UTF-8.
 	Required        string // What every match contains, as UTF-8, if Prefix is empty.
 	// First is which of the units below 256 a match can start with, if Jumps is set.

@@ -17,6 +17,7 @@ import (
 func setPrefix(code *engine.Code, tree *ast.Tree, rules *ast.Rules) {
 	var prefix strings.Builder
 	whole := leading(tree.Root, &prefix, rules)
+	code.Literal = whole
 	if prefix.Len() == 0 {
 		return
 	}
@@ -37,16 +38,39 @@ func leading(n *ast.Node, prefix *strings.Builder, rules *ast.Rules) bool {
 		return true
 	case ast.KindConcat:
 		return !slices.ContainsFunc(n.Subs, func(sub *ast.Node) bool { return !leading(sub, prefix, rules) })
+	case ast.KindClass:
+		if len(n.Ranges) != 1 || n.Ranges[0].Lo != n.Ranges[0].Hi || n.Negate {
+			return false
+		}
+		one := ast.Node{Kind: ast.KindRune, Rune: n.Ranges[0].Lo, Fold: n.Fold}
+		return leading(&one, prefix, rules)
 	case ast.KindGroup:
 		return leading(n.Subs[0], prefix, rules)
 	case ast.KindRepeat:
-		if n.Lo >= 1 && n.Hi != 0 {
-			leading(n.Subs[0], prefix, rules)
-		}
+		return copies(n, prefix, rules)
 	case ast.KindAlt:
 		prefix.WriteString(common(n.Subs, rules))
 	}
 	return false
+}
+
+// copies writes the copies of the body that every match of n starts with, and reports whether they are all of n.
+func copies(n *ast.Node, prefix *strings.Builder, rules *ast.Rules) bool {
+	if n.Hi == 0 {
+		return true
+	}
+	if n.Lo < 1 {
+		return false
+	}
+	start := prefix.Len()
+	if !leading(n.Subs[0], prefix, rules) {
+		return false
+	}
+	body := prefix.String()[start:]
+	for range n.Lo - 1 {
+		prefix.WriteString(body)
+	}
+	return n.Lo == n.Hi
 }
 
 func common(alts []*ast.Node, rules *ast.Rules) string {

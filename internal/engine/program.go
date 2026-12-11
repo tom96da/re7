@@ -21,6 +21,9 @@ func Init(p *Program, code *Code) { p.code = code }
 // NumGroups does not count group 0.
 func NumGroups(p *Program) int { return p.code.NumGroups }
 
+// LiteralPrefix returns what every match starts with, as UTF-8, and whether that is all of the pattern.
+func LiteralPrefix(p *Program) (string, bool) { return p.code.Prefix, p.code.Literal }
+
 // Names returns the names by group number, which are not to be changed, or nil if no group is named.
 func Names(p *Program) []string {
 	if p.code.Names == nil {

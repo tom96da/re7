@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 
 	// For the engine's code compiled in this package to inline them.
 	_ "unicode/utf16"
@@ -46,6 +47,16 @@ func Compile[S Source](src S) (*Regexp, error) {
 
 // build is apart from Compile so that its body is not instantiated for each source type.
 func build(pattern Pattern) (*Regexp, error) {
+	prog, err := program(pattern)
+	if err != nil {
+		return nil, err
+	}
+	re := &Regexp{source: pattern}
+	engine.Init(&re.program, prog)
+	return re, nil
+}
+
+func program(pattern Pattern) (*engine.Code, error) {
 	spec, ok := parse.SpecOf(pattern)
 	if !ok {
 		return nil, fmt.Errorf("re7: zero Pattern: %w", ErrUnsupported)
@@ -61,12 +72,77 @@ func build(pattern Pattern) (*Regexp, error) {
 	if err != nil {
 		return nil, fmt.Errorf("re7: compile %q: %w", pattern, err)
 	}
-	re := &Regexp{source: pattern}
-	engine.Init(&re.program, prog)
-	return re, nil
+	return prog, nil
+}
+
+func MustCompile[S Source](src S) *Regexp {
+	re, err := Compile(src)
+	if err != nil {
+		msg := "re7: Compile(" + quote(fmt.Sprint(src)) + "): " + err.Error()
+		panic(msg) //nolint:forbidigo // the panic is what MustCompile is for
+	}
+	return re
+}
+
+// quote writes s in the form that Go's regexp uses in the message of MustCompile.
+func quote(s string) string {
+	if strconv.CanBackquote(s) {
+		return "`" + s + "`"
+	}
+	return strconv.Quote(s)
+}
+
+// Match compiles the pattern on each call.
+//
+//nolint:revive,nolintlint // revive reports this or the method Match of View, whose names are those of Go's regexp
+func Match[S Source](pattern S, b []byte) (bool, error) {
+	re, err := Compile(pattern)
+	if err != nil {
+		return false, err
+	}
+	return re.Match(b), nil
+}
+
+// MatchString compiles the pattern on each call.
+func MatchString[S Source](pattern S, s string) (bool, error) {
+	re, err := Compile(pattern)
+	if err != nil {
+		return false, err
+	}
+	return re.MatchString(s), nil
 }
 
 func (re *Regexp) String() string { return re.source.String() }
+
+// LiteralPrefix returns what every match starts with, and whether that is all of the pattern.
+func (re *Regexp) LiteralPrefix() (string, bool) {
+	return engine.LiteralPrefix(&re.program)
+}
+
+// MarshalText fails for a pattern of a dialect, as UnmarshalText reads the default syntax.
+//
+//nolint:revive // a value receiver would copy the pool of the program
+func (re *Regexp) MarshalText() ([]byte, error) { return re.AppendText(nil) }
+
+func (re *Regexp) AppendText(b []byte) ([]byte, error) {
+	if !standard.Is(re.source) {
+		return nil, fmt.Errorf("re7: marshal %q: %w", re.source, ErrDialect)
+	}
+	return append(b, re.source.String()...), nil
+}
+
+// UnmarshalText replaces re, which no search may be using.
+func (re *Regexp) UnmarshalText(text []byte) error {
+	pattern := standard.Pattern(string(text))
+	prog, err := program(pattern)
+	if err != nil {
+		return err
+	}
+	re.source = pattern
+	re.program = engine.Program{}
+	engine.Init(&re.program, prog)
+	return nil
+}
 
 // Pattern returns what re was compiled from.
 func (re *Regexp) Pattern() Pattern { return re.source }

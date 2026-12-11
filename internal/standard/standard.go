@@ -27,6 +27,12 @@ var lazySpec atomic.Pointer[parse.Spec]
 
 func Pattern(expr string) parse.Pattern { return parse.NewPattern(expr, spec(), 0, 0) }
 
+// Is reports whether p is in the default syntax.
+func Is(p parse.Pattern) bool {
+	known, _ := parse.SpecOf(p)
+	return known == spec()
+}
+
 func spec() *parse.Spec {
 	if known := lazySpec.Load(); known != nil {
 		return known

@@ -20,6 +20,7 @@ func (re *Regexp) Latin1() Latin1View { return Latin1View{re} }
 
 func (re *Regexp) UTF16() UTF16View { return UTF16View{re} }
 
+//nolint:revive,nolintlint // revive reports this or the function Match, whose names are those of Go's regexp
 func (v View[E, S]) Match(s []S) bool { return engine.Match(&v.re.program, engine.Units[E](s)) }
 
 func (v View[E, S]) Find(s []S) []S { return part(s, v.FindIndex(s)) }

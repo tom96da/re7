@@ -14,6 +14,8 @@ var (
 	ErrUnsupported = parse.ErrUnsupported
 	// ErrTooLarge reports a pattern that compiles to more instructions than re7 accepts.
 	ErrTooLarge = errors.New("re7: expression too large")
+	// ErrDialect reports a pattern of a dialect where only the default syntax has a text form.
+	ErrDialect = errors.New("re7: pattern of a dialect")
 )
 
 // SyntaxError describes an invalid pattern.

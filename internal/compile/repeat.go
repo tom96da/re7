@@ -47,7 +47,7 @@ func (c *compiler) repeatSize(n *ast.Node) int {
 		body++
 	}
 	guard := 0
-	if c.rules.RejectEmptyIterations {
+	if c.rules.RejectEmptyIterations && nullable(n.Subs[0]) {
 		guard = guardInsts
 	}
 	required := times(n.Lo, body)
@@ -82,13 +82,7 @@ func (c *compiler) bounded(sub *ast.Node, low, high int, lazy bool) error {
 	var splits []int
 	for range high - low {
 		splits = append(splits, c.split())
-		var err error
-		if c.rules.RejectEmptyIterations {
-			err = c.checked(sub)
-		} else {
-			err = c.iteration(sub)
-		}
-		if err != nil {
+		if err := c.guarded(sub); err != nil {
 			return err
 		}
 	}
@@ -101,13 +95,7 @@ func (c *compiler) bounded(sub *ast.Node, low, high int, lazy bool) error {
 func (c *compiler) star(sub *ast.Node, lazy bool) error {
 	loop := c.pc()
 	split := c.split()
-	var err error
-	if c.rules.RejectEmptyIterations {
-		err = c.checked(sub)
-	} else {
-		err = c.iteration(sub)
-	}
-	if err != nil {
+	if err := c.guarded(sub); err != nil {
 		return err
 	}
 	c.emit(engine.Inst{Op: engine.OpJmp, Out: loop})
@@ -166,6 +154,15 @@ func (c *compiler) iteration(sub *ast.Node) error {
 		c.emit(engine.Inst{Op: engine.OpResetCaps, Arg: first, Arg2: end})
 	}
 	return c.node(sub)
+}
+
+// guarded emits an iteration that fails when it matches the empty string, where the rules reject that.
+func (c *compiler) guarded(sub *ast.Node) error {
+	// Avoids the registers for a body that cannot match the empty string, as they keep a program from running as a DFA.
+	if c.rules.RejectEmptyIterations && nullable(sub) {
+		return c.checked(sub)
+	}
+	return c.iteration(sub)
 }
 
 // checked emits an iteration that fails when it matches the empty string.

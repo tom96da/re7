@@ -148,6 +148,7 @@ func setAnchored(code *engine.Code) {
 // number numbers the branches, and finds out whether backtracks are counted and whether failures can be remembered.
 func number(code *engine.Code, risky bool) {
 	code.Memoizable = true
+	references := false
 	// A program with a loop, or with a repetition that can go many ways, can take long to fail.
 	code.Counted = risky
 	for i := range code.Insts {
@@ -163,8 +164,12 @@ func number(code *engine.Code, risky bool) {
 				inst.Arg2 = code.Insts[i-1].Arg + 1
 			}
 		case engine.OpBackref, engine.OpBackrefFold:
-			code.Memoizable = false
+			references = true
 		}
+	}
+	if references {
+		code.Keyed = engine.Keyable(code)
+		code.Memoizable = code.Keyed
 	}
 }
 

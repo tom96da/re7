@@ -11,7 +11,7 @@ import (
 
 // A search that backtracks past its allowance starts again on a copy of the program. The branches of the copy skip
 // the positions where they have failed. Some branches are left out, as a lookbehind reads leftward and a loop
-// register can decide a result. A pattern with a back reference has no copy.
+// register can decide a result. A pattern with a back reference keys a failure also by what its groups hold.
 
 const (
 	// Avoids the table for a pattern that is fast, which stays below this many backtracks.
@@ -29,6 +29,7 @@ type memo struct {
 	once   bool  // A branch is marked when it is taken, not when it fails.
 	marked []int // The marks made by the run, which a match does not leave behind.
 	ready  bool  // The table holds the failures in the text being searched, which stay true for it.
+	keyed  keyed // The failures of a program with back references.
 }
 
 // Types, not values, to keep a branch on counting out of the code made for one.
@@ -71,12 +72,18 @@ func (m *Machine) spent() bool {
 
 func (m *Machine) remember(p *Code, units int) bool {
 	words := (p.Splits*(units+1) + wordBits - 1) / wordBits
-	if !p.Memoizable || words > maxMemoBits/wordBits {
+	if !p.Memoizable || !p.Keyed && words > maxMemoBits/wordBits || p.Keyed && units > math.MaxInt32 {
 		m.budget = math.MaxInt
 		return false
 	}
 	// Avoids clearing a table that already holds failures in the text, which a capture may use again and again.
-	if !m.memo.ready {
+	if p.Keyed {
+		if !m.memo.ready {
+			m.memo.keyed.reset()
+			m.memo.keyed.marks = len(p.Insts)
+			m.memo.ready = true
+		}
+	} else if !m.memo.ready {
 		if cap(m.memo.bits) < words {
 			m.memo.bits = make([]uint64, words)
 		}
@@ -98,20 +105,25 @@ func (p *Code) remembering() *Code {
 	if known := p.memoized.Load(); known != nil {
 		return known
 	}
-	insts := slices.Clone(p.Insts)
-	for i := range insts {
-		if insts[i].Op == OpSplit {
-			insts[i].Op = OpSplitMemo
+	var insts []Inst
+	if p.Keyed {
+		insts = p.keyedInsts()
+	} else {
+		insts = slices.Clone(p.Insts)
+		for i := range insts {
+			if insts[i].Op == OpSplit {
+				insts[i].Op = OpSplitMemo
+			}
 		}
-	}
-	for ordinal := range p.Splits {
-		insts = append(insts, Inst{Op: OpMark, Arg: ordinal})
+		for ordinal := range p.Splits {
+			insts = append(insts, Inst{Op: OpMark, Arg: ordinal})
+		}
 	}
 	// Avoids copying the pointers that make the program safe for concurrent use.
 	copied := &Code{
 		Insts: insts, Sets: p.Sets, NumGroups: p.NumGroups, Names: p.Names, Canonicalize: p.Canonicalize,
 		NumRegs: p.NumRegs, CodeUnits: p.CodeUnits, EmptyAfterMatch: p.EmptyAfterMatch, Splits: p.Splits,
-		VisitOnce: p.VisitOnce,
+		VisitOnce: p.VisitOnce, Keyed: p.Keyed,
 	}
 	p.memoized.CompareAndSwap(nil, copied)
 	return p.memoized.Load()

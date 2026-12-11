@@ -302,6 +302,14 @@ func execute[M mode, B budgeting, T Unit](m *Machine, p *Code, s []T, start int)
 				m.stack = append(m.stack, frame{frameBranch, inst.Alt, pos})
 				pc = inst.Out
 			}
+		case OpSplitKeyed:
+			if ok = m.enterKeyed(p, inst, pos); ok {
+				m.stack = append(m.stack, frame{frameBranch, inst.Alt, pos})
+				pc = inst.Out
+			}
+		case OpMarkKeyed:
+			m.memo.keyed.add(p, inst, pos, m.caps)
+			ok = false
 		case OpJmp:
 			pc = inst.Out
 		case OpSave:

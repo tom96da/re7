@@ -48,6 +48,8 @@ const (
 	OpNotEnd                // Fail, as the body of register Arg matched.
 	OpBack                  // Match the next instruction against what ends at the position, and skip it.
 	OpNeed                  // Fail unless at least Arg code units follow the position.
+	OpSplitKeyed            // As OpSplitMemo, for a failure that is remembered with what the groups hold.
+	OpMarkKeyed             // As OpMark, keyed by the capture slots in Arg of the instructions from Out up to Alt.
 )
 
 // Inst is one instruction. Instructions that do not jump continue at the next one.
@@ -122,7 +124,8 @@ type Code struct {
 	// flags that follow, which keeps the struct in its allocation size.
 	Terminators int32
 	Counted     bool  // The backtracks are counted, as the program can run for long.
-	Memoizable  bool  // False when a back reference reads the captures.
+	Memoizable  bool  // False when a back reference reads captures that the table cannot key a failure by.
+	Keyed       bool  // A failure is remembered with the capture slots that back references read.
 	DFA         bool  // The program can be run as a DFA.
 	Later       Later // Nil if the program cannot be run as a DFA.
 	encoded     atomic.Pointer[encodings]

@@ -55,26 +55,37 @@ type dstate struct {
 	threads   []int // Instructions to go on from, highest priority first.
 	kind      uint8
 	searching bool  // A match can still start at a later position.
+	tried     bool  // The needles have been looked for, and accel is nil if there are none.
 	next      []int // The state that each class leads to, shifted by stepBits, with the flags of the step.
+	accel     *accel
 }
 
 type dfa struct {
-	code      *Code
-	backward  bool
-	consumers []int // The instructions that take a character, in the order of the classes' bits.
-	byte      [256]int
-	classes   []classInfo
-	bySig     map[string]int
-	pages     []*[pageSize]int // By character divided by pageSize, made on first use.
-	scanned   int              // Characters read since the states were last dropped.
-	states    []dstate
-	index     map[string]int
-	seen      []uint // Generation stamps of the instructions visited by a closure.
-	stamp     uint
-	buffer    []int
-	key       []byte
-	resets    int
+	code       *Code
+	backward   bool
+	consumers  []int // The instructions that take a character, in the order of the classes' bits.
+	byte       [256]int
+	classes    []classInfo
+	bySig      map[string]int
+	pages      []*[pageSize]int // By character divided by pageSize, made on first use.
+	scanned    int              // Characters read since the states were last dropped.
+	states     []dstate
+	index      map[string]int
+	seen       []uint // Generation stamps of the instructions visited by a closure.
+	stamp      uint
+	buffer     []int
+	key        []byte
+	resets     int
+	kinds      uint8            // The kinds that the assertions of the program tell apart.
+	starts     [startKeys]int32 // The first states by their kind and whether they search, plus one, or 0.
+	parted     int8             // Whether the spans are made, 1, or cannot be, -1.
+	high       []span           // The classes of the characters beyond the byte table, in order.
+	scratch    []int
+	leavingBuf []bool
 }
+
+// startKeys is how many first states can be told by kind and by whether they search.
+const startKeys = 2 << 3
 
 type classInfo struct {
 	example rune
@@ -82,7 +93,20 @@ type classInfo struct {
 }
 
 func newDFA(code *Code, backward bool) *dfa {
-	made := &dfa{code: code, backward: backward, bySig: map[string]int{}}
+	made := &dfa{code: code, backward: backward, bySig: map[string]int{}, kinds: kindEdge}
+	// Keeps a state from being split by kinds of characters that no assertion asks about, which also lets it lead
+	// back to itself.
+	for i := range code.Insts {
+		if code.Insts[i].Op != OpAssert {
+			continue
+		}
+		switch code.Insts[i].Assert { //nolint:exhaustive // the others look at the edges only
+		case ast.AssertWordBoundary, ast.AssertNotWordBoundary:
+			made.kinds |= kindWord
+		case ast.AssertBeginLine, ast.AssertEndLine:
+			made.kinds |= kindTerminator
+		}
+	}
 	for pc := range code.Insts {
 		if made.consumer(pc) {
 			made.consumers = append(made.consumers, pc)
@@ -102,6 +126,7 @@ func (d *dfa) reset() {
 	d.index = map[string]int{}
 	d.seen = make([]uint, len(d.code.Insts))
 	d.stamp = 0
+	d.starts = [startKeys]int32{}
 }
 
 // consumer reports whether pc takes a character in the direction of the DFA.
@@ -180,7 +205,22 @@ func (d *dfa) kindOf(r rune) uint8 {
 	if t := d.code.Terminators; t >= 0 && d.code.Sets[t].Contains(r) {
 		kind |= kindTerminator
 	}
-	return kind
+	return kind & d.kinds
+}
+
+// start returns the first state of a search.
+func (d *dfa) start(kind uint8, searching bool) int {
+	key := int(kind) << 1
+	if searching {
+		key++
+	}
+	// Avoids making the key of the state and looking it up for each search, which a short text feels.
+	if id := d.starts[key]; id > 0 {
+		return int(id) - 1
+	}
+	id := d.state([]int{0}, kind, searching)
+	d.starts[key] = int32(id) + 1 //nolint:gosec // the states are bounded by maxStates
+	return id
 }
 
 // state returns the state of the threads, which is made if it is new.
@@ -255,6 +295,10 @@ func (d *dfa) step(id, class int) (int, int) {
 		flags |= stepDead
 	}
 	current.next[class] = next<<stepBits | flags
+	// Avoids looking for needles while the states are many, as they then serve few characters each.
+	if next == id && flags&stepDead == 0 && !current.tried && len(d.states) <= fewStates {
+		d.accelerate(id)
+	}
 	return next, flags
 }
 
@@ -353,7 +397,7 @@ func matchEnd[M mode, T Unit](machine *dfa, s []T, from int, searching bool) (in
 		kind = machine.classes[machine.classOf(r)].kind
 	}
 	machine.resets = 0
-	id := machine.state([]int{0}, kind, searching)
+	id := machine.start(kind, searching)
 	end, steps := -1, 0
 	for pos := from; ; {
 		r, w := next[M](s, pos)
@@ -374,7 +418,7 @@ func matchEnd[M mode, T Unit](machine *dfa, s []T, from int, searching bool) (in
 		if len(machine.states) > fewStates && !machine.bounded(&id, &steps) {
 			return 0, 0, false
 		}
-		pos += w
+		pos, id, end, steps = ahead[M](machine, s, pos+w, id, end, steps)
 	}
 }
 
@@ -406,7 +450,7 @@ func matchStart[M mode, T Unit](machine *dfa, s []T, from, end int) (int, int, b
 		kind = machine.classes[machine.classOf(r)].kind
 	}
 	machine.resets = 0
-	id := machine.state([]int{0}, kind, false)
+	id := machine.start(kind, false)
 	start, steps := -1, 0
 	for pos := end; ; {
 		class, w := endClass, 0
@@ -428,7 +472,7 @@ func matchStart[M mode, T Unit](machine *dfa, s []T, from, end int) (int, int, b
 		if len(machine.states) > fewStates && !machine.bounded(&id, &steps) {
 			return 0, 0, false
 		}
-		pos -= w
+		pos, id, start, steps = back[M](machine, s, from, pos-w, id, start, steps)
 	}
 }
 

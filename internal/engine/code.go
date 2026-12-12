@@ -142,10 +142,10 @@ type Code struct {
 	Keyed       bool  // A failure is remembered with the capture slots that back references read.
 	DFA         bool  // The program can be run as a DFA.
 	Later       Later // Nil if the program cannot be run as a DFA.
-	encoded     atomic.Pointer[encodings]
-	requiredIn  atomic.Pointer[encodings]
-	memoized    atomic.Pointer[Code] // The same with OpSplitMemo, made when a search first remembers failures.
-	backward    atomic.Pointer[Code]
+	// The prefix or, where there is none, the required text, in each encoding.
+	encoded  atomic.Pointer[encodings]
+	memoized atomic.Pointer[Code] // The same with OpSplitMemo, made when a search first remembers failures.
+	backward atomic.Pointer[Code]
 }
 
 // Later finds out from the pattern what a search needs only once it needs it, as finding out at each compile would

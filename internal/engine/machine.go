@@ -179,7 +179,7 @@ const (
 const shortText = 256
 
 func has[T Unit](p *Code, s []T, from int) bool {
-	at, _ := indexOf(p.Required, &p.requiredIn, s, from)
+	at, _ := indexOf(p.Required, &p.encoded, s, from)
 	return at >= 0
 }
 

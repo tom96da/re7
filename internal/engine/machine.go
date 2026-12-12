@@ -103,27 +103,30 @@ func search[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
 		return searchLongest[M](p, m, s, from)
 	}
 	m.reset()
-	// Avoids a try at each position of a match that can start only at the first.
-	if p.Anchored {
+	switch p.Find {
+	case FindAnchored:
+		// Avoids a try at each position of a match that can start only at the first.
 		return searchAnchored[M](p, m, s, from)
-	}
-	// Avoids a try at each position by looking for a literal that comes after where a match starts.
-	if len(p.Inners) > 0 {
+	case FindInner:
+		// Avoids a try at each position by looking for a literal that comes after where a match starts.
 		return searchInner[M](p, m, s, from)
-	}
-	// Avoids a try at each position by looking for a literal and reading back from it to where a match starts.
-	if p.DFA && p.Plan.Pivot {
+	case FindPivot:
+		// Avoids a try at each position by looking for a literal and reading back from it to where a match starts.
 		if found, ok := searchPivot[M](p, m, s, from); ok {
 			return found
 		}
+	case FindPrefix:
+		// Avoids a check at each position.
+		return searchPrefixed[M](p, m, s, from)
+	case FindScan:
 	}
+	return searchScan[M](p, m, s, from)
+}
+
+func searchScan[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
 	// Avoids a try at each position when what every match contains is not there.
 	if p.Required != "" && !has(p, s, from) {
 		return false
-	}
-	// Avoids a check at each position.
-	if p.Prefix != "" {
-		return searchPrefixed[M](p, m, s, from)
 	}
 	if p.Jumps {
 		return searchFirst[M](p, m, s, from)

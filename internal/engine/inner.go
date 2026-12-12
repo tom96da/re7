@@ -16,7 +16,7 @@ func searchInner[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
 	// look through the text again for the literals that are rare.
 	if !look.ready {
 		look.ready = true
-		for i := range p.Inners {
+		for i := range p.Plan.Inners {
 			look.found[i] = unsearched
 		}
 	}
@@ -46,7 +46,8 @@ type lookout struct {
 // nearest returns the starts that the literal whose matches can start first allows, and false if no literal is left.
 func nearest[M mode, T Unit](look *lookout, p *Code, s []T, pos int) (int, int, bool) {
 	first, last, ok := 0, 0, false
-	for i, inner := range p.Inners {
+	for i := range p.Plan.Inners {
+		inner := &p.Plan.Inners[i]
 		// Avoids looking again for a literal that is found beyond where the search is.
 		if look.found[i] == unsearched || look.found[i] >= 0 && look.found[i] < pos+inner.Min {
 			look.found[i] = locate(inner, s, pos)

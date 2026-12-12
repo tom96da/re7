@@ -8,13 +8,6 @@ import (
 	"github.com/tom96da/re7/internal/engine"
 )
 
-// setPivot lets a search look for a literal that every match has after a part with no bound, where the search has no
-// other literal to look for.
-func setPivot(code *engine.Code) {
-	// A pattern without a part with no bound is found to have no literal when the literal is looked for.
-	code.Plan.Pivot = !code.Anchored && code.Prefix == "" && len(code.Inners) == 0
-}
-
 // later finds out what a search of a program that can be run as a DFA needs, from the pattern, once it needs it.
 type later struct {
 	engine.Plan

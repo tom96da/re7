@@ -129,10 +129,10 @@ type Code struct {
 	// VisitOnce has a search that remembers failures take a branch only once at a position. That is the rule of Go's
 	// regexp, which the loop registers stand in for.
 	VisitOnce bool
+	Find      Find
 	crowding  atomic.Uint32 // Whether the program is crowded, or unasked.
 	MinLength int           // The fewest characters that a match has, each of which takes a unit at least.
-	Inners    []*Inner      // One for each alternative of the pattern, or one for all of it.
-	Plan      *Plan         // Nil if the program cannot be run as a DFA.
+	Plan      *Plan         // Nil if the program cannot be run as a DFA and has no Inners.
 	Splits    int           // How many branches there are, each numbered in Arg.
 	// Terminators is the index in Sets of the line terminators, or -1. It is narrow so that it shares a word with the
 	// flags that follow, which keeps the struct in its allocation size.

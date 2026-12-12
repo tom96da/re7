@@ -115,15 +115,10 @@ func (c *compiler) compile(tree *ast.Tree, size int) (*engine.Code, error) {
 	setFirst(code)
 	setAnchored(code)
 	code.MinLength = shortest(tree.Root)
-	setInner(code, tree, &c.rules)
+	inners := setInner(code, tree, &c.rules)
 	number(code, c.risky)
 	code.Prepare()
-	if code.DFA = forDFA(code); code.DFA {
-		deferred := &later{tree: tree, rules: c.rules}
-		deferred.Later = deferred
-		code.Plan = &deferred.Plan
-		setPivot(code)
-	}
+	plan(code, tree, c.rules, inners)
 	return code, nil
 }
 

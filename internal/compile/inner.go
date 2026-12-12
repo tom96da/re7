@@ -14,26 +14,24 @@ import (
 
 // setInner finds a literal that a search can look for ahead of where a match starts, or one for each alternative
 // of a pattern that is an alternation.
-func setInner(code *engine.Code, tree *ast.Tree, rules *ast.Rules) {
+func setInner(code *engine.Code, tree *ast.Tree, rules *ast.Rules) []engine.Inner {
 	if code.Prefix != "" || code.Anchored {
-		return
+		return nil
 	}
 	alternatives := []*ast.Node{tree.Root}
 	if top := outermost(tree.Root); top.Kind == ast.KindAlt {
 		alternatives = top.Subs
 	}
 	if len(alternatives) > engine.MaxInners {
-		return
+		return nil
 	}
-	inners := make([]*engine.Inner, 0, len(alternatives))
-	for _, alternative := range alternatives {
-		found := innerOf(code, alternative, rules)
-		if found == nil {
-			return
+	inners := make([]engine.Inner, len(alternatives))
+	for i, alternative := range alternatives {
+		if !innerOf(code, alternative, rules, &inners[i]) {
+			return nil
 		}
-		inners = append(inners, found)
 	}
-	code.Inners = inners
+	return inners
 }
 
 // outermost returns what a pattern is inside the groups that wrap all of it.
@@ -44,8 +42,8 @@ func outermost(n *ast.Node) *ast.Node {
 	return n
 }
 
-// innerOf returns the rarest long literal that every match of n has, or nil.
-func innerOf(code *engine.Code, n *ast.Node, rules *ast.Rules) *engine.Inner {
+// innerOf puts the rarest long literal that every match of n has in found, and reports whether there is one.
+func innerOf(code *engine.Code, n *ast.Node, rules *ast.Rules, found *engine.Inner) bool {
 	var walk inner
 	walk.collect(n, rules)
 	walk.flush()
@@ -57,10 +55,10 @@ func innerOf(code *engine.Code, n *ast.Node, rules *ast.Rules) *engine.Inner {
 		}
 	}
 	if best < 0 {
-		return nil
+		return false
 	}
 	c := walk.found[best]
-	found := &engine.Inner{Literal: c.literal, Min: c.min, Max: c.max, Run: engine.AnyRun, Before: c.before}
+	found.Literal, found.Min, found.Max, found.Run, found.Before = c.literal, c.min, c.max, engine.AnyRun, c.before
 	if c.max < 0 && c.loop.Kind != ast.KindAny {
 		set := engine.Set{Ranges: c.loop.Ranges, Negate: c.loop.Negate, Fold: c.loop.Fold}
 		if c.loop.Kind == ast.KindRune {
@@ -69,7 +67,7 @@ func innerOf(code *engine.Code, n *ast.Node, rules *ast.Rules) *engine.Inner {
 		code.Sets = append(code.Sets, set)
 		found.Run = len(code.Sets) - 1
 	}
-	return found
+	return true
 }
 
 // A candidate is a run of characters that every match has, and what comes before it.

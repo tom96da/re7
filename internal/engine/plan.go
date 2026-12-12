@@ -25,3 +25,43 @@ type Plan struct {
 	backward atomic.Pointer[Code]
 	found    atomic.Pointer[finder]
 }
+
+// reversed returns the program read from right to left once made, or nil if it cannot be.
+func (p *Code) reversed() *Code {
+	if known := p.Plan.backward.Load(); known != nil {
+		return known
+	}
+	made := p.Plan.Later.Reverse()
+	if made == nil {
+		return nil
+	}
+	p.Plan.backward.CompareAndSwap(nil, made)
+	return p.Plan.backward.Load()
+}
+
+// dfaAfter is how many starts a search tries before it gives the rest to the DFAs.
+const dfaAfter = 8
+
+// What crowding holds.
+const (
+	unasked uint32 = iota
+	crowded
+	spacious
+)
+
+// isCrowded asks once whether p is crowded.
+func (p *Code) isCrowded() bool {
+	switch p.crowding.Load() {
+	case crowded:
+		return true
+	case spacious:
+		return false
+	}
+	found := p.DFA && p.Plan.Later.Crowded()
+	state := spacious
+	if found {
+		state = crowded
+	}
+	p.crowding.Store(state)
+	return found
+}

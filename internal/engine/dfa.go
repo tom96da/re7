@@ -82,6 +82,9 @@ type dfa struct {
 	high       []span           // The classes of the characters beyond the byte table, in order.
 	scratch    []int
 	leavingBuf []bool
+	shorts     int // How many skips in a row were short.
+	holdLen    int // How many units the next hold lasts.
+	hold       int // The position from which a seek is made again, past which a seek is not, when reading backward.
 }
 
 // startKeys is how many first states can be told by kind and by whether they search.
@@ -397,6 +400,7 @@ func matchEnd[M mode, T Unit](machine *dfa, s []T, from int, searching bool) (in
 		kind = machine.classes[machine.classOf(r)].kind
 	}
 	machine.resets = 0
+	machine.shorts, machine.hold, machine.holdLen = 0, 0, holdUnits
 	id := machine.start(kind, searching)
 	end, steps := -1, 0
 	for pos := from; ; {
@@ -418,7 +422,10 @@ func matchEnd[M mode, T Unit](machine *dfa, s []T, from int, searching bool) (in
 		if len(machine.states) > fewStates && !machine.bounded(&id, &steps) {
 			return 0, 0, false
 		}
-		pos, id, end, steps = ahead[M](machine, s, pos+w, id, end, steps)
+		// Avoids skipping in text where the skips are short, as taking the steps is cheaper there.
+		if pos += w; pos >= machine.hold {
+			pos, id, end, steps = skipAhead[M](machine, s, pos, id, end, steps)
+		}
 	}
 }
 
@@ -450,6 +457,7 @@ func matchStart[M mode, T Unit](machine *dfa, s []T, from, end int) (int, int, b
 		kind = machine.classes[machine.classOf(r)].kind
 	}
 	machine.resets = 0
+	machine.shorts, machine.hold, machine.holdLen = 0, len(s), holdUnits
 	id := machine.start(kind, false)
 	start, steps := -1, 0
 	for pos := end; ; {
@@ -472,7 +480,10 @@ func matchStart[M mode, T Unit](machine *dfa, s []T, from, end int) (int, int, b
 		if len(machine.states) > fewStates && !machine.bounded(&id, &steps) {
 			return 0, 0, false
 		}
-		pos, id, start, steps = back[M](machine, s, from, pos-w, id, start, steps)
+		// Avoids skipping in text where the skips are short, as taking the steps is cheaper there.
+		if pos -= w; pos <= machine.hold {
+			pos, id, start, steps = skipBack[M](machine, s, from, pos, id, start, steps)
+		}
 	}
 }
 
@@ -600,44 +611,4 @@ func ask[M mode, T Unit](p *Code, m *Machine, s []T, start int) (bool, bool) {
 		return false, true
 	}
 	return capture[M](p, m, s, at, end), true
-}
-
-// reversed returns the program read from right to left once made, or nil if it cannot be.
-func (p *Code) reversed() *Code {
-	if known := p.Plan.backward.Load(); known != nil {
-		return known
-	}
-	made := p.Plan.Later.Reverse()
-	if made == nil {
-		return nil
-	}
-	p.Plan.backward.CompareAndSwap(nil, made)
-	return p.Plan.backward.Load()
-}
-
-// dfaAfter is how many starts a search tries before it gives the rest to the DFAs.
-const dfaAfter = 8
-
-// What crowding holds.
-const (
-	unasked uint32 = iota
-	crowded
-	spacious
-)
-
-// isCrowded asks once whether p is crowded.
-func (p *Code) isCrowded() bool {
-	switch p.crowding.Load() {
-	case crowded:
-		return true
-	case spacious:
-		return false
-	}
-	found := p.DFA && p.Plan.Later.Crowded()
-	state := spacious
-	if found {
-		state = crowded
-	}
-	p.crowding.Store(state)
-	return found
 }

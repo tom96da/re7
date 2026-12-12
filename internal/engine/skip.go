@@ -120,7 +120,7 @@ func searchFirst[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
 		}
 		// Avoids trying candidates that come so close that reading each character is cheaper, and gives the DFAs
 		// one chance.
-		if dfa && tries%dfaAfter == 0 && tries > 0 && pos-from < tries*denseGap {
+		if dfa && dense(from, pos, tries) {
 			dfa = false
 			if found, ok := searchDFA[M](p, m, s, pos); ok {
 				return found
@@ -132,6 +132,12 @@ func searchFirst[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
 		_, w := next[M](s, pos)
 		pos += w
 	}
+}
+
+// dense tells whether the candidates found since from are so close, in units, that the DFAs should read the rest. It
+// is true at most once in dfaAfter candidates.
+func dense(from, pos, tries int) bool {
+	return tries > 0 && tries%dfaAfter == 0 && pos-from < tries*denseGap
 }
 
 // denseGap is the mean distance between candidates, in units, below which a search gives the rest to the DFAs.

@@ -25,6 +25,7 @@ type Plan struct {
 
 	backward atomic.Pointer[Code]
 	found    atomic.Pointer[finder]
+	onePass  atomic.Pointer[onePass]
 }
 
 // reversed returns the program read from right to left once made, or nil if it cannot be.

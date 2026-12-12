@@ -564,6 +564,10 @@ func capture[M mode, T Unit](p *Code, m *Machine, s []T, start, end int) bool {
 		m.caps[0], m.caps[1] = start, end
 		return true
 	}
+	// Avoids the table and the stack of a run where the next character tells the way at each branch.
+	if one := p.passes(); one.places != nil && capturePass[M](p, one, m, s, start, end) {
+		return true
+	}
 	// The groups come from a run at the start, which remembers failures so that it takes time in proportion to the text.
 	if m.memo.on {
 		return execute[M, uncounted](m, p.remembering(), s, start)

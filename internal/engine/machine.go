@@ -193,6 +193,15 @@ func has[T Unit](p *Code, s []T, from int) bool {
 
 // run tries to match at start. A failed run leaves m.caps as it found them.
 func run[M mode, T Unit](m *Machine, p *Code, s []T, start int) bool {
+	// Avoids the stack of a run where the next character tells the way at each branch. A program without groups is left
+	// to the stack, which runs it faster.
+	if p.NumGroups > 0 && p.DFA && m.target == anyEnd {
+		if one := p.passes(); one.places != nil {
+			if matched, ok := passAt[M](p, one, m, s, start); ok {
+				return matched
+			}
+		}
+	}
 	// Avoids counting backtracks for a program that cannot take long to fail.
 	if !p.Counted {
 		return execute[M, uncounted](m, p, s, start)

@@ -105,6 +105,17 @@ func ParseFlags(flags string) (Flag, error) {
 	return set, nil
 }
 
+// letters writes the flags as ECMAScript does.
+func letters(set Flag) string {
+	var out []rune
+	for _, f := range flagLetters() {
+		if set.has(f.flag) {
+			out = append(out, f.letter)
+		}
+	}
+	return string(out)
+}
+
 func flagOf(c rune) (Flag, bool) {
 	for _, f := range flagLetters() {
 		if f.letter == c {

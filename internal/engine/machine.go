@@ -112,7 +112,7 @@ func search[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
 		return searchInner[M](p, m, s, from)
 	}
 	// Avoids a try at each position by looking for a literal and reading back from it to where a match starts.
-	if p.Pivot != nil {
+	if p.DFA && p.Plan.Pivot {
 		if found, ok := searchPivot[M](p, m, s, from); ok {
 			return found
 		}

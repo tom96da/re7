@@ -132,20 +132,18 @@ type Code struct {
 	crowding  atomic.Uint32 // Whether the program is crowded, or unasked.
 	MinLength int           // The fewest characters that a match has, each of which takes a unit at least.
 	Inners    []*Inner      // One for each alternative of the pattern, or one for all of it.
-	Pivot     *Pivot        // Nil if there is a Prefix, Inners, or no DFA.
+	Plan      *Plan         // Nil if the program cannot be run as a DFA.
 	Splits    int           // How many branches there are, each numbered in Arg.
 	// Terminators is the index in Sets of the line terminators, or -1. It is narrow so that it shares a word with the
 	// flags that follow, which keeps the struct in its allocation size.
 	Terminators int32
-	Counted     bool  // The backtracks are counted, as the program can run for long.
-	Memoizable  bool  // False when a back reference reads captures that the table cannot key a failure by.
-	Keyed       bool  // A failure is remembered with the capture slots that back references read.
-	DFA         bool  // The program can be run as a DFA.
-	Later       Later // Nil if the program cannot be run as a DFA.
+	Counted     bool // The backtracks are counted, as the program can run for long.
+	Memoizable  bool // False when a back reference reads captures that the table cannot key a failure by.
+	Keyed       bool // A failure is remembered with the capture slots that back references read.
+	DFA         bool // The program can be run as a DFA.
 	// The prefix or, where there is none, the required text, in each encoding.
 	encoded  atomic.Pointer[encodings]
 	memoized atomic.Pointer[Code] // The same with OpSplitMemo, made when a search first remembers failures.
-	backward atomic.Pointer[Code]
 }
 
 // Later finds out from the pattern what a search needs only once it needs it, as finding out at each compile would

@@ -120,8 +120,9 @@ func (c *compiler) compile(tree *ast.Tree, size int) (*engine.Code, error) {
 	code.Prepare()
 	if code.DFA = forDFA(code); code.DFA {
 		deferred := &later{tree: tree, rules: c.rules}
-		code.Later = deferred
-		setPivot(code, deferred)
+		deferred.Later = deferred
+		code.Plan = &deferred.Plan
+		setPivot(code)
 	}
 	return code, nil
 }

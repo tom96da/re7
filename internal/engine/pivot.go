@@ -8,12 +8,14 @@ import (
 	"unicode/utf8"
 )
 
-// Pivot is a literal that every match has after a part with no bound.
-type Pivot struct {
+// finder is what the first search of a program with a Pivot makes from the pattern.
+type finder struct {
+	before
+
 	encoded atomic.Pointer[encodings]
-	made    atomic.Pointer[before]
 }
 
+// before is the literal that every match has after a part with no bound, with the part.
 type before struct {
 	literal string
 	code    *Code
@@ -30,13 +32,13 @@ func (b *before) takes(c rune) bool {
 	return c >= utf8.RuneSelf || b.taken[c/wordBits]&(1<<(c%wordBits)) != 0
 }
 
-// before returns the literal and the part before it, which are found once.
-func (v *Pivot) before(later Later) *before {
-	if known := v.made.Load(); known != nil {
+// finder returns the literal and the part before it, which are found once.
+func (p *Plan) finder() *finder {
+	if known := p.found.Load(); known != nil {
 		return known
 	}
-	made := &before{}
-	made.literal, made.code = later.Pivot()
+	made := &finder{}
+	made.literal, made.code = p.Later.Pivot()
 	if made.code != nil {
 		first, _ := utf8.DecodeRuneInString(made.literal)
 		made.disjoint = !made.code.takesAnywhere(first)
@@ -46,8 +48,8 @@ func (v *Pivot) before(later Later) *before {
 			}
 		}
 	}
-	v.made.CompareAndSwap(nil, made)
-	return v.made.Load()
+	p.found.CompareAndSwap(nil, made)
+	return p.found.Load()
 }
 
 // takesAnywhere reports whether an instruction of a program compiled from right to left takes r.
@@ -62,7 +64,7 @@ func (p *Code) takesAnywhere(r rune) bool {
 
 // searchPivot reports false in its second result where the search is to go on without the literal.
 func searchPivot[M mode, T Unit](p *Code, m *Machine, s []T, from int) (bool, bool) {
-	part := p.Pivot.before(p.Later)
+	part := p.Plan.finder()
 	if part.code == nil || m.oracle.failed || !m.made(p) {
 		return false, false
 	}
@@ -71,11 +73,11 @@ func searchPivot[M mode, T Unit](p *Code, m *Machine, s []T, from int) (bool, bo
 	}
 	scan := pivotScan{from: from, floor: from, reached: from}
 	for pos := from; ; {
-		found, _ := indexOf(part.literal, &p.Pivot.encoded, s, pos)
+		found, _ := indexOf(part.literal, &part.encoded, s, pos)
 		if found < 0 {
 			return false, true
 		}
-		start, end, result := around[M](p, m, part, s, &scan, found)
+		start, end, result := around[M](p, m, &part.before, s, &scan, found)
 		switch result {
 		case pivotMatch:
 			return capture[M](p, m, s, start, end), true

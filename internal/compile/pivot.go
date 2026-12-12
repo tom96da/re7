@@ -10,20 +10,17 @@ import (
 
 // setPivot lets a search look for a literal that every match has after a part with no bound, where the search has no
 // other literal to look for.
-func setPivot(code *engine.Code, deferred *later) {
+func setPivot(code *engine.Code) {
 	// A pattern without a part with no bound is found to have no literal when the literal is looked for.
-	if code.Anchored || code.Prefix != "" || len(code.Inners) > 0 {
-		return
-	}
-	// Avoids an allocation of its own, as the literal is found later from the same pattern.
-	code.Pivot = &deferred.pivot
+	code.Plan.Pivot = !code.Anchored && code.Prefix == "" && len(code.Inners) == 0
 }
 
 // later finds out what a search of a program that can be run as a DFA needs, from the pattern, once it needs it.
 type later struct {
+	engine.Plan
+
 	tree  *ast.Tree
 	rules ast.Rules
-	pivot engine.Pivot
 }
 
 func (l *later) Reverse() *engine.Code { return reverse(l.tree, l.rules) }

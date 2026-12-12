@@ -604,15 +604,15 @@ func ask[M mode, T Unit](p *Code, m *Machine, s []T, start int) (bool, bool) {
 
 // reversed returns the program read from right to left once made, or nil if it cannot be.
 func (p *Code) reversed() *Code {
-	if known := p.backward.Load(); known != nil {
+	if known := p.Plan.backward.Load(); known != nil {
 		return known
 	}
-	made := p.Later.Reverse()
+	made := p.Plan.Later.Reverse()
 	if made == nil {
 		return nil
 	}
-	p.backward.CompareAndSwap(nil, made)
-	return p.backward.Load()
+	p.Plan.backward.CompareAndSwap(nil, made)
+	return p.Plan.backward.Load()
 }
 
 // dfaAfter is how many starts a search tries before it gives the rest to the DFAs.
@@ -633,7 +633,7 @@ func (p *Code) isCrowded() bool {
 	case spacious:
 		return false
 	}
-	found := p.Later != nil && p.Later.Crowded()
+	found := p.DFA && p.Plan.Later.Crowded()
 	state := spacious
 	if found {
 		state = crowded

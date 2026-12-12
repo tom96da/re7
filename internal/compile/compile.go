@@ -205,8 +205,8 @@ func number(code *engine.Code, risky bool) {
 }
 
 // Avoids a flag that the machine would read at each boundary.
-func (c *compiler) assertion(n *ast.Node) ast.Assertion {
-	folded := n.Fold && c.rules.FoldedWordBoundary
+func assertion(n *ast.Node, rules *ast.Rules) ast.Assertion {
+	folded := n.Fold && rules.FoldedWordBoundary
 	switch {
 	case folded && n.Assert == ast.AssertWordBoundary:
 		return ast.AssertFoldedWordBoundary
@@ -274,7 +274,7 @@ func (c *compiler) node(n *ast.Node) error {
 		c.back()
 		c.class(n)
 	case ast.KindAssert:
-		c.emit(engine.Inst{Op: engine.OpAssert, Assert: c.assertion(n), Arg: c.lineTerminators()})
+		c.emit(engine.Inst{Op: engine.OpAssert, Assert: assertion(n, &c.rules), Arg: c.lineTerminators()})
 	case ast.KindConcat:
 		return c.concat(n.Subs)
 	case ast.KindAlt:

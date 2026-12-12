@@ -132,7 +132,7 @@ type Code struct {
 	Find      Find
 	crowding  atomic.Uint32 // Whether the program is crowded, or unasked.
 	MinLength int           // The fewest characters that a match has, each of which takes a unit at least.
-	Plan      *Plan         // Nil if the program cannot be run as a DFA and has no Inners.
+	Plan      *Plan         // Nil if no search of the program needs one.
 	Splits    int           // How many branches there are, each numbered in Arg.
 	// Terminators is the index in Sets of the line terminators, or -1. It is narrow so that it shares a word with the
 	// flags that follow, which keeps the struct in its allocation size.
@@ -156,6 +156,8 @@ type Later interface {
 	// Pivot returns the literal of the Pivot with the part before it compiled from right to left, or a nil part if
 	// there is no such literal or the part cannot be compiled.
 	Pivot() (string, *Code)
+	// Literals returns what every match starts with, or nil if a search cannot look for that.
+	Literals() *Literals
 }
 
 func (s *Set) Contains(r rune) bool {

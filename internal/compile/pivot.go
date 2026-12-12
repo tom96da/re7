@@ -8,7 +8,8 @@ import (
 	"github.com/tom96da/re7/internal/engine"
 )
 
-// later finds out what a search of a program that can be run as a DFA needs, from the pattern, once it needs it.
+// later finds out what a search of a program that can be run as a DFA, or that looks for literals, needs, from the
+// pattern, once it needs it.
 type later struct {
 	engine.Plan
 

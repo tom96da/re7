@@ -15,11 +15,12 @@ const (
 	FindPrefix
 	FindInner
 	FindPivot
+	FindLiterals
 )
 
 // Plan is what a search needs beyond the instructions of a program.
 type Plan struct {
-	Later  Later   // Nil if the program cannot be run as a DFA.
+	Later  Later   // Nil if the program cannot be run as a DFA and does not look for Literals.
 	Inners []Inner // One for each alternative of the pattern, or one for all of it.
 
 	backward atomic.Pointer[Code]

@@ -115,6 +115,11 @@ func search[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
 		if found, ok := searchPivot[M](p, m, s, from); ok {
 			return found
 		}
+	case FindLiterals:
+		// Avoids a try at each position by looking for all the literals that a match can start with at once.
+		if found, ok := searchLiterals[M](p, m, s, from); ok {
+			return found
+		}
 	case FindPrefix:
 		// Avoids a check at each position.
 		return searchPrefixed[M](p, m, s, from)

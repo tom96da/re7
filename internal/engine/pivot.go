@@ -8,11 +8,12 @@ import (
 	"unicode/utf8"
 )
 
-// finder is what the first search of a program with a Pivot makes from the pattern.
+// finder is what the first search of a program with a Pivot or with Literals makes from the pattern.
 type finder struct {
 	before
 
-	encoded atomic.Pointer[encodings]
+	encoded  atomic.Pointer[encodings]
+	literals literalSet
 }
 
 // before is the literal that every match has after a part with no bound, with the part.
@@ -38,18 +39,23 @@ func (p *Plan) finder() *finder {
 		return known
 	}
 	made := &finder{}
-	made.literal, made.code = p.Later.Pivot()
-	if made.code != nil {
-		first, _ := utf8.DecodeRuneInString(made.literal)
-		made.disjoint = !made.code.takesAnywhere(first)
+	made.find(p.Later)
+	p.found.CompareAndSwap(nil, made)
+	return p.found.Load()
+}
+
+// find leaves the part nil if there is no literal after one.
+func (b *before) find(later Later) {
+	b.literal, b.code = later.Pivot()
+	if b.code != nil {
+		first, _ := utf8.DecodeRuneInString(b.literal)
+		b.disjoint = !b.code.takesAnywhere(first)
 		for c := range rune(utf8.RuneSelf) {
-			if made.code.takesAnywhere(c) {
-				made.taken[c/wordBits] |= 1 << (c % wordBits)
+			if b.code.takesAnywhere(c) {
+				b.taken[c/wordBits] |= 1 << (c % wordBits)
 			}
 		}
 	}
-	p.found.CompareAndSwap(nil, made)
-	return p.found.Load()
 }
 
 // takesAnywhere reports whether an instruction of a program compiled from right to left takes r.

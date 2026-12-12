@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- accept a repetition with a count too high to write out, such as `[a-z]{5,100000000}` ([1fc026f](https://github.com/tom96da/re7/commit/1fc026f))
+
+### Changed
+
+- remember the failures of patterns with back references, so that most do not take exponential time ([c431590](https://github.com/tom96da/re7/commit/c431590))
+- skip ahead in the DFA where a state keeps itself, as `.*.*=.*` does on long text ([11cf17f](https://github.com/tom96da/re7/commit/11cf17f))
+
+### Fixed
+
+- reject the `u` and `v` flags together in `es.Compile`, as the string flags do ([e75b303](https://github.com/tom96da/re7/commit/e75b303))
+- give the right captures in ECMAScript loops that can match nothing, after a long backtrack ([25f2a90](https://github.com/tom96da/re7/commit/25f2a90))
+- stop running out of memory on a very high repeat count, such as `b{9007199254740991}` ([838357b](https://github.com/tom96da/re7/commit/838357b))
+
 ## [0.0.2] - 2026-12-11
 
 ### Added

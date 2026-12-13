@@ -15,15 +15,19 @@ func searchLongest[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
 		return false
 	}
 	start := m.caps[0]
-	on, budget := m.memo.on, m.budget
+	remembering, budget := m.memo.on, m.budget
 	m.target, m.farthest = widest, m.caps[1]
 	runFresh[M](p, m, s, start)
 	// Of the ways to the farthest end, the first gives the groups that Go's regexp gives.
 	m.target = m.farthest
 	found = runFresh[M](p, m, s, start)
 	m.target = anyEnd
-	// The table holds failures toward a target, which a search without one cannot use.
-	m.memo.on, m.memo.ready, m.budget = on, false, budget
+	// Avoids leaving the next search a table of failures toward a target, which would make it skip ways that can match.
+	m.memo.ready = false
+	if remembering {
+		m.remember(p, len(s))
+	}
+	m.memo.on, m.budget = remembering, budget
 	return found
 }
 

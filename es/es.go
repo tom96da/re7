@@ -60,7 +60,7 @@ func flagLetters() []flagLetter {
 	}
 }
 
-// Pattern is an ECMAScript expression for re7.Compile.
+// Pattern marks expr as ECMAScript, which would otherwise be read in the default syntax.
 func Pattern(expr string, flags ...Flag) re7.Pattern {
 	set := union(flags)
 	return parse.NewPattern(expr, spec(grammarOf(set)), options(set), uint32(set))

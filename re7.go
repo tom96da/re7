@@ -13,16 +13,17 @@ import (
 	_ "unicode/utf16"
 	_ "unicode/utf8"
 
+	"github.com/tom96da/re7/internal/ast"
 	"github.com/tom96da/re7/internal/compile"
 	"github.com/tom96da/re7/internal/engine"
 	"github.com/tom96da/re7/internal/parse"
 	"github.com/tom96da/re7/internal/standard"
 )
 
-// Pattern is an expression in a dialect. Dialect packages make them, as in es.Pattern.
+// Pattern is an expression in a dialect. Dialect packages make them.
 type Pattern = parse.Pattern
 
-// Source is what Compile accepts, a string in the default syntax or a Pattern.
+// Source is a string in the default syntax or a Pattern.
 type Source interface {
 	string | Pattern
 }
@@ -37,15 +38,24 @@ type Regexp struct {
 }
 
 // Compile returns a *SyntaxError for an invalid pattern, and wraps ErrUnsupported or ErrTooLarge.
-func Compile[S Source](src S) (*Regexp, error) {
-	if expr, ok := any(src).(string); ok {
-		return build(standard.Pattern(expr))
-	}
-	pattern, _ := any(src).(Pattern)
-	return build(pattern)
+func Compile[S Source](src S) (*Regexp, error) { return build(patternOf(src)) }
+
+// Validate returns why a pattern is not valid, such as a *SyntaxError, without compiling it. A nil result does not
+// promise that the pattern compiles, as a valid one can be too large.
+func Validate[S Source](src S) error {
+	_, _, err := read(patternOf(src))
+	return err
 }
 
-// build is apart from Compile so that its body is not instantiated for each source type.
+func patternOf[S Source](src S) Pattern {
+	if expr, ok := any(src).(string); ok {
+		return standard.Pattern(expr)
+	}
+	pattern, _ := any(src).(Pattern)
+	return pattern
+}
+
+// Avoids a copy of the body for each source type.
 func build(pattern Pattern) (*Regexp, error) {
 	prog, err := program(pattern)
 	if err != nil {
@@ -56,14 +66,19 @@ func build(pattern Pattern) (*Regexp, error) {
 	return re, nil
 }
 
-func program(pattern Pattern) (*engine.Code, error) {
+func read(pattern Pattern) (*parse.Spec, ast.Tree, error) {
 	spec, ok := parse.SpecOf(pattern)
 	if !ok {
-		return nil, fmt.Errorf("re7: zero Pattern: %w", ErrUnsupported)
+		return nil, ast.Tree{}, fmt.Errorf("re7: zero Pattern: %w", ErrUnsupported)
 	}
 	tree, err := parse.Parse(pattern)
+	return spec, tree, err //nolint:wrapcheck // the parser's error already names the pattern
+}
+
+func program(pattern Pattern) (*engine.Code, error) {
+	spec, tree, err := read(pattern)
 	if err != nil {
-		return nil, err //nolint:wrapcheck // the parser's error already names the pattern
+		return nil, err
 	}
 	prog, err := compile.Compile(&tree, spec.Rules)
 	if errors.Is(err, compile.ErrTooLarge) {
@@ -84,7 +99,7 @@ func MustCompile[S Source](src S) *Regexp {
 	return re
 }
 
-// quote writes s in the form that Go's regexp uses in the message of MustCompile.
+// quote writes s in the form that Go's regexp uses in its panic messages.
 func quote(s string) string {
 	if strconv.CanBackquote(s) {
 		return "`" + s + "`"
@@ -122,7 +137,7 @@ func (re *Regexp) LiteralPrefix() (string, bool) {
 	return engine.LiteralPrefix(&re.program)
 }
 
-// MarshalText fails for a pattern of a dialect, as UnmarshalText reads the default syntax.
+// MarshalText fails for a pattern of a dialect, as the text is read back in the default syntax.
 //
 //nolint:revive // a value receiver would copy the pool of the program
 func (re *Regexp) MarshalText() ([]byte, error) { return re.AppendText(nil) }

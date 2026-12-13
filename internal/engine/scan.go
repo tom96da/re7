@@ -4,8 +4,6 @@
 package engine
 
 import (
-	"bytes"
-	"encoding/binary"
 	"unicode/utf8"
 	"unsafe"
 )
@@ -164,111 +162,24 @@ func oneUnitLimit[T Unit]() rune {
 	return pageSize
 }
 
-// seek returns where the first needle at pos or later is, or the end of s.
-func seek[T Unit](s []T, pos int, n *needles) int {
-	if pos >= len(s) || n.n == 0 {
-		return len(s)
-	}
-	if isUTF16[T]() {
-		return pos + seekIn(asUnits(s[pos:]), n, indexUnit)
-	}
-	return pos + seekIn(utf8Bytes(s[pos:]), n, indexByte)
-}
-
-// Keeps a search for more than one needle from reading far for one needle while another is near, as it looks for
-// them in windows that grow while none is found.
-const (
-	firstWindow = 64
-	lastWindow  = 4096
-)
-
-func seekIn[E byte | uint16](s []E, n *needles, index func([]E, uint16) int) int {
-	if n.n == 1 {
-		if at := index(s, n.units[0]); at >= 0 {
-			return at
-		}
-		return len(s)
-	}
-	window := firstWindow
-	for pos := 0; pos < len(s); {
-		part := s[pos:min(pos+window, len(s))]
-		hit := len(part)
-		for _, want := range n.units[:n.n] {
-			if at := index(part[:hit], want); at >= 0 {
-				hit = at
-			}
-		}
-		if hit < len(part) {
-			return pos + hit
-		}
-		pos += len(part)
-		window = min(window+window, lastWindow)
-	}
-	return len(s)
-}
-
-func indexByte(s []byte, want uint16) int {
-	return bytes.IndexByte(s, byte(want)) //nolint:gosec // a needle of a byte reading is at most 0xff
-}
-
-// indexUnit looks for a byte of want among the bytes of s, which is quicker than reading the units one by one.
-func indexUnit(s []uint16, want uint16) int {
-	b := bytesOf(s)
-	// Avoids a zero byte, which most units of most text have.
-	c := byte(want & (1<<bitsPerByte - 1))
-	if c == 0 {
-		c = byte(want >> bitsPerByte)
-	}
-	for from := 0; from < len(b); {
-		at := bytes.IndexByte(b[from:], c)
-		if at < 0 {
-			return -1
-		}
-		i := (from + at) / unitBytes
-		if s[i] == want {
-			return i
-		}
-		from = (i + 1) * unitBytes
-	}
-	return -1
-}
-
-// seekBack returns where the last needle before pos and at from or later is, or -1.
-func seekBack[T Unit](s []T, from, pos int, n *needles) int {
-	if n.n == 0 {
-		return -1
-	}
-	a, b, c := T(n.units[0]), T(n.units[min(1, n.n-1)]), T(n.units[n.n-1])
-	for i := pos - 1; i >= from; i-- {
-		if u := s[i]; u == a || u == b || u == c {
-			return i
-		}
-	}
-	return -1
-}
-
 const unitBytes = 2
 
 func bytesOf(s []uint16) []byte {
 	return unsafe.Slice((*byte)(unsafe.Pointer(unsafe.SliceData(s))), len(s)*unitBytes) //nolint:gosec // the same memory
 }
 
+// unitBytesOf returns the bytes of s and how many of them each unit has.
+func unitBytesOf[T Unit](s []T) ([]byte, int) {
+	if isUTF16[T]() {
+		return bytesOf(asUnits(s)), unitBytes
+	}
+	return utf8Bytes(s), 1
+}
+
 // asUnits is for UTF-16.
 func asUnits[T Unit](s []T) []uint16 {
 	return *(*[]uint16)(unsafe.Pointer(&s)) //nolint:gosec // the same layout
 }
-
-// asciiWord holds the bit above ASCII of each byte of a word, and bmpWord the top bit of each unit of UTF-16, which
-// every surrogate has.
-const (
-	asciiWord = 0x8080808080808080
-	bmpWord   = 0x8000800080008000
-)
-
-const wordBytes = 8
-
-// plainBytes is how many bytes are tested at once for a unit that can be part of a longer character.
-const plainBytes = 4 * wordBytes
 
 // count returns how many characters there are from pos to end, where characters start.
 func count[M mode, T Unit](s []T, pos, end int) int {
@@ -293,25 +204,4 @@ func count[M mode, T Unit](s []T, pos, end int) int {
 		n++
 	}
 	return n
-}
-
-// plainUnits returns how many units from pos are each a character, a run of plainBytes at a time.
-// Avoids decoding the units one by one, as most text has no unit that is part of a longer character.
-func plainUnits[T Unit](s []T, pos, end int) int {
-	b, mask, width := utf8Bytes(s), uint64(asciiWord), 1
-	if isUTF16[T]() {
-		b, mask, width = bytesOf(asUnits(s)), bmpWord, unitBytes
-	}
-	from := pos
-	for at := pos * width; pos+plainBytes/width <= end && plainRun(b[at:at+plainBytes], mask); at += plainBytes {
-		pos += plainBytes / width
-	}
-	return pos - from
-}
-
-// plainRun reports whether no word of b has a bit of mask.
-func plainRun(b []byte, mask uint64) bool {
-	_ = b[plainBytes-1]
-	return (binary.NativeEndian.Uint64(b)|binary.NativeEndian.Uint64(b[wordBytes:])|
-		binary.NativeEndian.Uint64(b[2*wordBytes:])|binary.NativeEndian.Uint64(b[3*wordBytes:]))&mask == 0
 }

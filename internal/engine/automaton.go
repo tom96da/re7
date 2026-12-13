@@ -21,11 +21,12 @@ type automaton struct {
 	stride       int // The classes, which are the length of a row.
 	root, ending uint32
 	// By row.
-	depth   []int32 // How many units the state has read since a needle could start.
-	longest []int32 // The units of the longest needle that ends at the state, or 0.
-	first   []int32 // The needle that the state is all of that the pattern tries first, or -1.
-	none    bool    // No needle can be in a text of the encoding.
-	gaveUp  bool    // The needles do not fit into an automaton.
+	depth       []int32      // How many units the state has read since a needle could start.
+	longest     []int32      // The units of the longest needle that ends at the state, or 0.
+	first       []int32      // The needle that the state is all of that the pattern tries first, or -1.
+	fingerprint *fingerprint // Nil where the places that a needle can start at are not looked for with vectors.
+	none        bool         // No needle can be in a text of the encoding.
+	gaveUp      bool         // The needles do not fit into an automaton.
 }
 
 // maxCells bounds the next states of an automaton, which take four bytes each.
@@ -75,7 +76,10 @@ func build(needles []Needle, form int) *automaton {
 			return &automaton{gaveUp: true}
 		}
 	}
-	return b.finish()
+	fp := fingerprintIfUsed(b)
+	auto := b.finish()
+	auto.fingerprint = fp
+	return auto
 }
 
 // encode returns the units of r, or none if no text of the encoding has it.

@@ -142,8 +142,8 @@ func searchStarts[M mode, T Unit](p *Code, m *Machine, auto *automaton, s []T, f
 	}
 }
 
-// leftmostStart returns -1 if no needle starts at pos or later.
-func leftmostStart[T Unit](auto *automaton, s []T, pos int) int {
+// leftmostRead returns -1 if no needle starts at pos or later. It reads each unit through the automaton.
+func leftmostRead[T Unit](auto *automaton, s []T, pos int) int {
 	next, ending, state := auto.next, auto.ending, auto.root
 	for ; pos < len(s); pos++ {
 		state = next[int(state)+classOf(auto, s[pos])]

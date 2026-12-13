@@ -99,10 +99,20 @@ func ParseFlags(flags string) (Flag, error) {
 		}
 		set |= flag
 	}
-	if set.has(Unicode) && set.has(UnicodeSets) {
+	if exclusive(set) {
 		return 0, &FlagError{Flags: flags, Msg: "flags u and v together"}
 	}
 	return set, nil
+}
+
+func exclusive(set Flag) bool { return set.has(Unicode) && set.has(UnicodeSets) }
+
+// checkSettings is the Check of every Spec of this package.
+func checkSettings(settings uint32) error {
+	if set := Flag(settings); exclusive(set) { //nolint:gosec // NewPattern got it from a Flag
+		return &FlagError{Flags: letters(set), Msg: "flags u and v together"}
+	}
+	return nil
 }
 
 // letters writes the flags as ECMAScript does.

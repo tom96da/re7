@@ -139,6 +139,8 @@ type Spec struct {
 	Template func(c *TemplateCursor)
 	// A nil Split leaves the whole text as one part.
 	Split func(s *Splitter)
+	// Check returns why the settings of a Pattern are not valid for the dialect, or nil. A nil Check accepts them all.
+	Check func(settings uint32) error
 }
 
 // NewSpec prepares what Parse needs, so a Spec is to be made here and then not changed.

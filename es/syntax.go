@@ -73,6 +73,7 @@ func newSpec(kind grammar) *parse.Spec {
 		},
 		Template: template,
 		Split:    splitText,
+		Check:    checkSettings,
 	}
 	if kind == grammarLegacy {
 		definition.Rules.CodeUnits = true

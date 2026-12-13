@@ -39,10 +39,6 @@ func RegExp(pattern, flags string) (*Regexp, error) {
 }
 
 func Compile(expr string, flags ...Flag) (*Regexp, error) {
-	set := union(flags)
-	if set.has(Unicode) && set.has(UnicodeSets) {
-		return nil, &FlagError{Flags: letters(set), Msg: "flags u and v together"}
-	}
 	re, err := re7.Compile(Pattern(expr, flags...))
 	if err != nil {
 		return nil, err //nolint:wrapcheck // re7.Compile already adds the context

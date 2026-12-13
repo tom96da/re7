@@ -28,6 +28,11 @@ type parser struct {
 // the zero one.
 // Returns the tree by value to avoid an allocation.
 func Parse(pattern Pattern) (ast.Tree, error) {
+	if check := pattern.spec.Check; check != nil {
+		if err := check(pattern.settings); err != nil {
+			return ast.Tree{}, err
+		}
+	}
 	syntax := &pattern.spec.Syntax
 	cursor := Cursor{src: pattern.expr, codeUnits: pattern.spec.Rules.CodeUnits}
 	p := &parser{Cursor: cursor, syntax: syntax, options: pattern.options}

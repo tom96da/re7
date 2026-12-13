@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - remember the failures of patterns with back references, so that most do not take exponential time ([c431590](https://github.com/tom96da/re7/commit/c431590))
 - skip ahead in the DFA where a state keeps itself, as `.*.*=.*` does on long text ([11cf17f](https://github.com/tom96da/re7/commit/11cf17f))
+- look for the literals of an alternation at once, which speeds up word lists by hundreds of times ([622ac4f](https://github.com/tom96da/re7/commit/622ac4f))
+- fill capture groups faster, in patterns where each next character decides the path ([a149ed5](https://github.com/tom96da/re7/commit/a149ed5))
+- look for literals 32 bytes at a time, in builds with GOEXPERIMENT=simd on amd64 ([b328a24](https://github.com/tom96da/re7/commit/b328a24))
 
 ### Fixed
 

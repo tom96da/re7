@@ -28,18 +28,19 @@ type frame struct {
 // Machine holds the working state of a match. It is reused between matches so that matching does not
 // allocate. One Machine serves one match at a time.
 type Machine struct {
-	caps     []int
-	regs     []int
-	stack    []frame
-	memo     memo
-	budget   int  // Backtracks left before failures are remembered.
-	retry    bool // The last run stopped as the allowance was used up.
-	literals lookout
-	dfas     [3]*dfa // Forward, backward, and backward over what comes before the Pivot, made on first use.
-	oracle   oracle
-	longest  bool // A search finds the longest of the leftmost matches.
-	target   int  // Where a match must end, or anyEnd, or widest for a run that looks for the farthest end.
-	farthest int  // The farthest end that a run with the target widest has reached.
+	caps      []int
+	regs      []int
+	stack     []frame
+	memo      memo
+	budget    int  // Backtracks left before failures are remembered.
+	retry     bool // The last run stopped as the allowance was used up.
+	literals  lookout
+	dfas      [3]*dfa // Forward, backward, and backward over what comes before the Pivot, made on first use.
+	oracle    oracle
+	longest   bool // A search finds the longest of the leftmost matches.
+	target    int  // Where a match must end, or anyEnd, or widest for a run that looks for the farthest end.
+	farthest  int  // The farthest end that a run with the target widest has reached.
+	allowance int  // Backtracks left for all the longest runs in the text.
 }
 
 const (
@@ -311,8 +312,7 @@ func execute[M mode, B budgeting, T Unit](m *Machine, p *Code, s []T, start int)
 			m.stack = append(m.stack, frame{frameBranch, inst.Alt, pos})
 			pc = inst.Out
 		case OpMark:
-			bit := inst.Arg*m.memo.stride + pos
-			m.memo.bits[bit/wordBits] |= 1 << (bit % wordBits)
+			m.memo.mark(inst.Arg*m.memo.stride + pos)
 			ok = false
 		case OpSplitMemo:
 			if ok = m.enter(inst, pos); ok {

@@ -136,6 +136,28 @@ func successive[M mode, T Unit](p *Code, m *Machine, s []T, limit int, yield fun
 	}
 }
 
+// Searcher returns a search of s for the leftmost match at from or later, and a function that ends it. From one
+// call to the next, from is not to go back. The slice that the search returns is only valid until the next call.
+func Searcher[T Unit](p *Program, s []T) (func(from int) []int, func()) {
+	m := p.acquire()
+	// Avoids a new search for each match, which would start again with an allowance that grows with the text.
+	m.begin(p.code, len(s))
+	find := search[codePoints, T]
+	// Latin-1 has no character that is two code units.
+	if p.code.CodeUnits && !isLatin1[T]() {
+		find = search[codeUnits, T]
+	}
+	slots := SlotsPerGroup * (p.code.NumGroups + 1)
+	next := func(from int) []int {
+		m.rearm(p.code, from, len(s))
+		if !find(p.code, m, s, from) {
+			return nil
+		}
+		return m.caps[:slots]
+	}
+	return next, func() { p.pool.Put(m) }
+}
+
 // Step returns the position after the character at pos. At the end it is one past pos.
 func Step[T Unit](p *Program, s []T, pos int) int {
 	// Latin-1 has no character that is two code units.

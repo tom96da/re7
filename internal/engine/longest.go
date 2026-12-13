@@ -31,16 +31,21 @@ func searchLongest[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
 	return found
 }
 
-// runFresh runs at start with an allowance of backtracks, and then on a table of its own, as the failures that a
-// table holds depend on the target.
+// runFresh runs at start with what is left of the allowance of backtracks, and then on a table of its own, as the
+// failures that a table holds depend on the target.
 func runFresh[M mode, T Unit](p *Code, m *Machine, s []T, start int) bool {
 	m.reset()
-	m.budget = (backtracksPerUnit+p.Splits)*(len(s)-start) + backtracksBase
-	if matched := execute[M, counted](m, p, s, start); matched || !m.retry {
-		return matched
+	// Avoids an allowance for each run, which the runs at all the starts would use up again and again.
+	if m.allowance > 0 {
+		m.budget = m.allowance
+		matched := execute[M, counted](m, p, s, start)
+		m.allowance = max(m.budget, 0)
+		if matched || !m.retry {
+			return matched
+		}
+		m.retry = false
+		m.reset()
 	}
-	m.retry = false
-	m.reset()
 	m.memo.ready = false
 	if m.remember(p, len(s)) {
 		p = p.remembering()

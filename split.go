@@ -36,14 +36,8 @@ func (v View[E, S]) divide(s []S, n int, emit func(from, to int)) {
 		return
 	}
 	units := engine.Units[E](s)
-	var found []int
-	search := func(from int) []int {
-		var ok bool
-		if found, ok = engine.AppendSubmatchIndex(found[:0], &v.re.program, units, from); !ok {
-			return nil
-		}
-		return found
-	}
+	search, done := engine.Searcher(&v.re.program, units)
+	defer done()
 	step := func(pos int) int { return engine.Step(&v.re.program, units, pos) }
 	spec.Split(parse.NewSplitter(len(s), n, v.re.source.String() == "", search, step, emit))
 }

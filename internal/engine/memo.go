@@ -19,17 +19,22 @@ const (
 	backtracksBase    = 256
 	// Avoids a table of more than 128 MiB, so that a search that needs more goes on without one.
 	maxMemoBits = 1 << 30
+	// The list of marked words holds at most one entry for this many words of the table. Clearing the whole table costs
+	// less than clearing a longer list.
+	listedShare = 4
 )
 
 type memo struct {
-	bits   []uint64
-	stride int   // Positions of the text, one more than its length.
-	marks  int   // Where the instructions that remember a failure begin, one for each branch.
-	on     bool  // Failures are being remembered.
-	once   bool  // A branch is marked when it is taken, not when it fails.
-	marked []int // The marks made by the run, which a match does not leave behind.
-	ready  bool  // The table holds the failures in the text being searched, which stay true for it.
-	keyed  keyed // The failures of a program with back references.
+	bits []uint64
+	// Avoids eight bytes for each entry, as the index of a word fits in four.
+	dirty  []int32 // The words of bits that may hold a mark, unless the list is full. The others are zero.
+	stride int     // Positions of the text, one more than its length.
+	marks  int     // Where the instructions that remember a failure begin, one for each branch.
+	on     bool    // Failures are being remembered.
+	once   bool    // A branch is marked when it is taken, not when it fails.
+	marked []int   // The marks made by the run, which a match does not leave behind.
+	ready  bool    // The table holds the failures in the text being searched, which stay true for it.
+	keyed  keyed   // The failures of a program with back references.
 }
 
 // Types, not values, to keep a branch on counting out of the code made for one.
@@ -52,6 +57,10 @@ func (m *Machine) begin(p *Code, units int) {
 	m.oracle = oracle{}
 	// A table is of one text, and a search of a program that does not count its backtracks can still make one.
 	m.memo.on, m.memo.ready = false, false
+	// Avoids the multiplication for a search that does not look for the longest match.
+	if m.longest {
+		m.allowance = (backtracksPerUnit+p.Splits)*units + backtracksBase
+	}
 	// Avoids the allowance for a program whose backtracks are not counted.
 	if p.Counted {
 		m.rearm(p, 0, units)
@@ -84,12 +93,7 @@ func (m *Machine) remember(p *Code, units int) bool {
 			m.memo.ready = true
 		}
 	} else if !m.memo.ready {
-		if cap(m.memo.bits) < words {
-			m.memo.bits = make([]uint64, words)
-		}
-		m.memo.bits = m.memo.bits[:words]
-		// Avoids clearing a table that a search does not use, as one that stays below the allowance never does.
-		clear(m.memo.bits)
+		m.memo.wipe(words)
 		m.memo.ready = true
 	}
 	m.memo.stride = units + 1
@@ -141,7 +145,7 @@ func (m *Machine) enter(inst *Inst, pos int) bool {
 		if m.memo.bits[bit/wordBits]&(1<<(bit%wordBits)) != 0 {
 			return false
 		}
-		m.memo.bits[bit/wordBits] |= 1 << (bit % wordBits)
+		m.memo.mark(bit)
 		m.memo.marked = append(m.memo.marked, bit)
 		return true
 	}
@@ -154,6 +158,33 @@ func (m *Machine) enter(inst *Inst, pos int) bool {
 	}
 	m.stack = append(m.stack, frame{frameBranch, m.memo.marks + inst.Arg, pos})
 	return true
+}
+
+func (table *memo) wipe(words int) {
+	// Avoids clearing the whole table, as a search can empty it at each start after using little of it.
+	if len(table.dirty) < table.listed() {
+		for _, word := range table.dirty {
+			table.bits[word] = 0
+		}
+	} else {
+		clear(table.bits)
+	}
+	table.dirty = table.dirty[:0]
+	if cap(table.bits) < words {
+		table.bits = make([]uint64, words)
+	}
+	table.bits = table.bits[:words]
+}
+
+func (table *memo) listed() int { return len(table.bits) / listedShare }
+
+func (table *memo) mark(bit int) {
+	word := bit / wordBits
+	// Avoids a list that grows without end, as a word emptied by a match is listed again when it is marked again.
+	if table.bits[word] == 0 && len(table.dirty) < table.listed() {
+		table.dirty = append(table.dirty, int32(word)) //nolint:gosec // below maxMemoBits
+	}
+	table.bits[word] |= 1 << (bit % wordBits)
 }
 
 // forget clears the marks of a run that matched. A mark on the way that matched is no failure, and a search from

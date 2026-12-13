@@ -205,6 +205,13 @@ func (m *Machine) enterKeyed(p *Code, inst *Inst, pos int) bool {
 func (k *keyed) reset() {
 	k.keys = k.keys[:0]
 	clear(k.index)
+	// Avoids clearing at each later reset an index as large as the largest search needed, and growing it again for a
+	// search that needs as much as the last one.
+	size := len(k.index)
+	for size > firstIndex && size/growth >= growth*k.used {
+		size /= growth
+	}
+	k.index = k.index[:size]
 	k.used = 0
 }
 
@@ -281,7 +288,13 @@ func (k *keyed) add(p *Code, mark *Inst, pos int, caps []int) {
 }
 
 func (k *keyed) grow(p *Code) {
-	k.index = make([]int32, max(firstIndex, growth*len(k.index)))
+	// Avoids allocating again an index that a reset cut short.
+	if size := max(firstIndex, growth*len(k.index)); size <= cap(k.index) {
+		k.index = k.index[:size]
+		clear(k.index)
+	} else {
+		k.index = make([]int32, size)
+	}
 	mask := len(k.index) - 1
 	for start := 0; start < len(k.keys); {
 		// The number of slots of an entry is found again from the mark of its branch.

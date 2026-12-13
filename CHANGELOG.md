@@ -7,9 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- check whether a pattern is valid without compiling it, with `Validate` ([dce1825](https://github.com/tom96da/re7/commit/dce1825))
+
 ### Changed
 
 - keep searches and splits with `Longest` from slowing with the square of the text ([ee4c04a](https://github.com/tom96da/re7/commit/ee4c04a))
+- keep ECMAScript loops that can match nothing from taking exponential time ([d0fb2b9](https://github.com/tom96da/re7/commit/d0fb2b9))
 
 ### Fixed
 

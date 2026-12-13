@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- keep searches and splits with `Longest` from slowing with the square of the text ([ee4c04a](https://github.com/tom96da/re7/commit/ee4c04a))
+
+### Fixed
+
+- find every match with `Longest`, where some were missed after a long backtrack ([afb73f7](https://github.com/tom96da/re7/commit/afb73f7))
+
 ## [0.0.3] - 2026-12-13
 
 ### Added

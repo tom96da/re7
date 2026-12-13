@@ -69,7 +69,7 @@ func build(pattern Pattern) (*Regexp, error) {
 func read(pattern Pattern) (*parse.Spec, ast.Tree, error) {
 	spec, ok := parse.SpecOf(pattern)
 	if !ok {
-		return nil, ast.Tree{}, fmt.Errorf("re7: zero Pattern: %w", ErrUnsupported)
+		return nil, ast.Tree{}, fmt.Errorf("%w: zero Pattern", ErrUnsupported)
 	}
 	tree, err := parse.Parse(pattern)
 	return spec, tree, err //nolint:wrapcheck // the parser's error already names the pattern
@@ -82,7 +82,7 @@ func program(pattern Pattern) (*engine.Code, error) {
 	}
 	prog, err := compile.Compile(&tree, spec.Rules)
 	if errors.Is(err, compile.ErrTooLarge) {
-		return nil, fmt.Errorf("re7: compile %q: %w", pattern, ErrTooLarge)
+		return nil, fmt.Errorf("%w: compile %q", ErrTooLarge, pattern)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("re7: compile %q: %w", pattern, err)
@@ -144,7 +144,7 @@ func (re *Regexp) MarshalText() ([]byte, error) { return re.AppendText(nil) }
 
 func (re *Regexp) AppendText(b []byte) ([]byte, error) {
 	if !standard.Is(re.source) {
-		return nil, fmt.Errorf("re7: marshal %q: %w", re.source, ErrDialect)
+		return nil, fmt.Errorf("%w: marshal %q", ErrDialect, re.source)
 	}
 	return append(b, re.source.String()...), nil
 }

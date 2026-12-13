@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.3] - 2026-12-13
+
 ### Added
 
 - accept a repetition with a count too high to write out, such as `[a-z]{5,100000000}` ([1fc026f](https://github.com/tom96da/re7/commit/1fc026f))
@@ -56,6 +58,7 @@ The first release.
 - No exponential time on backtracking, except with back references.
 - The functions and methods of Go's regexp, so that code that uses regexp moves to re7 with few changes.
 
-[Unreleased]: https://github.com/tom96da/re7/compare/v0.0.2...HEAD
+[Unreleased]: https://github.com/tom96da/re7/compare/v0.0.3...HEAD
+[0.0.3]: https://github.com/tom96da/re7/releases/tag/v0.0.3
 [0.0.2]: https://github.com/tom96da/re7/releases/tag/v0.0.2
 [0.0.1]: https://github.com/tom96da/re7/releases/tag/v0.0.1

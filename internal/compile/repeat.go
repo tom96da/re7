@@ -145,7 +145,7 @@ func (c *compiler) split() int {
 	if c.backward || c.counting > 0 {
 		return c.emit(engine.Inst{Op: engine.OpSplit, Arg2: engine.Unremembered})
 	}
-	return c.emit(engine.Inst{Op: engine.OpSplit})
+	return c.emit(engine.Inst{Op: engine.OpSplit, Arg2: c.guard})
 }
 
 // branch makes the split choose between the code that follows it and exit.
@@ -181,7 +181,9 @@ func (c *compiler) guarded(sub *ast.Node) error {
 // checked emits an iteration that fails when it matches the empty string.
 func (c *compiler) checked(sub *ast.Node) error {
 	reg := c.register()
-	c.emit(engine.Inst{Op: engine.OpLoopMark, Arg: reg})
+	outer := c.guard
+	c.guard = c.emit(engine.Inst{Op: engine.OpLoopMark, Arg: reg, Arg2: outer})
+	defer func() { c.guard = outer }()
 	if err := c.iteration(sub); err != nil {
 		return err
 	}

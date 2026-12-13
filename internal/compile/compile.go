@@ -53,6 +53,7 @@ type compiler struct {
 	copied     bool              // A repetition compiles its body more than once.
 	backward   bool              // What is being compiled is read from right to left.
 	risky      bool              // A repetition in the pattern can match one text in many ways.
+	guard      int               // Where the innermost iteration that is checked at its end is marked, or 0.
 	// The alternation that the whole pattern is, whose alternatives each check that the text left is long enough.
 	top *ast.Node
 }
@@ -178,7 +179,7 @@ func setAnchored(code *engine.Code) {
 	}
 }
 
-// number numbers the branches, and finds out whether backtracks are counted and whether failures can be remembered.
+// number gives the branches their rows, and finds out whether backtracks are counted and failures can be remembered.
 func number(code *engine.Code, risky bool) {
 	code.Memoizable = true
 	references := false
@@ -190,8 +191,13 @@ func number(code *engine.Code, risky bool) {
 			code.Counted = code.Counted || inst.Out <= i
 		case engine.OpSplit:
 			code.Counted = code.Counted || inst.Out <= i || inst.Alt <= i
-			inst.Arg = code.Splits
+			inst.Arg = int(code.Rows)
 			code.Splits++
+			// A row for the branch, and one for each iteration around it that can have begun at the position.
+			code.Rows++
+			for mark := inst.Arg2; mark > 0; mark = code.Insts[mark].Arg2 {
+				code.Rows++
+			}
 		case engine.OpLoopNext:
 			code.Counted = true
 		case engine.OpBackref, engine.OpBackrefFold:
@@ -378,7 +384,10 @@ func (c *compiler) look(n *ast.Node) error {
 	c.register()
 	outer := c.backward
 	c.backward = n.Behind
-	defer func() { c.backward = outer }()
+	// Avoids a row for an iteration around the lookaround, which the body does not end.
+	guard := c.guard
+	c.guard = 0
+	defer func() { c.backward, c.guard = outer, guard }()
 	start := c.emit(engine.Inst{Op: open, Arg: reg})
 	if err := c.node(n.Subs[0]); err != nil {
 		return err

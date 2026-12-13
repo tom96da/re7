@@ -20,7 +20,7 @@ const (
 	maxKeyedValues  = 1 << 24
 	maxKeyedEntries = 1 << 22
 	firstIndex      = 1 << 10
-	// The branch and the position that begin an entry.
+	// The row and the position that begin an entry.
 	entryHead = 2
 	growth    = 2
 	hashSeed  = 0x9e3779b97f4a7c15
@@ -30,7 +30,7 @@ const (
 // keyed is a set of failures in open addressing.
 type keyed struct {
 	index []int32 // Where an entry starts in keys, plus one, or zero for none.
-	keys  []int32 // Each entry is the branch, the position, and the value of each slot that the branch needs.
+	keys  []int32 // Each entry is the row, the position, and the value of each slot that the branch needs.
 	used  int
 	marks int // Where the marks begin in the program.
 }
@@ -69,24 +69,30 @@ func (p *Code) appendRead(slots []int, inst *Inst) []int {
 }
 
 // keyedInsts returns the instructions of the copy that remembers failures with the slots. The marks are followed by
-// instructions that only hold in Arg the slots of each branch.
+// instructions that only hold in Arg the slots of each branch, which its rows share.
 func (p *Code) keyedInsts() []Inst {
 	read := p.readSlots()
 	live := p.live(read)
 	insts := slices.Clone(p.Insts)
 	marks := len(insts)
-	insts = slices.Grow(insts, p.Splits)[:marks+p.Splits]
+	insts = slices.Grow(insts, int(p.Rows))[:marks+int(p.Rows)]
 	for pc := range p.Insts {
 		if insts[pc].Op != OpSplit {
 			continue
 		}
 		insts[pc].Op = OpSplitKeyed
-		ordinal := insts[pc].Arg
+		row := insts[pc].Arg
 		from := len(insts)
 		for set := live[pc]; set != 0; set &= set - 1 {
 			insts = append(insts, Inst{Op: OpSave, Arg: read[bits.TrailingZeros64(set)]})
 		}
-		insts[marks+ordinal] = Inst{Op: OpMarkKeyed, Arg: ordinal, Out: from, Alt: len(insts)}
+		last := row
+		for mark := insts[pc].Arg2; mark > 0; mark = p.Insts[mark].Arg2 {
+			last++
+		}
+		for ; row <= last; row++ {
+			insts[marks+row] = Inst{Op: OpMarkKeyed, Arg: row, Out: from, Alt: len(insts)}
+		}
 	}
 	return insts
 }
@@ -189,12 +195,7 @@ func (m *Machine) enterKeyed(p *Code, inst *Inst, pos int) bool {
 	if inst.Arg2 == Unremembered {
 		return true
 	}
-	// Avoids a state that the table cannot tell apart, as a loop register at the position decides what follows. No
-	// register is left out, as one set just before a branch is that of an iteration that checks it at its end.
-	if slices.Contains(m.regs, pos) {
-		return true
-	}
-	mark := m.memo.marks + inst.Arg
+	mark := m.memo.marks + inst.Arg + m.begun(p, inst, pos)
 	if _, found := m.memo.keyed.find(p, &p.Insts[mark], pos, m.caps); found {
 		return false
 	}
@@ -297,7 +298,7 @@ func (k *keyed) grow(p *Code) {
 	}
 	mask := len(k.index) - 1
 	for start := 0; start < len(k.keys); {
-		// The number of slots of an entry is found again from the mark of its branch.
+		// The number of slots of an entry is found again from the mark of its row.
 		mark := &p.Insts[k.marks+int(k.keys[start])]
 		n := mark.Alt - mark.Out
 		i := int(k.hashEntry(start, n)) & mask //nolint:gosec // only the low bits

@@ -32,7 +32,7 @@ const (
 	OpClass                 // Consume a code point in Sets[Arg].
 	OpSplit                 // Try Out first, then Alt.
 	OpSplitMemo             // The same, and skip it where it has failed before.
-	OpMark                  // Remember that the branch Arg has failed at the position, and fail.
+	OpMark                  // Remember a failure at the position in row Arg of the table, and fail.
 	OpJmp                   // Continue at Out.
 	OpSave                  // Store the position in capture slot Arg.
 	OpAssert                // Check the assertion Assert, with the line terminators in Sets[Arg].
@@ -115,6 +115,7 @@ type Code struct {
 	Names           *[]string // Nil if no group is named.
 	Canonicalize    func(rune) rune
 	NumRegs         int32
+	Rows            int32 // Rows of the table of failures, which has one or more for each of the Splits.
 	CodeUnits       bool
 	EmptyAfterMatch bool
 	Whole           bool   // The pattern is the prefix and nothing else.
@@ -133,7 +134,7 @@ type Code struct {
 	crowding  atomic.Uint32 // Whether the program is crowded, or unasked.
 	MinLength int           // The fewest characters that a match has, each of which takes a unit at least.
 	Plan      *Plan         // Nil if no search of the program needs one.
-	Splits    int           // How many branches there are, each numbered in Arg.
+	Splits    int           // How many branches there are, each of which has its first row in Arg.
 	// Terminators is the index in Sets of the line terminators, or -1. It is narrow so that it shares a word with the
 	// flags that follow, which keeps the struct in its allocation size.
 	Terminators int32

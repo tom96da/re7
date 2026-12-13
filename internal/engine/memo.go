@@ -10,8 +10,8 @@ import (
 )
 
 // A search that backtracks past its allowance starts again on a copy of the program. The branches of the copy skip
-// the positions where they have failed. Some branches are left out, as a lookbehind reads leftward and a loop
-// register can decide a result. A pattern with a back reference keys a failure also by what its groups hold.
+// the positions where they have failed. Some branches are left out, as a lookbehind reads leftward and the count of
+// a loop can decide a result. A pattern with a back reference keys a failure also by what its groups hold.
 
 const (
 	// Avoids the table for a pattern that is fast, which stays below this many backtracks.
@@ -29,7 +29,7 @@ type memo struct {
 	// Avoids eight bytes for each entry, as the index of a word fits in four.
 	dirty  []int32 // The words of bits that may hold a mark, unless the list is full. The others are zero.
 	stride int     // Positions of the text, one more than its length.
-	marks  int     // Where the instructions that remember a failure begin, one for each branch.
+	marks  int     // Where the instructions that remember a failure begin, one for each row.
 	on     bool    // Failures are being remembered.
 	once   bool    // A branch is marked when it is taken, not when it fails.
 	marked []int   // The marks made by the run, which a match does not leave behind.
@@ -80,7 +80,7 @@ func (m *Machine) spent() bool {
 }
 
 func (m *Machine) remember(p *Code, units int) bool {
-	words := (p.Splits*(units+1) + wordBits - 1) / wordBits
+	words := (int(p.Rows)*(units+1) + wordBits - 1) / wordBits
 	if !p.Memoizable || !p.Keyed && words > maxMemoBits/wordBits || p.Keyed && units > math.MaxInt32 {
 		m.budget = math.MaxInt
 		return false
@@ -119,15 +119,15 @@ func (p *Code) remembering() *Code {
 				insts[i].Op = OpSplitMemo
 			}
 		}
-		for ordinal := range p.Splits {
-			insts = append(insts, Inst{Op: OpMark, Arg: ordinal})
+		for row := range int(p.Rows) {
+			insts = append(insts, Inst{Op: OpMark, Arg: row})
 		}
 	}
 	// Avoids copying the pointers that make the program safe for concurrent use.
 	copied := &Code{
 		Insts: insts, Sets: p.Sets, NumGroups: p.NumGroups, Names: p.Names, Canonicalize: p.Canonicalize,
 		NumRegs: p.NumRegs, CodeUnits: p.CodeUnits, EmptyAfterMatch: p.EmptyAfterMatch, Splits: p.Splits,
-		VisitOnce: p.VisitOnce, Keyed: p.Keyed,
+		VisitOnce: p.VisitOnce, Keyed: p.Keyed, Rows: p.Rows,
 	}
 	p.memoized.CompareAndSwap(nil, copied)
 	return p.memoized.Load()
@@ -135,11 +135,12 @@ func (p *Code) remembering() *Code {
 
 // enter is for a branch at pos. It reports false if that has failed before, and otherwise leaves a frame that
 // records the failure when backtracking comes back through it.
-func (m *Machine) enter(inst *Inst, pos int) bool {
+func (m *Machine) enter(p *Code, inst *Inst, pos int) bool {
 	if inst.Arg2 == Unremembered {
 		return true
 	}
-	bit := inst.Arg*m.memo.stride + pos
+	row := inst.Arg + m.begun(p, inst, pos)
+	bit := row*m.memo.stride + pos
 	if m.memo.once {
 		// A way back to the branch at the position, or a way that has failed from it, ends here.
 		if m.memo.bits[bit/wordBits]&(1<<(bit%wordBits)) != 0 {
@@ -149,15 +150,21 @@ func (m *Machine) enter(inst *Inst, pos int) bool {
 		m.memo.marked = append(m.memo.marked, bit)
 		return true
 	}
-	// Avoids a state that the table cannot tell apart, as a loop register at the position decides what follows.
-	if slices.Contains(m.regs, pos) {
-		return true
-	}
 	if m.memo.bits[bit/wordBits]&(1<<(bit%wordBits)) != 0 {
 		return false
 	}
-	m.stack = append(m.stack, frame{frameBranch, m.memo.marks + inst.Arg, pos})
+	m.stack = append(m.stack, frame{frameBranch, m.memo.marks + row, pos})
 	return true
+}
+
+// begun returns how many of the iterations around the branch began at pos. Those are the innermost ones, and each of
+// them fails where it ends unless it takes a character, so a failure at pos holds only for the same number.
+func (m *Machine) begun(p *Code, inst *Inst, pos int) int {
+	n := 0
+	for mark := inst.Arg2; mark > 0 && m.regs[p.Insts[mark].Arg] == pos; mark = p.Insts[mark].Arg2 {
+		n++
+	}
+	return n
 }
 
 func (table *memo) wipe(words int) {

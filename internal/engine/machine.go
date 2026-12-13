@@ -315,7 +315,7 @@ func execute[M mode, B budgeting, T Unit](m *Machine, p *Code, s []T, start int)
 			m.memo.mark(inst.Arg*m.memo.stride + pos)
 			ok = false
 		case OpSplitMemo:
-			if ok = m.enter(inst, pos); ok {
+			if ok = m.enter(p, inst, pos); ok {
 				m.stack = append(m.stack, frame{frameBranch, inst.Alt, pos})
 				pc = inst.Out
 			}

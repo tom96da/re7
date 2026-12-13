@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - reject the `u` and `v` flags together in `es.Compile`, as the string flags do ([e75b303](https://github.com/tom96da/re7/commit/e75b303))
+- reject the `u` and `v` flags together in a pattern made by `es.Pattern`, as `es.Compile` does ([83b9396](https://github.com/tom96da/re7/commit/83b9396))
 - give the right captures in ECMAScript loops that can match nothing, after a long backtrack ([25f2a90](https://github.com/tom96da/re7/commit/25f2a90))
 - stop running out of memory on a very high repeat count, such as `b{9007199254740991}` ([838357b](https://github.com/tom96da/re7/commit/838357b))
 

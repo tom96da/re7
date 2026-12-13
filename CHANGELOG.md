@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.4] - 2026-12-14
+
 ### Added
 
 - check whether a pattern is valid without compiling it, with `Validate` ([dce1825](https://github.com/tom96da/re7/commit/dce1825))
@@ -71,7 +73,8 @@ The first release.
 - No exponential time on backtracking, except with back references.
 - The functions and methods of Go's regexp, so that code that uses regexp moves to re7 with few changes.
 
-[Unreleased]: https://github.com/tom96da/re7/compare/v0.0.3...HEAD
+[Unreleased]: https://github.com/tom96da/re7/compare/v0.0.4...HEAD
+[0.0.4]: https://github.com/tom96da/re7/releases/tag/v0.0.4
 [0.0.3]: https://github.com/tom96da/re7/releases/tag/v0.0.3
 [0.0.2]: https://github.com/tom96da/re7/releases/tag/v0.0.2
 [0.0.1]: https://github.com/tom96da/re7/releases/tag/v0.0.1

@@ -91,12 +91,12 @@ many times as fast as regexp re7 is.
 
 |                                  |             re7 | regexp | regexp2 |
 | -------------------------------- | --------------: | -----: | ------: |
-| Search, 260 benchmarks           | **1.03** (5.7×) |   5.82 |    5.62 |
-| Compile, 24 benchmarks           | **1.17** (1.2×) |   1.39 |    3.05 |
-| Searches where it is the fastest |         **220** |     20 |      20 |
+| Search, 260 benchmarks           | **1.03** (6.7×) |   6.88 |    6.64 |
+| Compile, 24 benchmarks           | **1.19** (1.2×) |   1.38 |    3.03 |
+| Searches where it is the fastest |         **226** |     16 |      18 |
 
-re7 is faster than regexp on 238 of the 260 searches. With ECMAScript patterns, re7 and regexp2 with its `ECMAScript`
-option give speed ratios of 1.01 and 4.97 over 259 benchmarks, so re7 is 4.9× as fast.
+re7 is faster than regexp on 241 of the 260 searches. With ECMAScript patterns, re7 and regexp2 with its `ECMAScript`
+option give speed ratios of 1.01 and 5.78 over 259 benchmarks, so re7 is 5.7× as fast.
 
 ### Throughput
 
@@ -104,16 +104,16 @@ How much text is searched in one second. Higher is better. In parentheses is how
 
 | What is searched                                 |                  re7 |        regexp |   regexp2 |
 | ------------------------------------------------ | -------------------: | ------------: | --------: |
-| `Sherlock Holmes` in English text                | **15.6 GB/s** (3.7×) |     4.17 GB/s |  502 MB/s |
+| `Sherlock Holmes` in English text                | **15.8 GB/s** (3.8×) |     4.17 GB/s |  502 MB/s |
 | The same, ignoring case                          |   **476 MB/s** (11×) |     45.3 MB/s |  300 MB/s |
-| Any of five names                                |  **2.31 GB/s** (87×) |     26.4 MB/s |  396 MB/s |
-| Any of five names in Russian, ignoring case      |   **221 MB/s** (19×) |     11.8 MB/s | 67.6 MB/s |
-| Words of 12 letters or digits or more in English |  **307 MB/s** (6.3×) |     49.0 MB/s | 37.6 MB/s |
-| AWS access keys                                  |  **714 MB/s** (6.6×) |      107 MB/s |  602 MB/s |
-| 10 to 100 capitalized words in a row             |  **314 MB/s** (5.6×) |     56.3 MB/s |  120 MB/s |
-| `# noqa` comments of a Python linter             |  **278 MB/s** (8.4×) |     33.2 MB/s | 34.4 MB/s |
-| Tokens of a lexer, as one alternation            | **3.08 MB/s** (9.3×) |     0.33 MB/s | 0.47 MB/s |
-| The Cloudflare ReDoS pattern                     |    24.9 MB/s (0.61×) | **40.8 MB/s** |  2.4 MB/s |
+| Any of five names                                |  **2.33 GB/s** (88×) |     26.4 MB/s |  396 MB/s |
+| Any of five names in Russian, ignoring case      |   **214 MB/s** (18×) |     11.8 MB/s | 67.6 MB/s |
+| Words of 12 letters or digits or more in English |  **311 MB/s** (6.4×) |     49.0 MB/s | 37.6 MB/s |
+| AWS access keys                                  |  **702 MB/s** (6.5×) |      107 MB/s |  602 MB/s |
+| 10 to 100 capitalized words in a row             |  **554 MB/s** (9.9×) |     56.3 MB/s |  120 MB/s |
+| `# noqa` comments of a Python linter             |   **429 MB/s** (13×) |     33.2 MB/s | 34.4 MB/s |
+| Tokens of a lexer, as one alternation            | **3.00 MB/s** (9.0×) |     0.33 MB/s | 0.47 MB/s |
+| The Cloudflare ReDoS pattern                     |    28.2 MB/s (0.69×) | **40.8 MB/s** |  2.4 MB/s |
 
 ### Features
 
@@ -132,7 +132,7 @@ How much text is searched in one second. Higher is better. In parentheses is how
 | Atomic groups and possessive repeats |              planned for Perl             |        |                          ✓                           |
 | Conditionals                         |                                           |        |                          ✓                           |
 | Leftmost-longest matches             |              ✓ with `Longest`             |   ✓    |                                                      |
-| Exponential time                     | avoided, except with back references [^1] | never  |   possible, limited by a stack size and a timeout    |
+| Exponential time                     |         avoided, with limits [^1]         | never  |   possible, limited by a stack size and a timeout    |
 | **Input**                            |                                           |        |                                                      |
 | `string` and `[]byte`                |                     ✓                     |   ✓    |                  ✓ through `compat`                  |
 | UTF-16 and Latin-1                   |                     ✓                     |        |                                                      |
@@ -145,8 +145,8 @@ How much text is searched in one second. Higher is better. In parentheses is how
 
 [^1]:
     A search that backtracks too long goes on remembering the branches that failed at each position, which keeps
-    its time in proportion to the text times the pattern. Back references, some branches in lookbehind, and a text
-    long enough to need a table over 128 MiB are left out of this.
+    its time in proportion to the text times the pattern, and with back references also the spans of their groups.
+    Some branches in lookbehind, and a text that needs a table over 128 MiB, are left out.
 
 ## License
 

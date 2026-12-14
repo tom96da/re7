@@ -26,12 +26,12 @@ func groupName(c *parse.Cursor) (string, error) {
 			return "", err
 		}
 		if !inName(r, name.Len() == 0) {
-			return "", c.Fail("invalid group name") //nolint:wrapcheck // already a *re7.SyntaxError
+			return "", c.Fail("invalid group name")
 		}
 		name.WriteRune(r)
 	}
 	if name.Len() == 0 {
-		return "", c.Fail("invalid group name") //nolint:wrapcheck // already a *re7.SyntaxError
+		return "", c.Fail("invalid group name")
 	}
 	return name.String(), nil
 }
@@ -57,7 +57,7 @@ func nameCharacter(c *parse.Cursor) (rune, error) {
 		return codePointEscape(c)
 	}
 	if _, ok := c.Peek(); !ok {
-		return 0, c.Fail("invalid group name") //nolint:wrapcheck // already a *re7.SyntaxError
+		return 0, c.Fail("invalid group name")
 	}
 	return c.CodePoint(), nil
 }
@@ -85,7 +85,7 @@ func inName(r rune, first bool) bool {
 func strictNamedReference(c *parse.Cursor) (parse.Reference, error) {
 	if !c.Eat("<") {
 		c.Reset(c.Pos() - 1)
-		return parse.Reference{}, c.Fail("invalid named reference") //nolint:wrapcheck // already a *re7.SyntaxError
+		return parse.Reference{}, c.Fail("invalid named reference")
 	}
 	name, err := groupName(c)
 	return parse.Reference{Name: name}, err

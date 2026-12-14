@@ -48,7 +48,7 @@ func spec(kind grammar) *parse.Spec {
 	if known := cache.Load(); known != nil {
 		return known
 	}
-	// From knows the patterns of this package by their Spec, so the first one stored stays.
+	// The patterns of this package are known by their Spec, so the first one stored stays.
 	cache.CompareAndSwap(nil, newSpec(kind))
 	return cache.Load()
 }
@@ -256,7 +256,7 @@ func unitEscape(c *parse.Cursor) (rune, error) {
 func surrogateEscape(c *parse.Cursor) (rune, error) {
 	high, ok := c.Hex(hexUnitLen)
 	if !ok {
-		return 0, c.Fail("invalid unicode escape") //nolint:wrapcheck // already a *re7.SyntaxError
+		return 0, c.Fail("invalid unicode escape")
 	}
 	if !utf16.IsSurrogate(high) || high >= 0xdc00 {
 		return high, nil
@@ -321,7 +321,7 @@ func strictPositional(c byte, inClass bool) (parse.Escape, bool) {
 
 func strictNulEscape(c *parse.Cursor) (rune, error) {
 	if next, ok := c.Peek(); ok && '0' <= next && next <= '9' {
-		return 0, c.Fail("invalid decimal escape") //nolint:wrapcheck // already a *re7.SyntaxError
+		return 0, c.Fail("invalid decimal escape")
 	}
 	return 0, nil
 }
@@ -330,14 +330,14 @@ func strictControlEscape(c *parse.Cursor) (rune, error) {
 	if next, ok := c.Peek(); ok && isLetter(next) {
 		return c.Rune() % controlMod, nil
 	}
-	return 0, c.Fail("invalid control escape") //nolint:wrapcheck // already a *re7.SyntaxError
+	return 0, c.Fail("invalid control escape")
 }
 
 func strictByteEscape(c *parse.Cursor) (rune, error) {
 	if value, ok := c.Hex(hexByteLen); ok {
 		return value, nil
 	}
-	return 0, c.Fail("invalid hex escape") //nolint:wrapcheck // already a *re7.SyntaxError
+	return 0, c.Fail("invalid hex escape")
 }
 
 func codePointEscape(c *parse.Cursor) (rune, error) {
@@ -359,7 +359,7 @@ func bracedCodePoint(c *parse.Cursor) (rune, error) {
 		value = min(value*hexBase+digit, unicode.MaxRune+1)
 	}
 	if digits == 0 || value > unicode.MaxRune || !c.Eat("}") {
-		return 0, c.Fail("invalid unicode escape") //nolint:wrapcheck // already a *re7.SyntaxError
+		return 0, c.Fail("invalid unicode escape")
 	}
 	return value, nil
 }

@@ -53,13 +53,13 @@ func readProperty(c *parse.Cursor, negated, ofStrings bool) (parse.Escape, error
 		var key propertyKey
 		if key, ok = resolve(named, ofStrings); ok {
 			if key.kind == kindStrings && negated {
-				return parse.Escape{}, c.Fail("negated property of strings") //nolint:wrapcheck // a *re7.SyntaxError
+				return parse.Escape{}, c.Fail("negated property of strings")
 			}
 			key.negated = negated
 			return parse.Escape{Set: rangesOf(key), Strings: stringsOf(key)}, nil
 		}
 	}
-	return parse.Escape{}, c.Fail("invalid property name") //nolint:wrapcheck // already a *re7.SyntaxError
+	return parse.Escape{}, c.Fail("invalid property name")
 }
 
 func stringsOf(key propertyKey) []string {

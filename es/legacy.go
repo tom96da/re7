@@ -108,5 +108,5 @@ func classLetterK(c *parse.Cursor) (rune, error) {
 		return 'k', nil
 	}
 	c.Reset(c.Pos() - 1)
-	return 0, c.Fail("invalid escape") //nolint:wrapcheck // already a *re7.SyntaxError
+	return 0, c.Fail("invalid escape")
 }

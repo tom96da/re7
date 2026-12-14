@@ -289,7 +289,7 @@ func (r *classReader) text(chars []rune) classSet {
 }
 
 func (r *classReader) fail(msg string) error {
-	return r.c.Fail(msg) //nolint:wrapcheck // already a *re7.SyntaxError
+	return r.c.Fail(msg)
 }
 
 func (r *classReader) character() (rune, error) {

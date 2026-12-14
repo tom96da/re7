@@ -102,7 +102,7 @@ func groupName(c *parse.Cursor) (string, error) {
 	if name := c.Since(start); name != "" && c.Eat(">") {
 		return name, nil
 	}
-	return "", c.Fail("invalid named capture") //nolint:wrapcheck // already a *re7.SyntaxError
+	return "", c.Fail("invalid named capture")
 }
 
 func isAlphanumeric(c byte) bool {
@@ -194,7 +194,7 @@ func octalEscape(c *parse.Cursor) (rune, error) {
 func longOctalEscape(c *parse.Cursor) (rune, error) {
 	if next, ok := c.Peek(); !ok || next < '0' || next >= '0'+octalBase {
 		c.Reset(c.Pos() - 1)
-		return 0, c.Fail("invalid escape sequence") //nolint:wrapcheck // already a *re7.SyntaxError
+		return 0, c.Fail("invalid escape sequence")
 	}
 	return octalEscape(c)
 }
@@ -204,7 +204,7 @@ func hexEscape(c *parse.Cursor) (rune, error) {
 		if value, ok := c.Hex(2); ok { //nolint:mnd // the digits of one byte
 			return value, nil
 		}
-		return 0, c.Fail("invalid escape sequence") //nolint:wrapcheck // already a *re7.SyntaxError
+		return 0, c.Fail("invalid escape sequence")
 	}
 	var value rune
 	digits := 0
@@ -213,7 +213,7 @@ func hexEscape(c *parse.Cursor) (rune, error) {
 		digits++
 	}
 	if digits == 0 || value > unicode.MaxRune || !c.Eat("}") {
-		return 0, c.Fail("invalid escape sequence") //nolint:wrapcheck // already a *re7.SyntaxError
+		return 0, c.Fail("invalid escape sequence")
 	}
 	return value, nil
 }

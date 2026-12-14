@@ -35,6 +35,9 @@ linters:
     interfacebloat:
       max: 5
 
+    wrapcheck:
+      extra-ignore-sigs:
+        - internal/parse.Cursor).Fail(  # the syntax error already says where and why
     varnamelen:
       max-distance: 8
       min-name-length: 3

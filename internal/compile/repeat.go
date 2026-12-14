@@ -46,6 +46,7 @@ func (c *compiler) repeat(n *ast.Node) error {
 func (c *compiler) repeatSize(n *ast.Node) int {
 	written, body := c.writtenSize(n)
 	if c.countable(n) && written > c.countAbove {
+		c.long = true
 		return body + engine.CountInsts + branchInsts
 	}
 	return written
@@ -140,12 +141,17 @@ func (c *compiler) split() int {
 		c.emit(engine.Inst{Op: engine.OpLoopCheck, Arg: reg})
 		c.emit(engine.Inst{Op: engine.OpLoopMark, Arg: reg})
 	}
+	return c.emit(engine.Inst{Op: engine.OpSplit, Arg2: c.remembered(c.kind), Within: c.within})
+}
+
+// remembered returns kind for a branch here whose failures can be remembered, and otherwise Unremembered.
+func (c *compiler) remembered(kind int) int {
 	// Avoids remembering failures of a branch read from right to left. An iteration there can come back to where it began.
-	// In a counted loop, what follows a branch depends on the count.
-	if c.backward || c.counting > 0 {
-		return c.emit(engine.Inst{Op: engine.OpSplit, Arg2: engine.Unremembered})
+	// A branch that is taken only once at a position would be taken at one count of a loop and skipped at the others.
+	if c.backward || c.counting > 0 && !c.rules.RejectEmptyIterations {
+		return engine.Unremembered
 	}
-	return c.emit(engine.Inst{Op: engine.OpSplit, Arg2: c.guard})
+	return kind
 }
 
 // branch makes the split choose between the code that follows it and exit.
@@ -181,14 +187,19 @@ func (c *compiler) guarded(sub *ast.Node) error {
 // checked emits an iteration that fails when it matches the empty string.
 func (c *compiler) checked(sub *ast.Node) error {
 	reg := c.register()
-	outer := c.guard
-	c.guard = c.emit(engine.Inst{Op: engine.OpLoopMark, Arg: reg, Arg2: outer})
-	defer func() { c.guard = outer }()
+	within := c.within
+	c.within = c.mark(reg)
+	defer func() { c.within = within }()
 	if err := c.iteration(sub); err != nil {
 		return err
 	}
 	c.emit(engine.Inst{Op: engine.OpLoopCheck, Arg: reg})
 	return nil
+}
+
+// mark emits an OpLoopMark that begins an iteration in register reg, and returns where it is.
+func (c *compiler) mark(reg int) int32 {
+	return int32(c.emit(engine.Inst{Op: engine.OpLoopMark, Arg: reg, Within: c.within})) //nolint:gosec // below maxInsts
 }
 
 // nullable reports whether n can match the empty string.

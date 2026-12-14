@@ -35,9 +35,9 @@ const maxInsts = 128 << 20 / int(unsafe.Sizeof(engine.Inst{}))
 // preallocated is how many instructions are made room for at once.
 const preallocated = 1 << 16
 
-// maxUnrolled is how many instructions a repetition is written out to at most in a pattern that counts some.
-// Keeps a short repetition written out, as copies run faster than a count and let the failures in them be remembered.
-const maxUnrolled = 1 << 10
+// maxUnrolled is how many instructions a repetition is written out to at most. A longer one is counted, as a program
+// with it written out is too long to run as a DFA, which is what copies are faster for.
+const maxUnrolled = maxDFAInsts
 
 // unrolled is the value of countAbove for a compiler that counts no repetition.
 const unrolled = -1
@@ -51,15 +51,25 @@ type compiler struct {
 	closures   map[*ast.Node][]ast.Range
 	classes    map[*ast.Node]int // The set of each class compiled so far.
 	copied     bool              // A repetition compiles its body more than once.
+	long       bool              // A repetition is counted, which the sizing of the pattern finds out.
 	backward   bool              // What is being compiled is read from right to left.
 	risky      bool              // A repetition in the pattern can match one text in many ways.
-	guard      int               // Where the innermost iteration that is checked at its end is marked, or 0.
+	references bool              // The pattern has a back reference.
+	// Where the innermost iteration around what is being compiled begins, an OpLoopMark or an OpLoopHead, or 0.
+	within int32
+	// How a branch here remembers its failures, which is 0 outside every counted loop.
+	kind int
 	// The alternation that the whole pattern is, whose alternatives each check that the text left is long enough.
 	top *ast.Node
 }
 
 func Compile(tree *ast.Tree, rules ast.Rules) (*engine.Code, error) {
-	c := newCompiler(tree, rules, unrolled)
+	c := newCompiler(tree, rules, maxUnrolled)
+	// With a back reference, a failure is kept with what the groups hold that can still be read. Copies each tell
+	// which groups those are, and the iterations of a count would share the groups of them all, which fills the table.
+	if c.references {
+		c.countAbove = unrolled
+	}
 	size := c.size(tree.Root)
 	// Avoids writing out a pattern that cannot fit, which would take long and much memory before it fails.
 	if size+frameInsts <= maxInsts || least(tree.Root)+frameInsts <= maxInsts {
@@ -68,15 +78,9 @@ func Compile(tree *ast.Tree, rules ast.Rules) (*engine.Code, error) {
 			return code, err
 		}
 	}
-	// A pattern that does not fit written out counts its long repetitions, and then all of them.
-	for _, above := range [...]int{maxUnrolled, 0} {
-		c = newCompiler(tree, rules, above)
-		code, err := c.compile(tree, c.size(tree.Root))
-		if !errors.Is(err, ErrTooLarge) {
-			return code, err
-		}
-	}
-	return nil, ErrTooLarge
+	// A pattern that does not fit with its short repetitions written out counts them all.
+	c = newCompiler(tree, rules, 0)
+	return c.compile(tree, c.size(tree.Root))
 }
 
 func newCompiler(tree *ast.Tree, rules ast.Rules, countAbove int) *compiler {
@@ -86,7 +90,8 @@ func newCompiler(tree *ast.Tree, rules ast.Rules, countAbove int) *compiler {
 	setPrefix(code, tree, &rules)
 	setRequired(code, tree, &rules)
 	code.Terminators = -1
-	c := &compiler{code: code, rules: rules, risky: risky(tree.Root), countAbove: countAbove}
+	c := &compiler{code: code, rules: rules, countAbove: countAbove}
+	c.risky, c.references = risky(tree.Root), refers(tree.Root)
 	if tree.Names != nil {
 		names := tree.Names
 		code.Names = &names
@@ -118,6 +123,10 @@ func (c *compiler) compile(tree *ast.Tree, size int) (*engine.Code, error) {
 	code.MinLength = shortest(tree.Root)
 	inners := setInner(code, tree, &c.rules)
 	number(code, c.risky)
+	// Avoids going through the program for a pattern that counts no repetition, as most do not.
+	if c.long {
+		setNeeds(code)
+	}
 	code.Prepare()
 	plan(code, tree, c.rules, inners)
 	return code, nil
@@ -179,10 +188,12 @@ func setAnchored(code *engine.Code) {
 	}
 }
 
-// number gives the branches their rows, and finds out whether backtracks are counted and failures can be remembered.
+// number counts the branches and gives them their rows, and finds out whether backtracks are counted and failures
+// can be remembered.
 func number(code *engine.Code, risky bool) {
 	code.Memoizable = true
-	references := false
+	references, counted := false, false
+	rows := 0
 	// A program with a loop, or with a repetition that can go many ways, can take long to fail.
 	code.Counted = risky
 	for i := range code.Insts {
@@ -191,12 +202,12 @@ func number(code *engine.Code, risky bool) {
 			code.Counted = code.Counted || inst.Out <= i
 		case engine.OpSplit:
 			code.Counted = code.Counted || inst.Out <= i || inst.Alt <= i
-			inst.Arg = int(code.Rows)
 			code.Splits++
-			// A row for the branch, and one for each iteration around it that can have begun at the position.
-			code.Rows++
-			for mark := inst.Arg2; mark > 0; mark = code.Insts[mark].Arg2 {
-				code.Rows++
+			counted = counted || inst.Arg2 > 0
+			// The rows of the branches outside every counted loop come first, so that a table can hold them alone.
+			if inst.Arg2 == 0 {
+				inst.Arg = rows
+				rows += plainRows(code, inst)
 			}
 		case engine.OpLoopNext:
 			code.Counted = true
@@ -208,6 +219,57 @@ func number(code *engine.Code, risky bool) {
 		code.Keyed = engine.Keyable(code)
 		code.Memoizable = code.Keyed
 	}
+	if rows > engine.MaxRows {
+		code.Memoizable = false
+		return
+	}
+	code.PlainRows, code.Rows = int32(rows), int32(rows)
+	// Avoids going through the program again for a pattern without a counted loop, as most are.
+	if counted {
+		giveCountedRows(code)
+	}
+}
+
+// plainRows returns the rows of a branch outside every counted loop, which are one for the branch and one for each
+// iteration around it that can have begun at the position.
+func plainRows(code *engine.Code, branch *engine.Inst) int {
+	rows := 1
+	for mark := branch.Within; mark > 0; mark = code.Insts[mark].Within {
+		rows++
+	}
+	return rows
+}
+
+// giveCountedRows gives each branch in a counted loop whose failures are remembered its first row in the table, of
+// bits or of least counts.
+func giveCountedRows(code *engine.Code) {
+	rows, least := int(code.Rows), 0
+	for i := range code.Insts {
+		if inst := &code.Insts[i]; inst.Op == engine.OpSplit && inst.Arg2 > 0 {
+			rows, least = giveCounted(code, inst, rows, least)
+		}
+	}
+	code.Rows, code.Least = int32(rows), int32(least) //nolint:gosec // no more than engine.MaxRows
+}
+
+// giveCounted gives a branch in a counted loop its first row after the rows of bits and of least counts given so
+// far, and returns how many there are then.
+func giveCounted(code *engine.Code, inst *engine.Inst, rows, least int) (int, int) {
+	// A table keyed by what groups hold has no rows of least counts.
+	if code.Keyed && inst.Arg2 == engine.Monotone {
+		inst.Arg2 = engine.Counted
+	}
+	own := code.RowsOf(inst)
+	switch {
+	case inst.Arg2 == engine.Monotone && least+own <= engine.MaxRows:
+		inst.Arg, least = least, least+own
+	case inst.Arg2 == engine.Counted && rows+own <= engine.MaxRows:
+		inst.Arg, rows = rows, rows+own
+	default:
+		// The counts around the branch are more than rows can be numbered.
+		inst.Arg2 = engine.Unremembered
+	}
+	return rows, least
 }
 
 // Avoids a flag that the machine would read at each boundary.
@@ -384,10 +446,10 @@ func (c *compiler) look(n *ast.Node) error {
 	c.register()
 	outer := c.backward
 	c.backward = n.Behind
-	// Avoids a row for an iteration around the lookaround, which the body does not end.
-	guard := c.guard
-	c.guard = 0
-	defer func() { c.backward, c.guard = outer, guard }()
+	// Avoids rows for the iterations around the lookaround, which the body does not reach.
+	within, kind := c.within, c.kind
+	c.within, c.kind = 0, 0
+	defer func() { c.backward, c.within, c.kind = outer, within, kind }()
 	start := c.emit(engine.Inst{Op: open, Arg: reg})
 	if err := c.node(n.Subs[0]); err != nil {
 		return err

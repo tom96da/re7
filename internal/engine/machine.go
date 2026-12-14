@@ -31,6 +31,7 @@ type Machine struct {
 	caps      []int
 	regs      []int
 	stack     []frame
+	runs      []stretch // For each register of an OpCount, what it last read of the text, made once needed.
 	memo      memo
 	budget    int  // Backtracks left before failures are remembered.
 	retry     bool // The last run stopped as the allowance was used up.
@@ -194,6 +195,10 @@ func has[T Unit](p *Code, s []T, from int) bool {
 
 // run tries to match at start. A failed run leaves m.caps as it found them.
 func run[M mode, T Unit](m *Machine, p *Code, s []T, start int) bool {
+	// Avoids a try where the text left is too short for a match.
+	if len(s)-start < p.MinLength {
+		return false
+	}
 	// Avoids the stack of a run where the next character tells the way at each branch. A program without groups is left
 	// to the stack, which runs it faster.
 	if p.NumGroups > 0 && p.DFA && m.target == anyEnd {
@@ -312,20 +317,23 @@ func execute[M mode, B budgeting, T Unit](m *Machine, p *Code, s []T, start int)
 			m.stack = append(m.stack, frame{frameBranch, inst.Alt, pos})
 			pc = inst.Out
 		case OpMark:
-			m.memo.mark(inst.Arg*m.memo.stride + pos)
+			m.memo.mark(pos)
 			ok = false
 		case OpSplitMemo:
 			if ok = m.enter(p, inst, pos); ok {
 				m.stack = append(m.stack, frame{frameBranch, inst.Alt, pos})
 				pc = inst.Out
 			}
+		case OpRecord:
+			m.record(p, inst, pos)
+			ok = false
 		case OpSplitKeyed:
 			if ok = m.enterKeyed(p, inst, pos); ok {
 				m.stack = append(m.stack, frame{frameBranch, inst.Alt, pos})
 				pc = inst.Out
 			}
 		case OpMarkKeyed:
-			m.memo.keyed.add(p, inst, pos, m.caps)
+			m.markKeyed(p, inst, pos)
 			ok = false
 		case OpJmp:
 			pc = inst.Out

@@ -5,6 +5,7 @@ package compile
 
 import (
 	"math"
+	"slices"
 
 	"github.com/tom96da/re7/internal/ast"
 	"github.com/tom96da/re7/internal/engine"
@@ -17,17 +18,14 @@ func (c *compiler) countable(n *ast.Node) bool {
 
 // counts tells whether n is to be counted where it is.
 func (c *compiler) counts(n *ast.Node) bool {
-	if !c.countable(n) {
+	// Avoids sizing each repetition again in a pattern whose sizing found none to count, as in most patterns.
+	if !c.long || !c.countable(n) {
 		return false
 	}
 	// Where the rules are those of Go's regexp, a loop that can match nothing guards each of its branches, and a count
-	// would make the iterations share one guard.
-	if !c.rules.RejectEmptyIterations && (c.emptyLoops > 0 || nullable(n.Subs[0])) {
-		return false
-	}
-	// Keeps a count from taking exponential time on a body that can match one text in many ways, as the failures
-	// inside a count are not remembered.
-	if ambiguous(n.Subs[0]) {
+	// would make the iterations share one guard. The failures inside a count are not remembered there either, which
+	// would give a body that can match one text in many ways exponential time.
+	if !c.rules.RejectEmptyIterations && (c.emptyLoops > 0 || nullable(n.Subs[0]) || ambiguous(n.Subs[0])) {
 		return false
 	}
 	written, _ := c.writtenSize(n)
@@ -71,26 +69,116 @@ func (c *compiler) countOne(sub *ast.Node, low, high int, lazy bool) error {
 
 // loop emits a body that a register counts the iterations of.
 func (c *compiler) loop(sub *ast.Node, low, high int, lazy bool) error {
-	check := c.rules.RejectEmptyIterations && high != low && nullable(sub)
+	empty := c.emptyIterations(sub, low, high)
 	reg := c.register()
-	if check {
+	if empty != 0 {
 		c.register()
 	}
 	c.emit(engine.Inst{Op: engine.OpLoop, Arg: reg, Arg2: low})
-	head := c.emit(engine.Inst{Op: engine.OpLoopHead, Arg: reg, Arg2: high})
+	head := c.emit(engine.Inst{Op: engine.OpLoopHead, Arg: reg, Arg2: high, Within: c.within})
+	within, kind := c.within, c.kind
+	c.within = int32(head) //nolint:gosec // below maxInsts
 	c.counting++
-	defer func() { c.counting-- }()
-	next := engine.Inst{Op: engine.OpLoopNext, Arg: reg, Out: head}
-	if check {
-		c.emit(engine.Inst{Op: engine.OpLoopMark, Arg: reg + 1})
-		next.Arg2 = 1
+	defer func() {
+		c.within, c.kind = within, kind
+		c.counting--
+	}()
+	split := -1
+	if low != high {
+		// The iterations that can follow a count can follow a smaller one too.
+		split = c.emit(engine.Inst{Op: engine.OpSplit, Arg2: c.remembered(engine.Monotone), Within: c.within})
+	}
+	c.kind = bodyKind(sub, low)
+	body := c.pc()
+	if empty != 0 {
+		c.within = c.mark(reg + 1)
 	}
 	if err := c.iteration(sub); err != nil {
 		return err
 	}
-	c.emit(next)
-	c.branch(head, c.pc(), lazy)
+	c.emit(engine.Inst{Op: engine.OpLoopNext, Arg: reg, Arg2: empty, Out: head})
+	c.code.Insts[head].Out, c.code.Insts[head].Alt = body, c.pc()
+	if split >= 0 {
+		c.branch(split, c.pc(), lazy)
+	}
 	return nil
+}
+
+// bodyKind returns how the branches in the body of a counted loop of at least low iterations remember their failures.
+func bodyKind(sub *ast.Node, low int) int {
+	switch {
+	case !ambiguous(sub):
+		// The body matches a text in one way only, so no failure in it is met twice.
+		return engine.Unremembered
+	case low <= 1 || skippable(sub):
+		// What can follow an iteration at a count can follow it at a smaller one too, where an iteration can match
+		// nothing to make up the least count or there is no least count to make up.
+		return engine.Monotone
+	}
+	return engine.Counted
+}
+
+// skippable tells whether n can match the empty string whatever the text is.
+func skippable(n *ast.Node) bool {
+	switch n.Kind { //nolint:exhaustive // what is not read here takes a character or depends on the text
+	case ast.KindEmpty:
+		return true
+	case ast.KindConcat:
+		return !slices.ContainsFunc(n.Subs, func(sub *ast.Node) bool { return !skippable(sub) })
+	case ast.KindAlt:
+		return slices.ContainsFunc(n.Subs, skippable)
+	case ast.KindRepeat:
+		return n.Lo == 0 || skippable(n.Subs[0])
+	case ast.KindGroup:
+		return skippable(n.Subs[0])
+	}
+	return false
+}
+
+// emptyIterations returns the flags of what a counted loop does with an iteration that matches nothing.
+func (c *compiler) emptyIterations(sub *ast.Node, low, high int) int {
+	if !c.rules.RejectEmptyIterations {
+		return 0
+	}
+	flags := 0
+	if high != low && nullable(sub) {
+		flags |= engine.EmptyFails
+	}
+	// No back reference can tell apart the iterations below the least count that match nothing one after another.
+	if low > 1 && !c.backward && !c.references {
+		switch {
+		case emptyLast(sub):
+			// Such an iteration has failed every other way at its position, and so would each one after it up to the
+			// least count.
+			flags |= engine.EmptySkips
+		case nullable(sub):
+			flags |= engine.EmptyLeaps
+		}
+	}
+	return flags
+}
+
+// emptyLast tells whether n can match the empty string whatever the text is, and tries that after every other way.
+func emptyLast(n *ast.Node) bool {
+	switch n.Kind { //nolint:exhaustive // what is not read here takes a character or depends on the text
+	case ast.KindEmpty:
+		return true
+	case ast.KindConcat:
+		return !slices.ContainsFunc(n.Subs, func(sub *ast.Node) bool { return !emptyLast(sub) })
+	case ast.KindAlt:
+		last := len(n.Subs) - 1
+		return !slices.ContainsFunc(n.Subs[:last], nullable) && emptyLast(n.Subs[last])
+	case ast.KindRepeat:
+		return !n.Lazy && n.Lo == 0 && n.Hi != 0 && !nullable(n.Subs[0])
+	case ast.KindGroup:
+		return emptyLast(n.Subs[0])
+	}
+	return false
+}
+
+// refers tells whether n has a back reference.
+func refers(n *ast.Node) bool {
+	return n.Kind == ast.KindBackref || slices.ContainsFunc(n.Subs, refers)
 }
 
 // least returns how many instructions n is written out to at the fewest, and no more than maxInsts.
@@ -138,4 +226,51 @@ func productOf(a, b int) int {
 		return math.MaxInt
 	}
 	return a * b
+}
+
+// setNeeds finds for each counted loop the fewest units that a match has after it, which is where the loop stops
+// iterating in a text that ends.
+func setNeeds(code *engine.Code) {
+	// The fewest units from each instruction to the match, or to where a lookaround ends.
+	fewest := make([]int, len(code.Insts)+1)
+	for pc := range code.Insts {
+		fewest[pc] = math.MaxInt
+	}
+	// A jump back, as of a loop, lets a later round lower what an earlier one found.
+	for changed := true; changed; {
+		changed = false
+		for pc := len(code.Insts) - 1; pc >= 0; pc-- {
+			if units := unitsFrom(code, fewest, pc); units < fewest[pc] {
+				fewest[pc], changed = units, true
+			}
+		}
+	}
+	for pc := range code.Insts {
+		if inst := &code.Insts[pc]; inst.Op == engine.OpLoop {
+			inst.Out = 0
+			if after := fewest[code.Insts[pc+1].Alt]; after != math.MaxInt {
+				inst.Out = after
+			}
+		}
+	}
+}
+
+// unitsFrom returns the fewest units from the instruction at pc on, given those from the instructions after it.
+func unitsFrom(code *engine.Code, fewest []int, pc int) int {
+	inst := &code.Insts[pc]
+	switch inst.Op { //nolint:exhaustive // the others take nothing and go on at the next instruction
+	case engine.OpMatch, engine.OpLookEnd, engine.OpNotEnd, engine.OpBack:
+		// What is read leftward takes no units of the text left.
+		return 0
+	case engine.OpRune, engine.OpRuneFold, engine.OpAny, engine.OpClass:
+		return sumOf(fewest[pc+1], 1)
+	case engine.OpCount:
+		return sumOf(fewest[pc+engine.CountInsts], inst.Arg)
+	case engine.OpSplit, engine.OpLoopHead:
+		return min(fewest[inst.Out], fewest[inst.Alt])
+	case engine.OpJmp, engine.OpLoopNext, engine.OpLook, engine.OpNot:
+		// A lookaround takes nothing, and what follows it is at Out.
+		return fewest[inst.Out]
+	}
+	return fewest[pc+1]
 }

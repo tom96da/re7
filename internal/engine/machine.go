@@ -28,13 +28,16 @@ type frame struct {
 // Machine holds the working state of a match. It is reused between matches so that matching does not
 // allocate. One Machine serves one match at a time.
 type Machine struct {
-	caps      []int
-	regs      []int
-	stack     []frame
-	runs      []stretch // For each register of an OpCount, what it last read of the text, made once needed.
-	memo      memo
-	budget    int  // Backtracks left before failures are remembered.
-	retry     bool // The last run stopped as the allowance was used up.
+	caps  []int
+	regs  []int
+	stack []frame
+	memo  memo
+	// The two below keep every field after them where it was before they were added. With those fields eight bytes
+	// off, a search for a long literal took half again as long.
+	part      int32 // Where the next run begins in the program, if not at its first instruction.
+	counted   bool  // The search ran a count, or recorded a failure in a counted loop.
+	budget    int   // Backtracks left before failures are remembered.
+	retry     bool  // The last run stopped as the allowance was used up.
 	literals  lookout
 	dfas      [3]*dfa // Forward, backward, and backward over what comes before the Pivot, made on first use.
 	oracle    oracle
@@ -42,6 +45,7 @@ type Machine struct {
 	target    int  // Where a match must end, or anyEnd, or widest for a run that looks for the farthest end.
 	farthest  int  // The farthest end that a run with the target widest has reached.
 	allowance int  // Backtracks left for all the longest runs in the text.
+	counts    counting
 }
 
 const (
@@ -282,12 +286,20 @@ func runBounded[M mode, T Unit](m *Machine, p *Code, s []T, start int) bool {
 	return matched
 }
 
+// execute tries to match at start. If the machine has a part of the program to run instead, within such a try, it
+// runs the program from there at start, on the frames above those of the try.
+//
 //nolint:cyclop,funlen,gocognit // one switch over the opcodes keeps dispatch in one place
 func execute[M mode, B budgeting, T Unit](m *Machine, p *Code, s []T, start int) bool {
-	m.stack = m.stack[:0]
-	// The marks of a run that failed are failures, which stay.
-	m.memo.marked = m.memo.marked[:0]
+	// Keeps the first instruction known for a try at a start, which reading it from the machine would not.
 	pc, pos := 0, start
+	if m.part == 0 {
+		m.stack = m.stack[:0]
+		// The marks of a run that failed are failures, which stay.
+		m.memo.marked = m.memo.marked[:0]
+	} else {
+		pc, m.part = int(m.part), 0
+	}
 	for {
 		// Avoids copying the instruction at each step.
 		inst := &p.Insts[pc]
@@ -373,6 +385,8 @@ func execute[M mode, B budgeting, T Unit](m *Machine, p *Code, s []T, start int)
 			pc += BackInsts
 		case OpCount, OpFewer, OpMore, OpLoop, OpLoopHead, OpLoopNext:
 			pc, pos, ok = repeat[M](m, p, inst, pc, s, pos)
+		case OpStop:
+			return false
 		}
 		if !ok {
 			if counts[B]() && m.spent() {

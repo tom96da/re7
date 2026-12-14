@@ -11,6 +11,13 @@ import (
 )
 
 func (c *compiler) repeat(n *ast.Node) error {
+	c.repeats++
+	err := c.repetition(n)
+	c.repeats--
+	return err
+}
+
+func (c *compiler) repetition(n *ast.Node) error {
 	sub := n.Subs[0]
 	if c.counts(n) {
 		return c.counted(n)

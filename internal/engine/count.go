@@ -21,6 +21,9 @@ func repeat[M mode, T Unit](m *Machine, p *Code, inst *Inst, pc int, s []T, pos 
 		pc++
 	case OpLoop:
 		m.setReg(inst.Arg, 0)
+		if m.counts.sets && !canEnter[M](m, p, s, pc, pos) {
+			return pc, pos, false
+		}
 		// Avoids a step for the OpLoopHead, which always follows.
 		pc, ok = m.head(p, pc+1, len(s)-pos)
 	case OpLoopHead:
@@ -28,11 +31,16 @@ func repeat[M mode, T Unit](m *Machine, p *Code, inst *Inst, pc int, s []T, pos 
 	default:
 		// Keeps the iteration that matched nothing out of line, as the call would keep the others from being counted
 		// here.
-		if inst.Arg2 != 0 && pos == m.regs[inst.Arg+1] {
+		switch {
+		case m.counts.sets:
+			if !iterateSets[M](m, p, inst, s, pos) {
+				return pc, pos, false
+			}
+		case inst.Arg2 != 0 && pos == m.regs[inst.Arg+1]:
 			if !m.iterateEmpty(p, inst, len(s)-pos) {
 				return pc, pos, false
 			}
-		} else {
+		default:
 			m.setReg(inst.Arg, m.regs[inst.Arg]+1)
 		}
 		// Avoids a step for the OpLoopHead that the iteration goes back to.
@@ -43,10 +51,11 @@ func repeat[M mode, T Unit](m *Machine, p *Code, inst *Inst, pc int, s []T, pos 
 
 func countRange[M mode, T Unit](m *Machine, p *Code, inst *Inst, pc int, s []T, pos int) (int, bool) {
 	one := &p.Insts[pc+1]
-	if m.runs == nil {
-		m.runs = make([]stretch, p.NumRegs)
+	if m.counts.runs == nil {
+		m.counts.runs = make([]stretch, p.NumRegs)
 	}
-	known := &m.runs[inst.Out]
+	m.counted = true
+	known := &m.counts.runs[inst.Out]
 	// Each character takes a unit at least. Read from any position in the run, the characters end no later than the
 	// run, as reading from inside a character of the run comes to the start of the next one.
 	if known.closed && known.start <= pos && pos <= known.end && known.end-pos < inst.Arg {

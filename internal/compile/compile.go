@@ -47,6 +47,8 @@ type compiler struct {
 	rules      ast.Rules
 	emptyLoops int // Depth of loops with a nullable body.
 	counting   int // Depth of counted loops.
+	repeats    int // Depth of repetitions.
+	looks      int // Depth of lookarounds.
 	countAbove int // A repetition that would be written out to more instructions than this is counted.
 	closures   map[*ast.Node][]ast.Range
 	classes    map[*ast.Node]int // The set of each class compiled so far.
@@ -54,7 +56,7 @@ type compiler struct {
 	long       bool              // A repetition is counted, which the sizing of the pattern finds out.
 	backward   bool              // What is being compiled is read from right to left.
 	risky      bool              // A repetition in the pattern can match one text in many ways.
-	references bool              // The pattern has a back reference.
+	references bool              // The pattern has a back reference, which the sizing of the pattern finds out.
 	// Where the innermost iteration around what is being compiled begins, an OpLoopMark or an OpLoopHead, or 0.
 	within int32
 	// How a branch here remembers its failures, which is 0 outside every counted loop.
@@ -65,12 +67,13 @@ type compiler struct {
 
 func Compile(tree *ast.Tree, rules ast.Rules) (*engine.Code, error) {
 	c := newCompiler(tree, rules, maxUnrolled)
+	size := c.size(tree.Root)
 	// With a back reference, a failure is kept with what the groups hold that can still be read. Copies each tell
 	// which groups those are, and the iterations of a count would share the groups of them all, which fills the table.
-	if c.references {
-		c.countAbove = unrolled
+	if c.references && c.long {
+		c.countAbove, c.long = unrolled, false
+		size = c.size(tree.Root)
 	}
-	size := c.size(tree.Root)
 	// Avoids writing out a pattern that cannot fit, which would take long and much memory before it fails.
 	if size+frameInsts <= maxInsts || least(tree.Root)+frameInsts <= maxInsts {
 		code, err := c.compile(tree, size)
@@ -91,7 +94,7 @@ func newCompiler(tree *ast.Tree, rules ast.Rules, countAbove int) *compiler {
 	setRequired(code, tree, &rules)
 	code.Terminators = -1
 	c := &compiler{code: code, rules: rules, countAbove: countAbove}
-	c.risky, c.references = risky(tree.Root), refers(tree.Root)
+	c.risky = risky(tree.Root)
 	if tree.Names != nil {
 		names := tree.Names
 		code.Names = &names
@@ -310,7 +313,11 @@ func (c *compiler) size(n *ast.Node) int {
 	total := 0
 	switch n.Kind {
 	case ast.KindEmpty:
-	case ast.KindRune, ast.KindAny, ast.KindClass, ast.KindAssert, ast.KindBackref:
+	case ast.KindRune, ast.KindAny, ast.KindClass, ast.KindAssert:
+		total = 1
+	case ast.KindBackref:
+		// Avoids going through the pattern once more to find out whether it has a back reference.
+		c.references = true
 		total = 1
 	case ast.KindConcat, ast.KindAlt:
 		for _, sub := range n.Subs {
@@ -444,6 +451,8 @@ func (c *compiler) look(n *ast.Node) error {
 	// The end of the body learns from these how deep the stack was and where the body started.
 	reg := c.register()
 	c.register()
+	c.looks++
+	defer func() { c.looks-- }()
 	outer := c.backward
 	c.backward = n.Behind
 	// Avoids rows for the iterations around the lookaround, which the body does not reach.

@@ -41,6 +41,7 @@ const (
 	OpSplitMemo             // The same, and skip it where it has failed before.
 	OpMark                  // Remember a failure at the bit of the table that the position stands for, and fail.
 	OpRecord                // Remember a failure of the branch at Arg, which is in a counted loop, and fail.
+	OpStop                  // End a run of a part of the program, which has failed.
 	OpJmp                   // Continue at Out.
 	OpSave                  // Store the position in capture slot Arg.
 	OpAssert                // Check the assertion Assert, with the line terminators in Sets[Arg].
@@ -67,7 +68,8 @@ const (
 	OpFewer // Give back the last character that the OpCount two before took.
 	OpMore  // Take one more character for the OpCount two before.
 	// OpLoop starts the count in register Arg of a loop that is to make at least Arg2 iterations. Out is the fewest
-	// units that a match has after the loop.
+	// units that a match has after the loop. Alt is set if what follows the loop and what an iteration can take depend
+	// on the position alone, and the body has no loop.
 	OpLoop
 	// OpLoopHead enters the body at Out below the least count of the OpLoop before, leaves at Alt from Arg2 on, and in
 	// between goes on to the branch that follows, which chooses between the two. It fails where fewer units are left

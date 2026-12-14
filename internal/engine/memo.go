@@ -31,20 +31,14 @@ const (
 type memo struct {
 	bits []uint64
 	// Avoids eight bytes for each entry, as the index of a word fits in four.
-	dirty []int32 // The words of bits that may hold a mark, unless the list is full. The others are zero.
-	// For each row of least counts and each position, one more than the least count that has failed there, or 0.
-	least   []int32
-	lowered []int32 // The entries of least that may be set, unless the list is full. The others are zero.
-	stride  int     // Positions of the text, one more than its length.
-	rows    int     // The rows of bits that the table holds. The failures of the rows after them are in sparse.
-	leasts  int     // The rows of least counts that the table holds, likewise.
-	marks   int     // Where the OpMark is.
-	on      bool    // Failures are being remembered.
-	once    bool    // A branch is marked when it is taken, not when it fails.
-	marked  []int   // The marks made by the run, which a match does not leave behind.
-	ready   bool    // The table holds the failures in the text being searched, which stay true for it.
-	sparse  sparse
-	keyed   keyed // The failures of a program with back references.
+	dirty  []int32 // The words of bits that may hold a mark, unless the list is full. The others are zero.
+	stride int     // Positions of the text, one more than its length.
+	marks  int     // Where the OpMark is. The OpStop follows it.
+	on     bool    // Failures are being remembered.
+	once   bool    // A branch is marked when it is taken, not when it fails.
+	marked []int   // The marks made by the run, which a match does not leave behind.
+	ready  bool    // The table holds the failures in the text being searched, which stay true for it.
+	keyed  keyed   // The failures of a program with back references.
 }
 
 // Types, not values, to keep a branch on counting out of the code made for one.
@@ -63,7 +57,11 @@ func counts[B budgeting]() bool {
 }
 
 func (m *Machine) begin(p *Code, units int) {
-	clear(m.runs)
+	// Avoids clearing at each search what only a search that ran a count leaves behind.
+	if m.counted {
+		m.counts.forget()
+		m.counted = false
+	}
 	m.literals.ready = false
 	m.oracle = oracle{}
 	// A table is of one text, and a search of a program that does not count its backtracks can still make one.
@@ -104,11 +102,12 @@ func (m *Machine) remember(p *Code, units int) bool {
 			m.memo.ready = true
 		}
 	} else if !m.memo.ready {
-		m.memo.wipe((rows*stride+wordBits-1)/wordBits, leasts*stride)
-		m.memo.sparse.reset((maxMemoBits - rows*stride - leastBits*leasts*stride) / sparseSlotBits)
+		m.memo.wipe((rows*stride + wordBits - 1) / wordBits)
+		m.counts.wipe(leasts * stride)
+		m.counts.sparse.reset((maxMemoBits - rows*stride - leastBits*leasts*stride) / sparseSlotBits)
 		m.memo.ready = true
 	}
-	m.memo.stride, m.memo.rows, m.memo.leasts = stride, rows, leasts
+	m.memo.stride, m.counts.rows, m.counts.leasts = stride, rows, leasts
 	m.memo.marks = len(p.Insts)
 	m.memo.once = p.VisitOnce
 	m.memo.on = true
@@ -150,10 +149,10 @@ func (p *Code) remembering() *Code {
 	return p.memoized.Load()
 }
 
-// memoInsts returns the instructions of the copy that remembers failures. An OpMark follows the program, and then an
-// OpRecord for each branch in a counted loop, which the Arg2 of the branch then points to.
+// memoInsts returns the instructions of the copy that remembers failures. An OpMark and an OpStop follow the
+// program, and then an OpRecord for each branch in a counted loop, which the Arg2 of the branch then points to.
 func (p *Code) memoInsts() []Inst {
-	insts := append(slices.Clone(p.Insts), Inst{Op: OpMark})
+	insts := append(slices.Clone(p.Insts), Inst{Op: OpMark}, Inst{Op: OpStop})
 	for pc := range p.Insts {
 		if insts[pc].Op != OpSplit {
 			continue
@@ -230,13 +229,17 @@ func (m *Machine) begun(p *Code, branch *Inst, pos int) int {
 
 // enterCounted is enter for a branch in a counted loop, whose Arg2 is where its OpRecord is.
 func (m *Machine) enterCounted(p *Code, inst *Inst, pos int) bool {
+	if m.counts.collecting != 0 {
+		// What an iteration can take does not depend on the count, which the failures here are kept by.
+		return m.unseen(inst.Arg2, pos)
+	}
 	record := &p.Insts[inst.Arg2]
 	row, count := m.row(p, record, inst, pos)
 	if record.Arg2 == Monotone {
-		if least := m.memo.leastAt(row, pos); least != 0 && count >= int(least)-1 {
+		if least := m.leastAt(row, pos); least != 0 && count >= int(least)-1 {
 			return false
 		}
-	} else if m.memo.failedAt(row, pos) {
+	} else if m.failedAt(row, pos) {
 		return false
 	}
 	// Backtracking to the frame restores the registers, which tell the OpRecord the row again.
@@ -247,16 +250,19 @@ func (m *Machine) enterCounted(p *Code, inst *Inst, pos int) bool {
 // record remembers that the branch of the OpRecord inst has failed at pos.
 func (m *Machine) record(p *Code, inst *Inst, pos int) {
 	row, count := m.row(p, inst, &p.Insts[inst.Arg], pos)
-	table := &m.memo
+	counts := &m.counts
+	m.counted = true
+	counts.recorded++
+	counts.sets = counts.sets || counts.recorded > m.memo.stride
 	switch {
-	case inst.Arg2 != Monotone && row < table.rows:
-		table.mark(row*table.stride + pos)
+	case inst.Arg2 != Monotone && row < counts.rows:
+		m.memo.mark(row*m.memo.stride + pos)
 	case inst.Arg2 != Monotone:
-		table.sparse.set(table.key(row, pos), 1)
-	case row < table.leasts:
-		table.lower(row*table.stride+pos, m.widened(p, inst.Out, count, pos))
+		counts.sparse.set(m.key(row, pos), 1)
+	case row < counts.leasts:
+		counts.lower(row*m.memo.stride+pos, m.widened(p, inst.Out, count, pos))
 	default:
-		table.sparse.lower(table.key(row, pos)|1, m.widened(p, inst.Out, count, pos))
+		counts.sparse.lower(m.key(row, pos)|1, m.widened(p, inst.Out, count, pos))
 	}
 }
 
@@ -275,26 +281,26 @@ func (m *Machine) widened(p *Code, head, count, pos int) int {
 	return loop.Arg2
 }
 
-func (table *memo) failedAt(row, pos int) bool {
-	if row < table.rows {
-		cell := row*table.stride + pos
-		return table.bits[cell/wordBits]&(1<<(cell%wordBits)) != 0
+func (m *Machine) failedAt(row, pos int) bool {
+	if row < m.counts.rows {
+		cell := row*m.memo.stride + pos
+		return m.memo.bits[cell/wordBits]&(1<<(cell%wordBits)) != 0
 	}
-	return table.sparse.get(table.key(row, pos)) != 0
+	return m.counts.sparse.get(m.key(row, pos)) != 0
 }
 
 // leastAt returns one more than the least count that has failed in row at pos, or 0.
-func (table *memo) leastAt(row, pos int) int32 {
-	if row < table.leasts {
-		return table.least[row*table.stride+pos]
+func (m *Machine) leastAt(row, pos int) int32 {
+	if row < m.counts.leasts {
+		return m.counts.least[row*m.memo.stride+pos]
 	}
-	return table.sparse.get(table.key(row, pos) | 1)
+	return m.counts.sparse.get(m.key(row, pos) | 1)
 }
 
-// key returns what the failures of a row of bits at pos have in sparse. The same with the lowest bit set is the key
-// of a row of least counts.
-func (table *memo) key(row, pos int) uint64 {
-	return (uint64(row)*uint64(table.stride) + uint64(pos)) << 1 //nolint:gosec // neither is negative
+// key returns what the failures of a row of bits at pos have in the sparse table. The same with the lowest bit set
+// is the key of a row of least counts.
+func (m *Machine) key(row, pos int) uint64 {
+	return (uint64(row)*uint64(m.memo.stride) + uint64(pos)) << 1 //nolint:gosec // neither is negative
 }
 
 // row returns the row of the table that keeps the failures at pos of a branch in a counted loop, whose OpRecord is
@@ -363,7 +369,7 @@ func rowProduct(a, b int) int {
 	return a * b
 }
 
-func (table *memo) wipe(words, entries int) {
+func (table *memo) wipe(words int) {
 	// Avoids clearing the whole table, as a search can empty it at each start after using little of it.
 	if len(table.dirty) < table.listed() {
 		for _, word := range table.dirty {
@@ -374,15 +380,6 @@ func (table *memo) wipe(words, entries int) {
 	}
 	table.dirty = table.dirty[:0]
 	table.bits = resized(table.bits, words)
-	if len(table.lowered) < len(table.least)/listedShare {
-		for _, at := range table.lowered {
-			table.least[at] = 0
-		}
-	} else {
-		clear(table.least)
-	}
-	table.lowered = table.lowered[:0]
-	table.least = resized(table.least, entries)
 }
 
 // resized returns s with n elements, which are zero where s had none.
@@ -402,19 +399,6 @@ func (table *memo) mark(bit int) {
 		table.dirty = append(table.dirty, int32(word)) //nolint:gosec // below maxMemoBits
 	}
 	table.bits[word] |= 1 << (bit % wordBits)
-}
-
-// lower records at entry at that a failure holds from count on.
-func (table *memo) lower(at, count int) {
-	least := &table.least[at]
-	// A run at a smaller count can have failed there since the branch was entered.
-	if *least != 0 && int(*least) <= count+1 {
-		return
-	}
-	if *least == 0 && len(table.lowered) < len(table.least)/listedShare {
-		table.lowered = append(table.lowered, int32(at)) //nolint:gosec // below maxMemoBits
-	}
-	*least = int32(count + 1) //nolint:gosec // counts are below the limit of the parser
 }
 
 // forget clears the marks of a run that matched. A mark on the way that matched is no failure, and a search from

@@ -96,6 +96,9 @@ func (c *compiler) loop(sub *ast.Node, low, high int, lazy bool) error {
 	if err := c.iteration(sub); err != nil {
 		return err
 	}
+	if c.positional(body) {
+		c.code.Insts[head-1].Alt = 1
+	}
 	c.emit(engine.Inst{Op: engine.OpLoopNext, Arg: reg, Arg2: empty, Out: head})
 	c.code.Insts[head].Out, c.code.Insts[head].Alt = body, c.pc()
 	if split >= 0 {
@@ -116,6 +119,40 @@ func bodyKind(sub *ast.Node, low int) int {
 		return engine.Monotone
 	}
 	return engine.Counted
+}
+
+// positional tells whether the counted loop whose body has just been emitted from body on can find the counts that
+// can match at each position. What follows the loop then depends on the position alone, as no repetition or
+// lookaround is around the loop and no back reference reads a group. The branches of the body remember failures,
+// and the body has no loop, so an iteration from a position ends in few places.
+func (c *compiler) positional(body int) bool {
+	return c.rules.RejectEmptyIterations && !c.references && !c.backward && c.repeats == 1 && c.looks == 0 &&
+		c.kind > 0 && straight(c.code.Insts, body)
+}
+
+// straight tells whether the instructions from body on, which are the body of a counted loop, have no loop and no
+// count among them.
+func straight(insts []engine.Inst, body int) bool {
+	for pc := body; pc < len(insts); pc++ {
+		switch inst := &insts[pc]; inst.Op { //nolint:exhaustive // the others neither loop nor count
+		case engine.OpLoop, engine.OpLoopHead, engine.OpLoopNext, engine.OpCount:
+			return false
+		case engine.OpLoopMark:
+			// The mark of the loop itself begins the body.
+			if pc != body {
+				return false
+			}
+		case engine.OpJmp:
+			if inst.Out <= pc {
+				return false
+			}
+		case engine.OpSplit:
+			if inst.Out <= pc || inst.Alt <= pc {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // skippable tells whether n can match the empty string whatever the text is.
@@ -174,11 +211,6 @@ func emptyLast(n *ast.Node) bool {
 		return emptyLast(n.Subs[0])
 	}
 	return false
-}
-
-// refers tells whether n has a back reference.
-func refers(n *ast.Node) bool {
-	return n.Kind == ast.KindBackref || slices.ContainsFunc(n.Subs, refers)
 }
 
 // least returns how many instructions n is written out to at the fewest, and no more than maxInsts.

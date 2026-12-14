@@ -4,7 +4,9 @@
 package parse
 
 import (
+	"cmp"
 	"slices"
+	"strings"
 
 	"github.com/tom96da/re7/internal/ast"
 )
@@ -16,8 +18,9 @@ const (
 )
 
 type quantifier struct {
-	low, high int // A high below zero means unbounded.
-	counted   bool
+	low, high  int // A high below zero means unbounded.
+	counted    bool
+	outOfOrder bool
 }
 
 // atBraces reports whether a counted repetition is next, without reading it.
@@ -52,7 +55,7 @@ func (p *parser) quantifier() (quantifier, bool, error) {
 
 func (p *parser) counted() (quantifier, bool, error) {
 	q, found := p.braces()
-	if found && q.high >= 0 && q.low > q.high {
+	if found && q.outOfOrder {
 		braces := string([]byte{p.syntax.RepeatOpen, p.syntax.RepeatClose})
 		return quantifier{}, false, p.Fail("numbers out of order in " + braces + " quantifier")
 	}
@@ -73,21 +76,31 @@ func (p *parser) counts() (quantifier, bool) {
 	if !p.eatByte(p.syntax.RepeatOpen) {
 		return quantifier{}, false
 	}
+	start := p.pos
 	low, ok := p.number()
+	least := p.src[start:p.pos]
 	if !ok {
 		return quantifier{}, false
 	}
 	if p.eatByte(p.syntax.RepeatClose) {
-		return quantifier{low, low, true}, true
+		return quantifier{low: low, high: low, counted: true}, true
 	}
 	if !p.eatByte(',') {
 		return quantifier{}, false
 	}
 	if p.eatByte(p.syntax.RepeatClose) {
-		return quantifier{low, -1, true}, true
+		return quantifier{low: low, high: -1, counted: true}, true
 	}
+	start = p.pos
 	high, ok := p.number()
-	return quantifier{low, high, true}, ok && p.eatByte(p.syntax.RepeatClose)
+	// Avoids comparing the counts as they were read, which are cut short and so can hide which one is larger.
+	outOfOrder := largerDecimal(least, p.src[start:p.pos])
+	return quantifier{low: low, high: high, counted: true, outOfOrder: outOfOrder}, ok && p.eatByte(p.syntax.RepeatClose)
+}
+
+func largerDecimal(one, other string) bool {
+	one, other = strings.TrimLeft(one, "0"), strings.TrimLeft(other, "0")
+	return cmp.Or(cmp.Compare(len(one), len(other)), strings.Compare(one, other)) > 0
 }
 
 func (p *parser) number() (int, bool) {

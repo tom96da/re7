@@ -181,14 +181,15 @@ func (c *compiler) emptyIterations(sub *ast.Node, low, high int) int {
 	if high != low && nullable(sub) {
 		flags |= engine.EmptyFails
 	}
-	// No back reference can tell apart the iterations below the least count that match nothing one after another.
-	if low > 1 && !c.backward && !c.references {
+	if low > 1 && !c.backward {
 		switch {
-		case emptyLast(sub):
+		case !c.references && emptyLast(sub):
 			// Such an iteration has failed every other way at its position, and so would each one after it up to the
-			// least count.
+			// least count. A back reference could tell those iterations apart by what the last of them captured.
 			flags |= engine.EmptySkips
-		case nullable(sub):
+		case nullable(sub) && (!c.references || c.rules.ResetCaptures):
+			// With a back reference too, an iteration begins from its position alone, as the groups of the body are
+			// cleared then. More iterations than the text left has units then end as fewer of them would.
 			flags |= engine.EmptyLeaps
 		}
 	}

@@ -91,11 +91,11 @@ many times as fast as regexp re7 is.
 
 |                                  |             re7 | regexp | regexp2 |
 | -------------------------------- | --------------: | -----: | ------: |
-| Search, 260 benchmarks           | **1.03** (6.7×) |   6.88 |    6.64 |
-| Compile, 24 benchmarks           | **1.19** (1.2×) |   1.38 |    3.03 |
-| Searches where it is the fastest |         **226** |     16 |      18 |
+| Search, 260 benchmarks           | **1.03** (6.7×) |   6.92 |    6.51 |
+| Compile, 24 benchmarks           | **1.21** (1.2×) |   1.39 |    2.97 |
+| Searches where it is the fastest |         **231** |     11 |      18 |
 
-re7 is faster than regexp on 241 of the 260 searches. With ECMAScript patterns, re7 and regexp2 with its `ECMAScript`
+re7 is faster than regexp on 249 of the 260 searches. With ECMAScript patterns, re7 and regexp2 with its `ECMAScript`
 option give speed ratios of 1.01 and 5.78 over 259 benchmarks, so re7 is 5.7× as fast.
 
 ### Throughput
@@ -104,16 +104,16 @@ How much text is searched in one second. Higher is better. In parentheses is how
 
 | What is searched                                 |                  re7 |        regexp |   regexp2 |
 | ------------------------------------------------ | -------------------: | ------------: | --------: |
-| `Sherlock Holmes` in English text                | **15.8 GB/s** (3.8×) |     4.17 GB/s |  502 MB/s |
-| The same, ignoring case                          |   **476 MB/s** (11×) |     45.3 MB/s |  300 MB/s |
-| Any of five names                                |  **2.33 GB/s** (88×) |     26.4 MB/s |  396 MB/s |
-| Any of five names in Russian, ignoring case      |   **214 MB/s** (18×) |     11.8 MB/s | 67.6 MB/s |
-| Words of 12 letters or digits or more in English |  **311 MB/s** (6.4×) |     49.0 MB/s | 37.6 MB/s |
-| AWS access keys                                  |  **702 MB/s** (6.5×) |      107 MB/s |  602 MB/s |
-| 10 to 100 capitalized words in a row             |  **554 MB/s** (9.9×) |     56.3 MB/s |  120 MB/s |
-| `# noqa` comments of a Python linter             |   **429 MB/s** (13×) |     33.2 MB/s | 34.4 MB/s |
-| Tokens of a lexer, as one alternation            | **3.00 MB/s** (9.0×) |     0.33 MB/s | 0.47 MB/s |
-| The Cloudflare ReDoS pattern                     |    28.2 MB/s (0.69×) | **40.8 MB/s** |  2.4 MB/s |
+| `Sherlock Holmes` in English text                | **15.9 GB/s** (3.6×) |     4.42 GB/s |  520 MB/s |
+| The same, ignoring case                          |  **461 MB/s** (9.9×) |     46.7 MB/s |  314 MB/s |
+| Any of five names                                |  **2.34 GB/s** (86×) |     27.2 MB/s |  411 MB/s |
+| Any of five names in Russian, ignoring case      |   **217 MB/s** (18×) |     12.0 MB/s | 69.6 MB/s |
+| Words of 12 letters or digits or more in English |  **318 MB/s** (6.5×) |     49.0 MB/s | 40.2 MB/s |
+| AWS access keys                                  |    **889 MB/s** (8×) |      111 MB/s |  665 MB/s |
+| 10 to 100 capitalized words in a row             |   **578 MB/s** (10×) |     56.8 MB/s |  129 MB/s |
+| `# noqa` comments of a Python linter             |   **421 MB/s** (12×) |     33.9 MB/s | 36.4 MB/s |
+| Tokens of a lexer, as one alternation            | **3.23 MB/s** (9.2×) |     0.35 MB/s | 0.50 MB/s |
+| The Cloudflare ReDoS pattern                     |    26.7 MB/s (0.63×) | **42.6 MB/s** | 2.55 MB/s |
 
 ### Features
 
@@ -145,10 +145,8 @@ How much text is searched in one second. Higher is better. In parentheses is how
 
 [^1]:
     A search that backtracks too long goes on remembering the branches that failed at each position, which keeps
-    its time in proportion to the text times the pattern. In a repetition too long to be written out, a failure is
-    remembered with the count, and with back references with the spans of their groups, so the time grows with those
-    too. Branches read leftward in a lookbehind are not remembered. Neither is anything in a text whose table would
-    be over 128 MiB, nor the failures at counts beyond what fits in that.
+    its time in proportion to the text times the pattern, and with back references or counts also their spans or
+    counts. Branches in a lookbehind, and what would need a table over 128 MiB, are left out.
 
 ## License
 

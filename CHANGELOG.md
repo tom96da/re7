@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- accept large counts of a body that matches a text in many ways ([1e20295](https://github.com/tom96da/re7/commit/1e20295))
+
+### Changed
+
+- search large counts by the counts that can match, so that they finish ([e4c9c60](https://github.com/tom96da/re7/commit/e4c9c60))
+
+### Fixed
+
+- keep a huge count with a back reference from using all memory ([7397c56](https://github.com/tom96da/re7/commit/7397c56))
+- reject a repeat count whose minimum is above its maximum, however large the counts are ([77adec9](https://github.com/tom96da/re7/commit/77adec9))
+
 ## [0.0.4] - 2026-12-14
 
 ### Added

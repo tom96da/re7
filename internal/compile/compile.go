@@ -62,7 +62,10 @@ type compiler struct {
 	// How a branch here remembers its failures, which is 0 outside every counted loop.
 	memory int
 	// The alternation that the whole pattern is, whose alternatives each check that the text left is long enough.
-	top *ast.Node
+	top  *ast.Node
+	root *ast.Node // The whole pattern, as it was parsed.
+	// Whether the whole pattern takes a text in one way only, once judged is set.
+	oneWay, judged bool
 }
 
 func Compile(tree *ast.Tree, rules ast.Rules) (*engine.Code, error) {
@@ -93,7 +96,7 @@ func newCompiler(tree *ast.Tree, rules ast.Rules, countAbove int) *compiler {
 	setPrefix(code, tree, &rules)
 	setRequired(code, tree, &rules)
 	code.Terminators = -1
-	c := &compiler{code: code, rules: rules, countAbove: countAbove}
+	c := &compiler{code: code, rules: rules, countAbove: countAbove, root: tree.Root}
 	c.risky = risky(tree.Root)
 	if tree.Names != nil {
 		names := tree.Names

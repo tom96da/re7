@@ -39,8 +39,20 @@ func (c *compiler) countsWritten(n *ast.Node, written int) bool {
 	}
 	sub := n.Subs[0]
 	one := sub.Kind == ast.KindRune || sub.Kind == ast.KindAny || sub.Kind == ast.KindClass
-	// The copies of a body that takes a text in one way only run faster than its count, however many there are.
-	return c.countAbove == 0 || one || !oneWay(sub)
+	// Avoids the count for a body that takes a text in one way only, as its copies run faster however many there are.
+	// The whole pattern must take a text in one way only as well. A search of another pattern comes back to the copies,
+	// and remembers failures for each of them or for none, where a count remembers the least count that failed.
+	return c.countAbove == 0 || one || !oneWay(sub) || !c.wholeOneWay()
+}
+
+// wholeOneWay tells whether the whole pattern takes a text in one way only, but for alternatives outside every loop.
+func (c *compiler) wholeOneWay() bool {
+	// Avoids reading the pattern again for each long repetition in it.
+	if !c.judged {
+		_, c.oneWay = openEnd(c.root, false)
+		c.judged = true
+	}
+	return c.oneWay
 }
 
 func (c *compiler) counted(n *ast.Node) error {

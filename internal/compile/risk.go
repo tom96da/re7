@@ -27,6 +27,77 @@ func ambiguous(n *ast.Node) bool {
 	return slices.ContainsFunc(n.Subs, ambiguous)
 }
 
+// oneWay tells whether n takes a text in one way only, as far as the characters that its parts can start with tell.
+func oneWay(n *ast.Node) bool {
+	open, one := openEnd(n)
+	return one && open == nil
+}
+
+// openEnd reports whether n takes a text in one way only, and returns the characters that n can go on with where it
+// can also end, as after a repetition whose count is not fixed. What follows must not start with one of them.
+func openEnd(n *ast.Node) ([]ast.Range, bool) {
+	switch n.Kind { //nolint:exhaustive // a back reference and a lookaround are not told
+	case ast.KindEmpty, ast.KindRune, ast.KindAny, ast.KindClass, ast.KindAssert:
+		return nil, true
+	case ast.KindGroup:
+		return openEnd(n.Subs[0])
+	case ast.KindConcat:
+		return openEndOfConcat(n.Subs)
+	case ast.KindAlt:
+		var all []ast.Range
+		for _, sub := range n.Subs {
+			open, one := openEnd(sub)
+			if !one {
+				return nil, false
+			}
+			all = append(all, open...)
+		}
+		return all, !overlapping(n.Subs)
+	case ast.KindRepeat:
+		return openEndOfRepeat(n)
+	}
+	return nil, false
+}
+
+// openEndOfConcat reports whether subs one after another take a text in one way only, given that what follows them
+// cannot start with a character that it returns, which are those that they can go on with where they can also end.
+func openEndOfConcat(subs []*ast.Node) ([]ast.Range, bool) {
+	var open []ast.Range
+	for _, sub := range subs {
+		// What follows an open end must start with another character, which tells where the end is.
+		if open != nil {
+			if starts, known := startsOf(sub); !known || ranges(starts).meets(open) {
+				return nil, false
+			}
+		}
+		var one bool
+		if open, one = openEnd(sub); !one {
+			return nil, false
+		}
+	}
+	return open, true
+}
+
+// openEndOfRepeat reports whether the repetition n takes a text in one way only, given that what follows it cannot
+// start with a character that it returns, which are those that n can go on with where it can also end.
+func openEndOfRepeat(n *ast.Node) ([]ast.Range, bool) {
+	sub := n.Subs[0]
+	open, one := openEnd(sub)
+	starts, known := startsOf(sub)
+	// An iteration follows an iteration, and so must tell where the one before it ends.
+	if !one || open != nil && (!known || ranges(starts).meets(open)) {
+		return nil, false
+	}
+	if n.Lo == n.Hi {
+		return open, true
+	}
+	// The repetition can end or go on with another iteration, which starts as the body does.
+	if !known {
+		return nil, false
+	}
+	return append(slices.Clone(starts), open...), true
+}
+
 func overlapping(alternatives []*ast.Node) bool {
 	var seen []ast.Range
 	for _, alternative := range alternatives {

@@ -32,20 +32,23 @@ type Machine struct {
 	regs  []int
 	stack []frame
 	memo  memo
-	// The two below keep every field after them where it was before they were added. With those fields eight bytes
-	// off, a search for a long literal took half again as long.
-	part      int32 // Where the next run begins in the program, if not at its first instruction.
-	counted   bool  // The search ran a count, or recorded a failure in a counted loop.
-	budget    int   // Backtracks left before failures are remembered.
-	retry     bool  // The last run stopped as the allowance was used up.
-	literals  lookout
-	dfas      [3]*dfa // Forward, backward, and backward over what comes before the Pivot, made on first use.
-	oracle    oracle
-	longest   bool // A search finds the longest of the leftmost matches.
-	target    int  // Where a match must end, or anyEnd, or widest for a run that looks for the farthest end.
-	farthest  int  // The farthest end that a run with the target widest has reached.
-	allowance int  // Backtracks left for all the longest runs in the text.
-	counts    counting
+	// Avoids moving the fields after these two. Eight bytes off, they made a search for a long literal take half again
+	// as long.
+	part       int32 // Where the next run begins in the program, if not at its first instruction.
+	stretching bool  // The search has stretches, which the next one clears.
+	budget     int   // Backtracks left before failures are remembered.
+	retry      bool  // The last run stopped as the allowance was used up.
+	literals   lookout
+	dfas       [3]*dfa // Forward, backward, and backward over what comes before the Pivot, made on first use.
+	oracle     oracle
+	longest    bool // A search finds the longest of the leftmost matches.
+	target     int  // Where a match must end, or anyEnd, or widest for a run that looks for the farthest end.
+	farthest   int  // The farthest end that a run with the target widest has reached.
+	allowance  int  // Backtracks left for all the longest runs in the text.
+	// What only a count or a counted loop uses comes last, which avoids moving the fields that every search uses.
+	stretches []stretch // For each register of an OpCount, what it last read of the text, made once needed.
+	loops     loopMemo
+	viability viability
 }
 
 const (
@@ -286,12 +289,12 @@ func runBounded[M mode, T Unit](m *Machine, p *Code, s []T, start int) bool {
 	return matched
 }
 
-// execute tries to match at start. If the machine has a part of the program to run instead, within such a try, it
-// runs the program from there at start, on the frames above those of the try.
+// execute tries to match at start. Within such a try, it runs instead the part of the program that the machine is
+// set to, on the frames above those of the try.
 //
 //nolint:cyclop,funlen,gocognit // one switch over the opcodes keeps dispatch in one place
 func execute[M mode, B budgeting, T Unit](m *Machine, p *Code, s []T, start int) bool {
-	// Keeps the first instruction known for a try at a start, which reading it from the machine would not.
+	// Avoids reading the first instruction from the machine for a try at a start, which most runs are.
 	pc, pos := 0, start
 	if m.part == 0 {
 		m.stack = m.stack[:0]
@@ -337,7 +340,7 @@ func execute[M mode, B budgeting, T Unit](m *Machine, p *Code, s []T, start int)
 				pc = inst.Out
 			}
 		case OpRecord:
-			m.record(p, inst, pos)
+			m.record(p, pc, pos)
 			ok = false
 		case OpSplitKeyed:
 			if ok = m.enterKeyed(p, inst, pos); ok {
@@ -385,7 +388,9 @@ func execute[M mode, B budgeting, T Unit](m *Machine, p *Code, s []T, start int)
 			pc += BackInsts
 		case OpCount, OpFewer, OpMore, OpLoop, OpLoopHead, OpLoopNext:
 			pc, pos, ok = repeat[M](m, p, inst, pc, s, pos)
-		case OpStop:
+		case OpLoopViable, OpLoopNextViable:
+			pc, pos, ok = viableLoop[M](m, p, inst, pc, s, pos)
+		case OpStop, OpLevel:
 			return false
 		}
 		if !ok {

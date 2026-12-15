@@ -20,22 +20,21 @@ const (
 	maxKeyedValues  = 1 << 24
 	maxKeyedEntries = 1 << 22
 	firstIndex      = 1 << 10
-	// The row with the number of slots of the entry, and the position, which begin an entry.
+	// The row and the position, which begin an entry.
 	entryHead = 2
-	// Avoids finding again from the row how many slots an entry holds, as the first value of the entry holds the number
-	// above the row.
-	widthShift   = 24
-	maxKeyedRows = 1 << widthShift
-	growth       = 2
-	hashSeed     = 0x9e3779b97f4a7c15
-	hashMul      = 0xbf58476d1ce4e5b9
+	growth    = 2
+	hashSeed  = 0x9e3779b97f4a7c15
+	hashMul   = 0xbf58476d1ce4e5b9
 )
 
 // keyed is a set of failures in open addressing.
 type keyed struct {
 	index []int32 // Where an entry starts in keys, plus one, or zero for none.
-	keys  []int32 // Each entry is its row and slot count, the position, and the value of each slot that the branch needs.
-	used  int
+	keys  []int32 // Each entry is its row, the position, and the value of each slot that the branch of the row needs.
+	// How many slots each entry holds, in the order of keys. Avoids a value for it in each entry, which would leave
+	// room for fewer entries.
+	slots []uint8
+	used  int // How many entries there are.
 }
 
 // Keyable tells whether the failures of p can be remembered with the slots that its back references read.
@@ -71,13 +70,13 @@ func (p *Code) appendRead(slots []int, inst *Inst) []int {
 	return slots
 }
 
-// keyedInsts returns the instructions of the copy that remembers failures with the slots. The marks are followed by
-// instructions that only hold in Arg the slots of each branch.
+// keyedInsts returns the copy of the program that remembers failures with the slots.
 func (p *Code) keyedInsts() []Inst {
 	read := p.readSlots()
 	live := p.live(read)
 	insts := slices.Clone(p.Insts)
 	marks := len(insts)
+	// An OpMarkKeyed for each remembered branch follows the program.
 	for pc := range p.Insts {
 		if insts[pc].Op == OpSplit && insts[pc].Arg2 != Unremembered {
 			insts = append(insts, Inst{Op: OpMarkKeyed, Arg: pc})
@@ -94,10 +93,15 @@ func (p *Code) keyedInsts() []Inst {
 		}
 		insts[pc].Arg2 = mark
 		insts[mark].Out = len(insts)
+		// The slots of the branch follow as OpSave instructions that only hold them in Arg, and then the OpLevel of the
+		// counted loops around it.
 		for set := live[pc]; set != 0; set &= set - 1 {
 			insts = append(insts, Inst{Op: OpSave, Arg: read[bits.TrailingZeros64(set)]})
 		}
 		insts[mark].Alt = len(insts)
+		levels, _, _ := p.levels(&p.Insts[pc], false)
+		insts[mark].Arg2 = len(levels)
+		insts = append(insts, levels...)
 		mark++
 	}
 	return insts
@@ -202,8 +206,12 @@ func (m *Machine) enterKeyed(p *Code, inst *Inst, pos int) bool {
 		return true
 	}
 	mark := &p.Insts[inst.Arg2]
-	row, _ := m.rowAround(p, inst, pos, false)
-	if _, found := m.memo.keyed.find(p, mark, lead(row, mark), pos, m.caps); found {
+	row := inst.Arg
+	// Avoids a call for a branch outside every loop.
+	if inst.Within > 0 {
+		row = m.row(p, inst, p.Insts[mark.Alt:mark.Alt+mark.Arg2], pos)
+	}
+	if _, found := m.memo.keyed.find(p, mark, row, pos, m.caps); found {
 		return false
 	}
 	m.stack = append(m.stack, frame{frameBranch, inst.Arg2, pos})
@@ -213,17 +221,17 @@ func (m *Machine) enterKeyed(p *Code, inst *Inst, pos int) bool {
 // markKeyed remembers that the branch of mark has failed at pos. Backtracking to the mark has restored the registers
 // and the slots that the branch had.
 func (m *Machine) markKeyed(p *Code, mark *Inst, pos int) {
-	row, _ := m.rowAround(p, &p.Insts[mark.Arg], pos, false)
-	m.memo.keyed.add(p, mark, lead(row, mark), pos, m.caps)
-}
-
-// lead returns the value that begins an entry of the branch of mark in row.
-func lead(row int, mark *Inst) int {
-	return row | (mark.Alt-mark.Out)<<widthShift
+	branch := &p.Insts[mark.Arg]
+	row := branch.Arg
+	// Avoids a call for a branch outside every loop.
+	if branch.Within > 0 {
+		row = m.row(p, branch, p.Insts[mark.Alt:mark.Alt+mark.Arg2], pos)
+	}
+	m.memo.keyed.add(p, mark, row, pos, m.caps)
 }
 
 func (k *keyed) reset() {
-	k.keys = k.keys[:0]
+	k.keys, k.slots = k.keys[:0], k.slots[:0]
 	clear(k.index)
 	// Avoids clearing at each later reset an index as large as the largest search needed, and growing it again for a
 	// search that needs as much as the last one.
@@ -235,8 +243,8 @@ func (k *keyed) reset() {
 	k.used = 0
 }
 
-func hashKey(p *Code, mark *Inst, head, pos int, caps []int) uint64 {
-	h := mix(hashSeed, head)
+func hashKey(p *Code, mark *Inst, row, pos int, caps []int) uint64 {
+	h := mix(hashSeed, row)
 	h = mix(h, pos)
 	for _, slot := range p.Insts[mark.Out:mark.Alt] {
 		h = mix(h, caps[slot.Arg])
@@ -257,26 +265,26 @@ func mix(h uint64, value int) uint64 {
 	return (h ^ h>>29 ^ uint64(value)) * hashMul //nolint:gosec // only mixed
 }
 
-// find returns where the failure that head begins at pos with the slots of mark in caps is in the index, or where it
-// would go.
-func (k *keyed) find(p *Code, mark *Inst, head, pos int, caps []int) (int, bool) {
+// find returns where the failure of the branch of mark in row at pos, with the slots of mark in caps, is in the
+// index, or where it would go.
+func (k *keyed) find(p *Code, mark *Inst, row, pos int, caps []int) (int, bool) {
 	if len(k.index) == 0 {
 		return 0, false
 	}
 	mask := len(k.index) - 1
-	for i := int(hashKey(p, mark, head, pos, caps)) & mask; ; i = (i + 1) & mask { //nolint:gosec // only the low bits
+	for i := int(hashKey(p, mark, row, pos, caps)) & mask; ; i = (i + 1) & mask { //nolint:gosec // only the low bits
 		start := int(k.index[i])
 		if start == 0 {
 			return i, false
 		}
-		if k.equal(p, start-1, mark, head, pos, caps) {
+		if k.equal(p, start-1, mark, row, pos, caps) {
 			return i, true
 		}
 	}
 }
 
-func (k *keyed) equal(p *Code, start int, mark *Inst, head, pos int, caps []int) bool {
-	if int(k.keys[start]) != head || int(k.keys[start+1]) != pos {
+func (k *keyed) equal(p *Code, start int, mark *Inst, row, pos int, caps []int) bool {
+	if int(k.keys[start]) != row || int(k.keys[start+1]) != pos {
 		return false
 	}
 	for i, slot := range p.Insts[mark.Out:mark.Alt] {
@@ -287,24 +295,25 @@ func (k *keyed) equal(p *Code, start int, mark *Inst, head, pos int, caps []int)
 	return true
 }
 
-// add remembers a failure that head begins at pos with the slots of mark in caps.
-func (k *keyed) add(p *Code, mark *Inst, head, pos int, caps []int) {
+// add remembers a failure of the branch of mark in row at pos, with the slots of mark in caps.
+func (k *keyed) add(p *Code, mark *Inst, row, pos int, caps []int) {
 	if len(k.keys)+entryHead+mark.Alt-mark.Out > maxKeyedValues || k.used == maxKeyedEntries {
 		return
 	}
 	if growth*(k.used+1) > len(k.index) {
 		k.grow()
 	}
-	i, found := k.find(p, mark, head, pos, caps)
+	i, found := k.find(p, mark, row, pos, caps)
 	if found {
 		return
 	}
 	k.index[i] = int32(len(k.keys) + 1) //nolint:gosec // below maxKeyedValues
-	// A keyed program is not run on a text of more than math.MaxInt32 units.
-	k.keys = append(k.keys, int32(head), int32(pos)) //nolint:gosec // below 1<<31 and the text
+	// A keyed program is not run on a text of more than math.MaxInt32 units, and its rows are no more than MaxRows.
+	k.keys = append(k.keys, int32(row), int32(pos)) //nolint:gosec // see above
 	for _, slot := range p.Insts[mark.Out:mark.Alt] {
 		k.keys = append(k.keys, int32(caps[slot.Arg])) //nolint:gosec // within the text
 	}
+	k.slots = append(k.slots, uint8(mark.Alt-mark.Out)) //nolint:gosec // no more than maxKeyedSlots
 	k.used++
 }
 
@@ -317,13 +326,13 @@ func (k *keyed) grow() {
 		k.index = make([]int32, size)
 	}
 	mask := len(k.index) - 1
-	for start := 0; start < len(k.keys); {
-		n := int(k.keys[start]) >> widthShift
-		i := int(k.hashEntry(start, n)) & mask //nolint:gosec // only the low bits
+	start := 0
+	for _, n := range k.slots {
+		i := int(k.hashEntry(start, int(n))) & mask //nolint:gosec // only the low bits
 		for k.index[i] != 0 {
 			i = (i + 1) & mask
 		}
 		k.index[i] = int32(start + 1)
-		start += entryHead + n
+		start += entryHead + int(n)
 	}
 }

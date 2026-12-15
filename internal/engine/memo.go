@@ -19,10 +19,8 @@ const (
 	// Avoids the table for a pattern that is fast, which stays below this many backtracks.
 	backtracksPerUnit = 4
 	backtracksBase    = 256
-	// Avoids a table of more than 128 MiB, so that a search that needs more goes on without one.
+	// Avoids tables of more than 128 MiB in all.
 	maxMemoBits = 1 << 30
-	// The bits of an entry of least counts.
-	leastBits = 32
 	// The list of marked words holds at most one entry for this many words of the table. Clearing the whole table costs
 	// less than clearing a longer list.
 	listedShare = 4
@@ -57,10 +55,10 @@ func counts[B budgeting]() bool {
 }
 
 func (m *Machine) begin(p *Code, units int) {
-	// Avoids clearing at each search what only a search that ran a count leaves behind.
-	if m.counted {
-		m.counts.forget()
-		m.counted = false
+	// Avoids clearing at each search what only a search that ran an OpCount leaves behind.
+	if m.stretching {
+		clear(m.stretches)
+		m.stretching = false
 	}
 	m.literals.ready = false
 	m.oracle = oracle{}
@@ -91,7 +89,7 @@ func (m *Machine) spent() bool {
 func (m *Machine) remember(p *Code, units int) bool {
 	stride := units + 1
 	rows, leasts, fits := p.dense(stride)
-	if !p.Memoizable || !p.Keyed && !fits || p.Keyed && (units > math.MaxInt32 || p.Rows > maxKeyedRows) {
+	if !p.Memoizable || !p.Keyed && !fits || p.Keyed && units > math.MaxInt32 {
 		m.budget = math.MaxInt
 		return false
 	}
@@ -102,30 +100,17 @@ func (m *Machine) remember(p *Code, units int) bool {
 			m.memo.ready = true
 		}
 	} else if !m.memo.ready {
-		m.memo.wipe((rows*stride + wordBits - 1) / wordBits)
-		m.counts.wipe(leasts * stride)
-		m.counts.sparse.reset((maxMemoBits - rows*stride - leastBits*leasts*stride) / sparseSlotBits)
+		m.memo.bits, m.memo.dirty = wiped(m.memo.bits, m.memo.dirty, (rows*stride+wordBits-1)/wordBits)
+		m.loops.reset(rows, leasts, stride)
+		m.viability.reset()
 		m.memo.ready = true
 	}
-	m.memo.stride, m.counts.rows, m.counts.leasts = stride, rows, leasts
+	m.memo.stride = stride
 	m.memo.marks = len(p.Insts)
 	m.memo.once = p.VisitOnce
 	m.memo.on = true
 	m.budget = math.MaxInt
 	return true
-}
-
-// dense returns how many rows of bits and of least counts the table of p holds for a text of stride positions, and
-// false if it holds none. Where the rows of the counted loops would take the table past maxMemoBits, it holds only
-// the rows of the branches outside them, so that a count does not cost those branches their table.
-func (p *Code) dense(stride int) (int, int, bool) {
-	if all := int64(p.Rows) + leastBits*int64(p.Least); all == 0 || int64(stride) <= maxMemoBits/all {
-		return int(p.Rows), int(p.Least), true
-	}
-	if p.PlainRows == 0 || int64(stride) <= maxMemoBits/int64(p.PlainRows) {
-		return int(p.PlainRows), 0, true
-	}
-	return 0, 0, false
 }
 
 // remembering returns the program that remembers the failures of its branches, which is made once.
@@ -149,52 +134,38 @@ func (p *Code) remembering() *Code {
 	return p.memoized.Load()
 }
 
-// memoInsts returns the instructions of the copy that remembers failures. An OpMark and an OpStop follow the
-// program, and then an OpRecord for each branch in a counted loop, which the Arg2 of the branch then points to.
+// memoInsts returns the copy of the program that remembers failures.
 func (p *Code) memoInsts() []Inst {
+	// An OpMark and an OpStop follow the program.
 	insts := append(slices.Clone(p.Insts), Inst{Op: OpMark}, Inst{Op: OpStop})
 	for pc := range p.Insts {
-		if insts[pc].Op != OpSplit {
-			continue
-		}
-		insts[pc].Op = OpSplitMemo
-		if kind := insts[pc].Arg2; kind > 0 {
-			insts[pc].Arg2 = len(insts)
-			insts = append(insts, p.recordOf(pc, kind))
+		switch inst := &insts[pc]; inst.Op { //nolint:exhaustive // only these differ in the copy
+		case OpSplit:
+			inst.Op = OpSplitMemo
+			if inst.Arg2 > 0 {
+				// A branch in a counted loop has an OpRecord with its OpLevel instructions after those, which its Arg2
+				// points to.
+				record := len(insts)
+				insts = p.appendRecord(insts, pc)
+				insts[pc].Arg2 = record
+			}
+		case OpLoop:
+			if inst.Alt != 0 {
+				inst.Op = OpLoopViable
+				// The OpLoopNext of the loop is the last instruction of its body.
+				insts[insts[pc+1].Alt-1].Op = OpLoopNextViable
+			}
 		}
 	}
 	return insts
 }
 
-// noMark is the Alt of an OpRecord whose branch is right in the iteration of its counted loop.
-const noMark = -1
-
-// recordOf returns the OpRecord of the branch at pc, which is in a counted loop. Out is where the OpLoopHead of the
-// innermost such loop is. Where that loop is in no other and the branch is in no other iteration of its body than
-// one that an OpLoopMark begins, Rune is set and Alt is the register of the OpLoopMark, or noMark.
-func (p *Code) recordOf(pc, kind int) Inst {
-	record := Inst{Op: OpRecord, Arg: pc, Arg2: kind, Alt: noMark}
-	around := p.Insts[pc].Within
-	if p.Insts[around].Op == OpLoopMark && p.Insts[p.Insts[around].Within].Op == OpLoopHead {
-		record.Alt = p.Insts[around].Arg
-		around = p.Insts[around].Within
-	}
-	if p.Insts[around].Op == OpLoopHead && p.Insts[around].Within == 0 {
-		record.Rune = 1
-	}
-	for p.Insts[around].Op != OpLoopHead {
-		around = p.Insts[around].Within
-	}
-	record.Out = int(around)
-	return record
-}
-
 // enter is for a branch at pos. It reports false if that has failed before, and otherwise leaves a frame that
 // records the failure when backtracking comes back through it.
 func (m *Machine) enter(p *Code, inst *Inst, pos int) bool {
-	// Keeps the branches outside every counted loop, which are most, clear of what a count needs.
+	// Avoids the work of a counted loop for the branches outside every counted loop, which are most.
 	if inst.Arg2 != 0 {
-		return inst.Arg2 == Unremembered || m.enterCounted(p, inst, pos)
+		return inst.Arg2 == Unremembered || m.enterLoop(p, inst, pos)
 	}
 	row := inst.Arg
 	// Avoids a call for a branch outside every loop.
@@ -216,170 +187,38 @@ func (m *Machine) enter(p *Code, inst *Inst, pos int) bool {
 	return true
 }
 
-// begun returns how many of the iterations around a branch outside every counted loop began at pos. An iteration
-// begins within the one around it, so those are the innermost ones. One that began at pos fails where it ends unless
-// it takes a character, so a failure at pos holds only for the same number.
+// begun returns how many of the iterations around branch that an OpLoopMark begins began at pos. Each of them fails
+// where it ends unless it takes a character, so a failure at pos holds only for the same number.
 func (m *Machine) begun(p *Code, branch *Inst, pos int) int {
 	n := 0
-	for mark := branch.Within; mark > 0 && m.regs[p.Insts[mark].Arg] == pos; mark = p.Insts[mark].Within {
+	for at := branch.Within; at > 0; at = p.Insts[at].Within {
+		around := &p.Insts[at]
+		// A counted loop around the branch has its count in the row instead.
+		if around.Op != OpLoopMark {
+			continue
+		}
+		// An iteration begins within the one around it, so no iteration further out began at pos either.
+		if m.regs[around.Arg] != pos {
+			break
+		}
 		n++
 	}
 	return n
 }
 
-// enterCounted is enter for a branch in a counted loop, whose Arg2 is where its OpRecord is.
-func (m *Machine) enterCounted(p *Code, inst *Inst, pos int) bool {
-	if m.counts.collecting != 0 {
-		// What an iteration can take does not depend on the count, which the failures here are kept by.
-		return m.unseen(inst.Arg2, pos)
-	}
-	record := &p.Insts[inst.Arg2]
-	row, count := m.row(p, record, inst, pos)
-	if record.Arg2 == Monotone {
-		if least := m.leastAt(row, pos); least != 0 && count >= int(least)-1 {
-			return false
-		}
-	} else if m.failedAt(row, pos) {
-		return false
-	}
-	// Backtracking to the frame restores the registers, which tell the OpRecord the row again.
-	m.stack = append(m.stack, frame{frameBranch, inst.Arg2, pos})
-	return true
-}
-
-// record remembers that the branch of the OpRecord inst has failed at pos.
-func (m *Machine) record(p *Code, inst *Inst, pos int) {
-	row, count := m.row(p, inst, &p.Insts[inst.Arg], pos)
-	counts := &m.counts
-	m.counted = true
-	counts.recorded++
-	counts.sets = counts.sets || counts.recorded > m.memo.stride
-	switch {
-	case inst.Arg2 != Monotone && row < counts.rows:
-		m.memo.mark(row*m.memo.stride + pos)
-	case inst.Arg2 != Monotone:
-		counts.sparse.set(m.key(row, pos), 1)
-	case row < counts.leasts:
-		counts.lower(row*m.memo.stride+pos, m.widened(p, inst.Out, count, pos))
-	default:
-		counts.sparse.lower(m.key(row, pos)|1, m.widened(p, inst.Out, count, pos))
-	}
-}
-
-// widened returns the least count that a failure at count in the loop of head, with pos reached, holds from. The
-// count takes part in what follows only where it is compared with the least and the most of the loop. Each
-// iteration that counts past the least takes a unit, and none begins where fewer units are left than must follow
-// the loop. So where the units left cannot take the count to the most, only its side of the least matters.
-func (m *Machine) widened(p *Code, head, count, pos int) int {
-	loop := &p.Insts[head-1]
-	if count+m.memo.stride-pos-loop.Out >= p.Insts[head].Arg2 {
-		return count
-	}
-	if count < loop.Arg2 {
-		return 0
-	}
-	return loop.Arg2
-}
-
-func (m *Machine) failedAt(row, pos int) bool {
-	if row < m.counts.rows {
-		cell := row*m.memo.stride + pos
-		return m.memo.bits[cell/wordBits]&(1<<(cell%wordBits)) != 0
-	}
-	return m.counts.sparse.get(m.key(row, pos)) != 0
-}
-
-// leastAt returns one more than the least count that has failed in row at pos, or 0.
-func (m *Machine) leastAt(row, pos int) int32 {
-	if row < m.counts.leasts {
-		return m.counts.least[row*m.memo.stride+pos]
-	}
-	return m.counts.sparse.get(m.key(row, pos) | 1)
-}
-
-// key returns what the failures of a row of bits at pos have in the sparse table. The same with the lowest bit set
-// is the key of a row of least counts.
-func (m *Machine) key(row, pos int) uint64 {
-	return (uint64(row)*uint64(m.memo.stride) + uint64(pos)) << 1 //nolint:gosec // neither is negative
-}
-
-// row returns the row of the table that keeps the failures at pos of a branch in a counted loop, whose OpRecord is
-// record. For a Monotone branch it also returns the count of the innermost counted loop around the branch, which the
-// row keeps the least of instead.
-func (m *Machine) row(p *Code, record, branch *Inst, pos int) (int, int) {
-	// Avoids going through the iterations around the branch where there is one counted loop, as in most patterns.
-	if record.Rune != 0 && record.Arg2 == Monotone {
-		row := branch.Arg
-		if record.Alt != noMark && m.regs[record.Alt] == pos {
-			row++
-		}
-		return row, m.regs[p.Insts[record.Out].Arg]
-	}
-	return m.rowAround(p, branch, pos, record.Arg2 == Monotone)
-}
-
-// rowAround is row for a branch with any iterations around it, of which least tells whether it is Monotone.
-func (m *Machine) rowAround(p *Code, branch *Inst, pos int, least bool) (int, int) {
-	digits, iterations, begun, count := 0, 0, 0, 0
-	for at := branch.Within; at > 0; at = p.Insts[at].Within {
-		around := &p.Insts[at]
-		reg := m.regs[around.Arg]
-		switch {
-		case around.Op == OpLoopMark:
-			// An iteration begins within the one around it, so only the innermost ones can have begun at pos. One that
-			// began there fails where it ends unless it takes a character.
-			if begun == iterations && reg == pos {
-				begun++
-			}
-			iterations++
-		case least:
-			count, least = reg, false
-		default:
-			digits = digits*around.Arg2 + reg
-		}
-	}
-	return branch.Arg + digits*(iterations+1) + begun, count
-}
-
-// MaxRows bounds the rows of each kind in a program whose failures are remembered.
-const MaxRows = math.MaxInt32
-
-// RowsOf returns how many rows the failures of a branch take in the table, and no more than MaxRows.
-func (p *Code) RowsOf(branch *Inst) int {
-	rows, iterations, least := 1, 0, branch.Arg2 == Monotone
-	for at := branch.Within; at > 0; at = p.Insts[at].Within {
-		around := &p.Insts[at]
-		switch {
-		case around.Op == OpLoopMark:
-			iterations++
-		case least:
-			least = false
-		default:
-			// A counted loop goes on from each of its counts below the most in its own way.
-			rows = rowProduct(rows, around.Arg2)
-		}
-	}
-	return rowProduct(rows, iterations+1)
-}
-
-func rowProduct(a, b int) int {
-	if b > 0 && a > MaxRows/b {
-		return MaxRows
-	}
-	return a * b
-}
-
-func (table *memo) wipe(words int) {
+// wiped returns a table emptied and with n cells, and the emptied list of its cells that may be set. The cells that
+// are not in the list are zero, unless the list is full.
+func wiped[E any](cells []E, set []int32, n int) ([]E, []int32) {
 	// Avoids clearing the whole table, as a search can empty it at each start after using little of it.
-	if len(table.dirty) < table.listed() {
-		for _, word := range table.dirty {
-			table.bits[word] = 0
+	if len(set) < len(cells)/listedShare {
+		var zero E
+		for _, at := range set {
+			cells[at] = zero
 		}
 	} else {
-		clear(table.bits)
+		clear(cells)
 	}
-	table.dirty = table.dirty[:0]
-	table.bits = resized(table.bits, words)
+	return resized(cells, n), set[:0]
 }
 
 // resized returns s with n elements, which are zero where s had none.

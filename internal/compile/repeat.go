@@ -52,8 +52,8 @@ func (c *compiler) repetition(n *ast.Node) error {
 
 func (c *compiler) repeatSize(n *ast.Node) int {
 	written, body := c.writtenSize(n)
-	if c.countable(n) && written > c.countAbove {
-		c.long = true
+	if c.countable(n) && c.countsWritten(n, written) {
+		c.someCounted = true
 		return body + engine.CountInsts + branchInsts
 	}
 	return written
@@ -148,17 +148,17 @@ func (c *compiler) split() int {
 		c.emit(engine.Inst{Op: engine.OpLoopCheck, Arg: reg})
 		c.emit(engine.Inst{Op: engine.OpLoopMark, Arg: reg})
 	}
-	return c.emit(engine.Inst{Op: engine.OpSplit, Arg2: c.remembered(c.kind), Within: c.within})
+	return c.emit(engine.Inst{Op: engine.OpSplit, Arg2: c.remembered(c.memory), Within: c.within})
 }
 
-// remembered returns kind for a branch here whose failures can be remembered, and otherwise Unremembered.
-func (c *compiler) remembered(kind int) int {
+// remembered returns memory for a branch here whose failures can be remembered, and otherwise Unremembered.
+func (c *compiler) remembered(memory int) int {
 	// Avoids remembering failures of a branch read from right to left. An iteration there can come back to where it began.
 	// A branch that is taken only once at a position would be taken at one count of a loop and skipped at the others.
 	if c.backward || c.counting > 0 && !c.rules.RejectEmptyIterations {
 		return engine.Unremembered
 	}
-	return kind
+	return memory
 }
 
 // branch makes the split choose between the code that follows it and exit.

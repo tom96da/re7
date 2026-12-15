@@ -19,28 +19,19 @@ func repeat[M mode, T Unit](m *Machine, p *Code, inst *Inst, pc int, s []T, pos 
 	case OpMore:
 		pos, ok = more[M](m, p, pc, s, pos)
 		pc++
-	case OpLoop:
+	case OpLoop, OpLoopViable:
 		m.setReg(inst.Arg, 0)
-		if m.counts.sets && !canEnter[M](m, p, s, pc, pos) {
-			return pc, pos, false
-		}
 		// Avoids a step for the OpLoopHead, which always follows.
 		pc, ok = m.head(p, pc+1, len(s)-pos)
 	case OpLoopHead:
 		pc, ok = m.head(p, pc, len(s)-pos)
 	default:
-		// Keeps the iteration that matched nothing out of line, as the call would keep the others from being counted
-		// here.
-		switch {
-		case m.counts.sets:
-			if !iterateSets[M](m, p, inst, s, pos) {
-				return pc, pos, false
-			}
-		case inst.Arg2 != 0 && pos == m.regs[inst.Arg+1]:
+		// Avoids a call for an iteration that took characters, which is counted here.
+		if inst.Arg2 != 0 && pos == m.regs[inst.Arg+1] {
 			if !m.iterateEmpty(p, inst, len(s)-pos) {
 				return pc, pos, false
 			}
-		default:
+		} else {
 			m.setReg(inst.Arg, m.regs[inst.Arg]+1)
 		}
 		// Avoids a step for the OpLoopHead that the iteration goes back to.
@@ -51,13 +42,13 @@ func repeat[M mode, T Unit](m *Machine, p *Code, inst *Inst, pc int, s []T, pos 
 
 func countRange[M mode, T Unit](m *Machine, p *Code, inst *Inst, pc int, s []T, pos int) (int, bool) {
 	one := &p.Insts[pc+1]
-	if m.counts.runs == nil {
-		m.counts.runs = make([]stretch, p.NumRegs)
+	if m.stretches == nil {
+		m.stretches = make([]stretch, p.NumRegs)
 	}
-	m.counted = true
-	known := &m.counts.runs[inst.Out]
-	// Each character takes a unit at least. Read from any position in the run, the characters end no later than the
-	// run, as reading from inside a character of the run comes to the start of the next one.
+	m.stretching = true
+	known := &m.stretches[inst.Out]
+	// Each character takes a unit at least. Read from any position in the stretch, the characters end no later than the
+	// stretch, as reading from inside a character of it comes to the start of the next one.
 	if known.closed && known.start <= pos && pos <= known.end && known.end-pos < inst.Arg {
 		return pos, false
 	}
@@ -90,17 +81,18 @@ type stretch struct {
 	start, end int  // The units from start up to end are characters that the count takes, read from start.
 	taken      int  // How many characters those are.
 	closed     bool // The count does not take what begins at end, or the text ends there.
-	set        bool
+	set        bool // False until the count first reads.
 }
 
-// take is advance with what known holds of the text, which it adds to.
+// take reads the characters of one from pos, up to most of them unless most is negative.
 func take[M mode, T Unit](known *stretch, p *Code, one *Inst, s []T, pos, most int) (int, int) {
 	if known.set && pos < known.start {
 		if end, taken, joined := join[M](known, p, one, s, pos, most); !joined {
 			return end, taken
 		}
 	}
-	// Characters of one unit each are counted by their units. Of others only all of the stretch are known.
+	// Where each character is one unit, the characters from any position in the stretch are known, and otherwise only
+	// those from its start.
 	single := known.end-known.start == known.taken
 	if !known.set || pos < known.start || pos > known.end || !single && pos != known.start {
 		end, taken := advance[M](p, one, s, pos, most)
@@ -116,6 +108,7 @@ func take[M mode, T Unit](known *stretch, p *Code, one *Inst, s []T, pos, most i
 	case known.closed:
 		return known.end, have
 	}
+	// Only what the stretch does not hold is read, and it is added to the stretch.
 	taken := extend[M](known, p, one, s, rest(most, have))
 	return known.end, have + taken
 }
@@ -135,9 +128,8 @@ func extend[M mode, T Unit](known *stretch, p *Code, one *Inst, s []T, most int)
 	return taken
 }
 
-// join reads from pos, which is before the run, up to where the run begins, and no more than most characters unless
-// most is below zero. If it comes to just there, the run begins at pos from then on, and join reports true. It
-// returns where it came to and how many characters it took.
+// join reads the characters of one from pos up to the stretch, up to most of them unless most is negative, and
+// reports whether the stretch then begins at pos.
 func join[M mode, T Unit](known *stretch, p *Code, one *Inst, s []T, pos, most int) (int, int, bool) {
 	reached, taken := pos, 0
 	for reached < known.start && taken != most {
@@ -152,6 +144,7 @@ func join[M mode, T Unit](known *stretch, p *Code, one *Inst, s []T, pos, most i
 	}
 	switch {
 	case reached == known.start:
+		// The characters join the stretch, which then begins at pos.
 		known.start, known.taken = pos, known.taken+taken
 		return pos, 0, true
 	case taken == most:
@@ -254,10 +247,9 @@ func (m *Machine) iterateEmpty(p *Code, inst *Inst, left int) bool {
 		m.setReg(inst.Arg, low)
 		return true
 	case inst.Arg2&EmptyLeaps != 0:
-		// Each iteration that counts past the least takes a unit, and none begins where fewer units are left than must
-		// follow the loop. Below the count that those units could take to the most, what follows does not depend on
-		// the count, so the iterations up to there would each match nothing again and fail where this one fails.
-		// Keeps the frames of a count in the millions, which those iterations would each leave, out of the stack.
+		// Each iteration past the least count takes one of the units that the loop can take, so what follows does not
+		// depend on the count until those units could take it to the most. The iterations up to there would each
+		// match nothing and fail as this one does. Avoids the frames that they would each leave.
 		if far := min(low-1, p.Insts[inst.Out].Arg2-(left+1-loop.Out)-1); far > done+1 {
 			m.setReg(inst.Arg, far)
 			return true

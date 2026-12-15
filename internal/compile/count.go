@@ -19,7 +19,7 @@ func (c *compiler) countable(n *ast.Node) bool {
 // counts tells whether n is to be counted where it is.
 func (c *compiler) counts(n *ast.Node) bool {
 	// Avoids sizing each repetition again in a pattern whose sizing found none to count, as in most patterns.
-	if !c.long || !c.countable(n) {
+	if !c.someCounted || !c.countable(n) {
 		return false
 	}
 	// Where the rules are those of Go's regexp, a loop that can match nothing guards each of its branches, and a count
@@ -29,7 +29,18 @@ func (c *compiler) counts(n *ast.Node) bool {
 		return false
 	}
 	written, _ := c.writtenSize(n)
-	return written > c.countAbove
+	return c.countsWritten(n, written)
+}
+
+// countsWritten tells whether the countable n, which would be written out to written instructions, is counted.
+func (c *compiler) countsWritten(n *ast.Node, written int) bool {
+	if written <= c.countAbove {
+		return false
+	}
+	sub := n.Subs[0]
+	one := sub.Kind == ast.KindRune || sub.Kind == ast.KindAny || sub.Kind == ast.KindClass
+	// The copies of a body that takes a text in one way only run faster than its count, however many there are.
+	return c.countAbove == 0 || one || !oneWay(sub)
 }
 
 func (c *compiler) counted(n *ast.Node) error {
@@ -76,11 +87,11 @@ func (c *compiler) loop(sub *ast.Node, low, high int, lazy bool) error {
 	}
 	c.emit(engine.Inst{Op: engine.OpLoop, Arg: reg, Arg2: low})
 	head := c.emit(engine.Inst{Op: engine.OpLoopHead, Arg: reg, Arg2: high, Within: c.within})
-	within, kind := c.within, c.kind
+	within, memory := c.within, c.memory
 	c.within = int32(head) //nolint:gosec // below maxInsts
 	c.counting++
 	defer func() {
-		c.within, c.kind = within, kind
+		c.within, c.memory = within, memory
 		c.counting--
 	}()
 	split := -1
@@ -88,7 +99,7 @@ func (c *compiler) loop(sub *ast.Node, low, high int, lazy bool) error {
 		// The iterations that can follow a count can follow a smaller one too.
 		split = c.emit(engine.Inst{Op: engine.OpSplit, Arg2: c.remembered(engine.Monotone), Within: c.within})
 	}
-	c.kind = bodyKind(sub, low)
+	c.memory = bodyMemory(sub, low)
 	body := c.pc()
 	if empty != 0 {
 		c.within = c.mark(reg + 1)
@@ -107,31 +118,30 @@ func (c *compiler) loop(sub *ast.Node, low, high int, lazy bool) error {
 	return nil
 }
 
-// bodyKind returns how the branches in the body of a counted loop of at least low iterations remember their failures.
-func bodyKind(sub *ast.Node, low int) int {
+// bodyMemory returns how the branches in the body of a counted loop with the least count low remember failures.
+func bodyMemory(sub *ast.Node, low int) int {
 	switch {
 	case !ambiguous(sub):
-		// The body matches a text in one way only, so no failure in it is met twice.
+		// No failure in a body that matches a text in one way only is met twice.
 		return engine.Unremembered
 	case low <= 1 || skippable(sub):
-		// What can follow an iteration at a count can follow it at a smaller one too, where an iteration can match
-		// nothing to make up the least count or there is no least count to make up.
+		// What can follow an iteration at a count can follow it at a smaller one too, as an iteration that matches
+		// nothing makes up the least count or there is none to make up.
 		return engine.Monotone
 	}
-	return engine.Counted
+	return engine.PerCount
 }
 
-// positional tells whether the counted loop whose body has just been emitted from body on can find the counts that
-// can match at each position. What follows the loop then depends on the position alone, as no repetition or
-// lookaround is around the loop and no back reference reads a group. The branches of the body remember failures,
-// and the body has no loop, so an iteration from a position ends in few places.
+// positional tells whether the counted loop whose body was just emitted from body on can find the counts that can
+// match at each position.
 func (c *compiler) positional(body int) bool {
+	// What follows the loop must depend on the position alone, so no repetition or lookaround is around it and no back
+	// reference reads a group. An iteration from a position must end in few places, so the body has no loop.
 	return c.rules.RejectEmptyIterations && !c.references && !c.backward && c.repeats == 1 && c.looks == 0 &&
-		c.kind > 0 && straight(c.code.Insts, body)
+		c.memory > 0 && straight(c.code.Insts, body)
 }
 
-// straight tells whether the instructions from body on, which are the body of a counted loop, have no loop and no
-// count among them.
+// straight tells whether the body of a counted loop, from body to the end of insts, has no loop and no count.
 func straight(insts []engine.Inst, body int) bool {
 	for pc := body; pc < len(insts); pc++ {
 		switch inst := &insts[pc]; inst.Op { //nolint:exhaustive // the others neither loop nor count
@@ -188,15 +198,15 @@ func (c *compiler) emptyIterations(sub *ast.Node, low, high int) int {
 			// least count. A back reference could tell those iterations apart by what the last of them captured.
 			flags |= engine.EmptySkips
 		case nullable(sub) && (!c.references || c.rules.ResetCaptures):
-			// With a back reference too, an iteration begins from its position alone, as the groups of the body are
-			// cleared then. More iterations than the text left has units then end as fewer of them would.
+			// An iteration begins from its position alone even with a back reference, as the groups of the body are
+			// cleared at each one. More iterations than the text left has units then end as fewer of them would.
 			flags |= engine.EmptyLeaps
 		}
 	}
 	return flags
 }
 
-// emptyLast tells whether n can match the empty string whatever the text is, and tries that after every other way.
+// emptyLast tells whether n matches the empty string whatever the text is, as the last of its ways.
 func emptyLast(n *ast.Node) bool {
 	switch n.Kind { //nolint:exhaustive // what is not read here takes a character or depends on the text
 	case ast.KindEmpty:
@@ -261,9 +271,9 @@ func productOf(a, b int) int {
 	return a * b
 }
 
-// setNeeds finds for each counted loop the fewest units that a match has after it, which is where the loop stops
-// iterating in a text that ends.
-func setNeeds(code *engine.Code) {
+// setUnitsAfter gives each counted loop the fewest units that a match has after it, as the loop fails where fewer are
+// left.
+func setUnitsAfter(code *engine.Code) {
 	// The fewest units from each instruction to the match, or to where a lookaround ends.
 	fewest := make([]int, len(code.Insts)+1)
 	for pc := range code.Insts {

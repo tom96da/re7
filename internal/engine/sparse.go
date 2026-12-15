@@ -3,28 +3,22 @@
 
 package engine
 
-// The rows of a counted loop are one for each count, and can be too many for the table. Their failures are then kept
-// by key, so that a search pays for the counts that it meets and not for those that the pattern allows.
-
-const (
-	// A slot is a key and a value.
-	sparseSlotBits = 96
-	firstSparse    = 1 << 10
-)
+// sparseSlotBits is the bits of a slot, which is a key and a value.
+const sparseSlotBits = 64 + 32
 
 // sparse is a map in open addressing from a key to a value that is not zero.
 type sparse struct {
 	keys   []uint64 // One more than the key, or zero for none.
-	values []int32
-	used   int
-	room   int // The slots that the table may grow to.
+	values []int32  // The value of the key at the same index.
+	used   int      // How many keys there are.
+	room   int      // The slots that the table may grow to.
 }
 
 // reset empties the table and lets it grow to room slots.
 func (t *sparse) reset(room int) {
 	// Avoids clearing at each reset the slots that only the largest search needed.
-	if len(t.keys) > firstSparse {
-		t.keys, t.values = t.keys[:firstSparse], t.values[:firstSparse]
+	if len(t.keys) > firstIndex {
+		t.keys, t.values = t.keys[:firstIndex], t.values[:firstIndex]
 	}
 	clear(t.keys)
 	t.used, t.room = 0, room
@@ -71,8 +65,9 @@ func (t *sparse) lower(key uint64, count int) {
 	}
 }
 
+// grow doubles the slots, and reports false if the table may not grow to that many.
 func (t *sparse) grow() bool {
-	size := max(firstSparse, growth*len(t.keys))
+	size := max(firstIndex, growth*len(t.keys))
 	if size > t.room {
 		return false
 	}

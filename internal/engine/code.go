@@ -21,11 +21,11 @@ const SlotsPerGroup = 2
 const Unremembered = -1
 
 // Monotone is the Arg2 of a branch whose failure at a count of the innermost counted loop around it holds at every
-// larger count. Its rows keep for each position the least count that has failed there.
+// larger count.
 const Monotone = 1
 
-// Counted is the Arg2 of a branch in a counted loop whose failure holds only at the counts that it had.
-const Counted = 2
+// PerCount is the Arg2 of a branch in a counted loop whose failure holds only at the counts that it had.
+const PerCount = 2
 
 // BackInsts is the length of OpBack with the instruction it applies to.
 const BackInsts = 2
@@ -33,33 +33,39 @@ const BackInsts = 2
 type Op uint8
 
 const (
-	OpRune        Op = iota // Consume Rune.
-	OpRuneFold              // Consume a code point that folds to Rune.
-	OpAny                   // Consume any code point.
-	OpClass                 // Consume a code point in Sets[Arg].
-	OpSplit                 // Try Out first, then Alt. Its failures take the rows of the table from Arg on.
-	OpSplitMemo             // The same, and skip it where it has failed before.
-	OpMark                  // Remember a failure at the bit of the table that the position stands for, and fail.
-	OpRecord                // Remember a failure of the branch at Arg, which is in a counted loop, and fail.
-	OpStop                  // End a run of a part of the program, which has failed.
-	OpJmp                   // Continue at Out.
-	OpSave                  // Store the position in capture slot Arg.
-	OpAssert                // Check the assertion Assert, with the line terminators in Sets[Arg].
-	OpResetCaps             // Clear capture slots Arg up to Arg2.
-	OpLoopMark              // Store the position in register Arg.
-	OpLoopCheck             // Fail when the position equals register Arg.
-	OpMatch                 // Report a match.
-	OpBackref               // Consume what group Arg holds, or one that shares its name if Arg2 is set.
-	OpBackrefFold           // The same, ignoring case.
-	OpLook                  // Start a body that must match, using registers Arg and Arg+1.
-	OpLookEnd               // Go back to where the body of register Arg started.
-	OpNot                   // Start a body that must not match, using register Arg, and continue at Out if it fails.
-	OpNotEnd                // Fail, as the body of register Arg matched.
-	OpBack                  // Match the next instruction against what ends at the position, and skip it.
-	OpNeed                  // Fail unless at least Arg code units follow the position.
-	OpSplitKeyed            // As OpSplitMemo, for a failure that the OpMarkKeyed at Arg2 remembers with what groups hold.
+	OpRune      Op = iota // Consume Rune.
+	OpRuneFold            // Consume a code point that folds to Rune.
+	OpAny                 // Consume any code point.
+	OpClass               // Consume a code point in Sets[Arg].
+	OpSplit               // Try Out first, then Alt. Its failures take the rows of the table from Arg on.
+	OpSplitMemo           // The same, and skip it where it has failed before.
+	OpMark                // Remember a failure at the bit of the table that the position stands for, and fail.
+	// OpRecord remembers a failure of the branch at Arg, which is in a counted loop, and fails. Arg2 is Monotone or
+	// PerCount, Out is where the OpLoopHead of the innermost counted loop around the branch is, and the Alt
+	// instructions that follow are the OpLevel of each counted loop whose count the row depends on.
+	OpRecord
+	// OpLevel holds for an OpRecord or an OpMarkKeyed the register Arg of a count, and in Arg2 how many rows one of
+	// the count is. It is not run.
+	OpLevel
+	OpStop        // End a run of a part of the program, which has failed.
+	OpJmp         // Continue at Out.
+	OpSave        // Store the position in capture slot Arg.
+	OpAssert      // Check the assertion Assert, with the line terminators in Sets[Arg].
+	OpResetCaps   // Clear capture slots Arg up to Arg2.
+	OpLoopMark    // Store the position in register Arg.
+	OpLoopCheck   // Fail when the position equals register Arg.
+	OpMatch       // Report a match.
+	OpBackref     // Consume what group Arg holds, or one that shares its name if Arg2 is set.
+	OpBackrefFold // The same, ignoring case.
+	OpLook        // Start a body that must match, using registers Arg and Arg+1.
+	OpLookEnd     // Go back to where the body of register Arg started.
+	OpNot         // Start a body that must not match, using register Arg, and continue at Out if it fails.
+	OpNotEnd      // Fail, as the body of register Arg matched.
+	OpBack        // Match the next instruction against what ends at the position, and skip it.
+	OpNeed        // Fail unless at least Arg code units follow the position.
+	OpSplitKeyed  // As OpSplitMemo, for a failure that the OpMarkKeyed at Arg2 remembers with what groups hold.
 	// OpMarkKeyed remembers a failure of the branch at Arg, keyed by the capture slots in Arg of the instructions from Out
-	// up to Alt, and fails.
+	// up to Alt, and fails. The Arg2 instructions from Alt on are the OpLevel of each counted loop around the branch.
 	OpMarkKeyed
 	// OpCount takes Arg to Arg2 characters, or any number from Arg if Arg2 is below zero, that the next instruction
 	// takes, the most first if OpFewer follows it and the fewest first if OpMore does, with register Out, and skips the
@@ -78,6 +84,10 @@ const (
 	// OpLoopNext counts an iteration in register Arg and continues at Out. What it does with an iteration that began at
 	// register Arg+1 and matched nothing is in the flags of Arg2.
 	OpLoopNext
+	// OpLoopViable is an OpLoop, and OpLoopNextViable an OpLoopNext, of a loop that can find the counts from which the
+	// rest of the pattern can match at each position. They fail where the count is not one of those.
+	OpLoopViable
+	OpLoopNextViable
 )
 
 // The flags of an OpLoopNext.
@@ -97,8 +107,8 @@ type Inst struct {
 	Out, Alt  int
 	Arg, Arg2 int
 	Rune      rune
-	// Within is the innermost iteration around a branch, an OpLoopMark or an OpLoopHead that the failures of the branch
-	// depend on, or 0. It is the OpLoopMark that begins the iteration, or the OpLoopHead of a counted loop.
+	// Where the innermost iteration around the instruction begins, at an OpLoopMark or the OpLoopHead of a counted
+	// loop, or 0. It is narrow so that it shares a word with Rune, which keeps the instruction from growing.
 	Within int32
 }
 
@@ -143,7 +153,7 @@ type Code struct {
 	Canonicalize    func(rune) rune
 	NumRegs         int32
 	Rows            int32 // Rows of bits in the table of failures, of the branches that are not Monotone.
-	PlainRows       int32 // The first of those rows, which are of the branches outside every counted loop.
+	PlainRows       int32 // How many of those rows come first, which are of the branches outside every counted loop.
 	Least           int32 // Rows of least counts in the table of failures, of the Monotone branches.
 	CodeUnits       bool
 	EmptyAfterMatch bool
@@ -163,7 +173,7 @@ type Code struct {
 	crowding  atomic.Uint32 // Whether the program is crowded, or unasked.
 	MinLength int           // The fewest characters that a match has, each of which takes a unit at least.
 	Plan      *Plan         // Nil if no search of the program needs one.
-	Splits    int           // The OpSplit instructions, which the allowance of backtracks grows with.
+	Splits    int           // How many OpSplit instructions there are, which the allowance of backtracks grows with.
 	// Terminators is the index in Sets of the line terminators, or -1. It is narrow so that it shares a word with the
 	// flags that follow, which keeps the struct in its allocation size.
 	Terminators int32

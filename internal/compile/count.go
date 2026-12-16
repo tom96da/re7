@@ -238,34 +238,49 @@ func emptyLast(n *ast.Node) bool {
 }
 
 // least returns how many instructions n is written out to at the fewest, and no more than maxInsts.
-func least(n *ast.Node) int {
+func (c *compiler) least(n *ast.Node) int {
 	total := 0
 	switch n.Kind { //nolint:exhaustive // what is not read here can be written out to nothing
 	case ast.KindRune, ast.KindAny, ast.KindClass, ast.KindAssert, ast.KindBackref:
 		total = 1
 	case ast.KindConcat:
 		for _, sub := range n.Subs {
-			total = min(total+least(sub), maxInsts)
+			total = min(total+c.least(sub), maxInsts)
 		}
 	case ast.KindAlt:
 		total = maxInsts
 		for _, sub := range n.Subs {
-			total = min(total, least(sub))
+			total = min(total, c.least(sub))
 		}
-	case ast.KindGroup, ast.KindLook:
-		total = least(n.Subs[0])
+	case ast.KindGroup:
+		total = min(slotsPerGroup+c.least(n.Subs[0]), maxInsts)
+	case ast.KindLook:
+		total = min(lookInsts+c.least(n.Subs[0]), maxInsts)
 	case ast.KindRepeat:
-		if n.Hi == 0 {
-			break
-		}
-		body := least(n.Subs[0])
-		total = times(n.Lo, body)
-		// Each iteration past the least count has a branch, even with a body of nothing.
-		if n.Hi > n.Lo {
-			total = min(total+times(n.Hi-n.Lo, body+1), maxInsts)
-		}
+		total = c.leastRepeated(n)
 	}
 	return total
+}
+
+func (c *compiler) leastRepeated(n *ast.Node) int {
+	if n.Hi == 0 {
+		return 0
+	}
+	sub := n.Subs[0]
+	body := c.least(sub)
+	if first, end := groupSlots(sub); c.rules.ResetCaptures && first < end {
+		body++
+	}
+	total := times(n.Lo, body)
+	if n.Hi <= n.Lo {
+		return total
+	}
+	// Each iteration past the least count has a branch, even with a body of nothing.
+	body++
+	if c.rules.RejectEmptyIterations && nullable(sub) {
+		body += guardInsts
+	}
+	return min(total+times(n.Hi-n.Lo, body), maxInsts)
 }
 
 // sumOf is a+b, but no more than math.MaxInt.

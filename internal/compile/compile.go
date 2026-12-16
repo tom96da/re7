@@ -79,7 +79,7 @@ func Compile(tree *ast.Tree, rules ast.Rules) (*engine.Code, error) {
 		size = c.size(tree.Root)
 	}
 	// Avoids writing out a pattern that cannot fit, which would take long and much memory before it fails.
-	if size+frameInsts <= maxInsts || least(tree.Root)+frameInsts <= maxInsts {
+	if size+frameInsts <= maxInsts || c.least(tree.Root)+frameInsts <= maxInsts {
 		code, err := c.compile(tree, size)
 		if !errors.Is(err, ErrTooLarge) {
 			return code, err

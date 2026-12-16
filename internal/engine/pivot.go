@@ -71,7 +71,7 @@ func (p *Code) takesAnywhere(r rune) bool {
 // searchPivot reports false in its second result where the search is to go on without the literal.
 func searchPivot[M mode, T Unit](p *Code, m *Machine, s []T, from int) (bool, bool) {
 	part := p.Plan.finder()
-	if part.code == nil || m.oracle.failed || !m.made(p) {
+	if part.code == nil || m.learned.oracle.failed || !m.made(p) {
 		return false, false
 	}
 	if m.dfas[2] == nil {
@@ -90,7 +90,7 @@ func searchPivot[M mode, T Unit](p *Code, m *Machine, s []T, from int) (bool, bo
 		case pivotAgain:
 			return searchDFA[M](p, m, s, from)
 		case pivotFailed:
-			m.oracle.failed = true
+			m.learned.oracle.failed = true
 			return false, false
 		case pivotNone:
 		}

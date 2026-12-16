@@ -57,6 +57,7 @@ type compiler struct {
 	backward    bool              // What is being compiled is read from right to left.
 	risky       bool              // A repetition in the pattern can match one text in many ways.
 	references  bool              // The pattern has a back reference, which the sizing of the pattern finds out.
+	again       int               // Depth of copies of a body that was emitted before.
 	// Where the innermost iteration around what is being compiled begins, an OpLoopMark or an OpLoopHead, or 0.
 	within int32
 	// How a branch here remembers its failures, which is 0 outside every counted loop.

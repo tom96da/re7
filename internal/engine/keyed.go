@@ -202,6 +202,7 @@ func successors(insts []Inst, pc int) [2]int {
 }
 
 func (m *Machine) enterKeyed(p *Code, inst *Inst, pos int) bool {
+	m.learned.trial.entered++
 	if inst.Arg2 == Unremembered {
 		return true
 	}

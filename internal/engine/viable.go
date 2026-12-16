@@ -97,7 +97,10 @@ func canMatch[M mode, T Unit](m *Machine, p *Code, s []T, head, pos, count int) 
 			return tables[i].off || tables[i].has(pos, count)
 		}
 	}
+	// Finding the counts is done once, and is not what the memory enters from then on.
+	entered := m.learned.trial.entered
 	found := findViable[M](m, p, s, head)
+	m.learned.trial.entered = entered
 	m.viability.tables = append(m.viability.tables, found)
 	return found.off || found.has(pos, count)
 }
@@ -109,7 +112,7 @@ func findViable[M mode, T Unit](m *Machine, p *Code, s []T, head int) viable {
 	room := m.room() - len(table.ends) - table.prepare(p)
 	// What follows the loop is matched again from each position, so the frames of those matches are held to the
 	// backtracks that the search is allowed before it remembers failures.
-	frames, allowed := 0, (backtracksPerUnit+p.Splits)*m.memo.stride+backtracksBase
+	frames, allowed := 0, p.window(m.memo.stride)
 	var set []int32
 	for pos := len(s); pos >= 0 && room >= 0; pos-- {
 		var used int

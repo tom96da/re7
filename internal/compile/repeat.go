@@ -29,15 +29,15 @@ func (c *compiler) repetition(n *ast.Node) error {
 		if err := c.copies(sub, n.Lo); err != nil {
 			return err
 		}
-		return c.star(sub, n.Lazy)
+		return c.star(sub, n.Lazy, n.Lo > 0)
 	case n.Lo == 0 && !nullable(sub):
-		return c.star(sub, n.Lazy)
+		return c.star(sub, n.Lazy, false)
 	case n.Lo == 0:
 		// A star would lose the one empty pass.
 		c.emptyLoops++
 		defer func() { c.emptyLoops-- }()
 		skip := c.split()
-		if err := c.plus(sub, n.Lazy); err != nil {
+		if err := c.plus(sub, n.Lazy, false); err != nil {
 			return err
 		}
 		c.branch(skip, c.pc(), n.Lazy)
@@ -46,7 +46,7 @@ func (c *compiler) repetition(n *ast.Node) error {
 		if err := c.copies(sub, n.Lo-1); err != nil {
 			return err
 		}
-		return c.plus(sub, n.Lazy)
+		return c.plus(sub, n.Lazy, n.Lo > 1)
 	}
 }
 
@@ -82,7 +82,11 @@ func (c *compiler) writtenSize(n *ast.Node) (int, int) {
 }
 
 func (c *compiler) copies(sub *ast.Node, count int) error {
-	for range count {
+	outer := c.again
+	for i := range count {
+		if i > 0 {
+			c.again = outer + 1
+		}
 		start := c.pc()
 		if err := c.iteration(sub); err != nil {
 			return err
@@ -92,7 +96,20 @@ func (c *compiler) copies(sub *ast.Node, count int) error {
 			break
 		}
 	}
+	c.again = outer
 	return nil
+}
+
+// emitBody emits a body of a repetition. The branches of a body that was emitted before are not counted again.
+func (c *compiler) emitBody(again bool, sub *ast.Node, emit func(*ast.Node) error) error {
+	if !again {
+		return emit(sub)
+	}
+	outer := c.again
+	c.again = outer + 1
+	err := emit(sub)
+	c.again = outer
+	return err
 }
 
 func (c *compiler) bounded(sub *ast.Node, low, high int, lazy bool) error {
@@ -100,22 +117,32 @@ func (c *compiler) bounded(sub *ast.Node, low, high int, lazy bool) error {
 		return err
 	}
 	var splits []int
-	for range high - low {
+	outer := c.again
+	for i := range high - low {
+		// The choice to go on is one branch of the pattern, however many copies make it.
+		if i > 0 {
+			c.again = outer + 1
+		}
 		splits = append(splits, c.split())
+		if low > 0 {
+			c.again = outer + 1
+		}
 		if err := c.guarded(sub); err != nil {
 			return err
 		}
 	}
+	c.again = outer
 	for _, split := range splits {
 		c.branch(split, c.pc(), lazy)
 	}
 	return nil
 }
 
-func (c *compiler) star(sub *ast.Node, lazy bool) error {
+// star emits a loop of sub, of which copied tells whether copies come before it.
+func (c *compiler) star(sub *ast.Node, lazy, copied bool) error {
 	loop := c.pc()
 	split := c.split()
-	if err := c.guarded(sub); err != nil {
+	if err := c.emitBody(copied, sub, c.guarded); err != nil {
 		return err
 	}
 	c.emit(engine.Inst{Op: engine.OpJmp, Out: loop})
@@ -123,13 +150,14 @@ func (c *compiler) star(sub *ast.Node, lazy bool) error {
 	return nil
 }
 
-func (c *compiler) plus(sub *ast.Node, lazy bool) error {
+// plus emits sub and a branch back to it, of which copied tells whether copies come before it.
+func (c *compiler) plus(sub *ast.Node, lazy, copied bool) error {
 	if nullable(sub) {
 		c.emptyLoops++
 		defer func() { c.emptyLoops-- }()
 	}
 	body := c.pc()
-	if err := c.iteration(sub); err != nil {
+	if err := c.emitBody(copied, sub, c.iteration); err != nil {
 		return err
 	}
 	split := c.split()
@@ -148,7 +176,15 @@ func (c *compiler) split() int {
 		c.emit(engine.Inst{Op: engine.OpLoopCheck, Arg: reg})
 		c.emit(engine.Inst{Op: engine.OpLoopMark, Arg: reg})
 	}
+	c.branched()
 	return c.emit(engine.Inst{Op: engine.OpSplit, Arg2: c.remembered(c.memory), Within: c.within})
+}
+
+// branched counts a branch of the pattern, which a copy of a body that was emitted before does not have again.
+func (c *compiler) branched() {
+	if c.again == 0 {
+		c.code.Branches++
+	}
 }
 
 // remembered returns memory for a branch here whose failures can be remembered, and otherwise Unremembered.

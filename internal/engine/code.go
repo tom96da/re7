@@ -173,7 +173,10 @@ type Code struct {
 	crowding  atomic.Uint32 // Whether the program is crowded, or unasked.
 	MinLength int           // The fewest characters that a match has, each of which takes a unit at least.
 	Plan      *Plan         // Nil if no search of the program needs one.
-	Splits    int           // How many OpSplit instructions there are, which the allowance of backtracks grows with.
+	Splits    int           // How many OpSplit instructions there are, which the backtracks of one run grow with.
+	// How many branches the pattern has as it was written, with those of a repetition written out counted once. The
+	// allowance of backtracks of a search for the first match grows with it.
+	Branches int
 	// Terminators is the index in Sets of the line terminators, or -1. It is narrow so that it shares a word with the
 	// flags that follow, which keeps the struct in its allocation size.
 	Terminators int32

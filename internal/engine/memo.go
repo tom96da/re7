@@ -61,7 +61,7 @@ func (m *Machine) begin(p *Code, units int) {
 		m.stretching = false
 	}
 	m.literals.ready = false
-	m.oracle = oracle{}
+	m.learned = learned{}
 	// A table is of one text, and a search of a program that does not count its backtracks can still make one.
 	m.memo.on, m.memo.ready = false, false
 	// Avoids the multiplication for a search that does not look for the longest match.
@@ -76,9 +76,132 @@ func (m *Machine) begin(p *Code, units int) {
 
 func (m *Machine) rearm(p *Code, pos, units int) {
 	if p.Counted && !m.memo.on {
-		// Avoids the table for a program that tries each of its branches about once at each position.
-		m.budget = (backtracksPerUnit+p.Splits)*(units-pos) + backtracksBase
+		// Avoids the table for a program that tries each of its branches about once at each position. Avoids a call here,
+		// and so a start of a search that is not inlined.
+		m.budget = (backtracksPerUnit+p.Branches)*(units-pos) + backtracksBase
+		m.learned.trial.from = pos
 	}
+}
+
+// window returns how many backtracks a search of a text of units makes at most if it tries each branch of the
+// pattern about once at each position. A repetition written out has a copy of a branch at each of the positions.
+func (p *Code) window(units int) int {
+	return (backtracksPerUnit+p.Branches)*max(units, 0) + backtracksBase
+}
+
+// The memory of failures is kept while it pays. Without it a search makes a backtrack for each branch that it enters,
+// so its last runs tell what a run costs. What a run with it enters above its share comes from a reserve, and an empty
+// reserve gives the memory up for an allowance that doubles.
+
+// keepShare is how many times fewer branches the memory must enter, in halves, and keepShareKeyed the same where a
+// failure is kept with what groups hold. Entering a branch with the memory took 1.33 to 1.64 times as long as a
+// backtrack without it, and 4.8 to 9.9 times as long where the pattern has a back reference. Each is the middle of
+// its range, where keeping the memory wrongly and giving it up wrongly cost about the same.
+const (
+	keepShare      = 3
+	keepShareKeyed = 14
+	halves         = 2
+)
+
+// copyBacktracks is how many backtracks a search makes for each instruction of the program before the copy that
+// remembers is made, and copyBacktracksKeyed the same where the pattern has a back reference. Making the copy took as
+// long as 0.3 to 0.6 backtracks for each instruction, and 9 to 15 with a back reference.
+const (
+	copyBacktracks      = 1
+	copyBacktracksKeyed = 16
+)
+
+// recentShift sets how many of the last runs tell what a run costs without the memory.
+const recentShift = 3
+
+type trial struct {
+	entered int // Branches that the runs entered since one was last judged.
+	doubled int // How many times the memory was given up in the text. The allowance doubles from the second time on.
+	// Where the search began, or negative once the allowance has had its doublings.
+	from int
+	// The run that last used up an allowance, and the backtracks that went into it.
+	stuck, sunk int
+	paid        bool // The search has made the backtracks that making the copy of the program takes.
+	rate        int  // Branches that the memory may enter for each run.
+	reserve     int  // Branches that the memory may still enter above that.
+	room        int  // The most that the reserve holds.
+	first       bool // No run has ended since the memory began, and the first one fills the table.
+	// How many failures in counted loops were recorded when a run was last judged.
+	recorded int
+}
+
+// grant gives a search that goes without the memory again what is left of its allowance, when a run at start has
+// used up what it had, and reports false if nothing is left.
+func (m *Machine) grant(p *Code, start, units int) bool {
+	t := &m.learned.trial
+	// The backtracks of a run that the allowance ends in again and again add up.
+	if t.stuck != start {
+		t.stuck, t.sunk = start, 0
+	}
+	t.sunk += m.learned.oracle.last
+	// Avoids making the copy of the program that remembers for a search that takes less than making it does.
+	if !t.paid && p.memoized.Load() == nil {
+		t.paid = true
+		m.budget = len(p.Insts) * copyBacktracks
+		if p.Keyed {
+			m.budget = len(p.Insts) * copyBacktracksKeyed
+		}
+		return true
+	}
+	// A new search had one window, which every search begins with.
+	if t.doubled <= 1 || t.from < 0 {
+		return false
+	}
+	window := p.window(units - t.from)
+	t.from = ^t.from
+	m.budget = window<<(t.doubled-1) - window
+	return true
+}
+
+// open begins the judging of the memory, which a run at start begins with.
+func (m *Machine) open(p *Code, start, units int) {
+	t, runs := &m.learned.trial, &m.learned.oracle
+	each := runs.recent >> recentShift
+	// The average of a few runs is of them all.
+	if runs.tries < 1<<recentShift {
+		each = runs.backtracks / max(runs.tries, 1)
+	}
+	// A run that a whole window does not get through costs what went into it, which tells more than the runs before it.
+	if t.sunk >= p.window(units-start) {
+		each = t.sunk
+	}
+	share := keepShare
+	if p.Keyed {
+		share = keepShareKeyed
+	}
+	t.rate = halves * each / share
+	t.entered, t.room, t.first = 0, 0, true
+	t.recorded = m.viability.recorded
+}
+
+// judge gives the memory up after a run at start that failed, if it does not pay. A run that matched is judged
+// with the next one that fails.
+func (m *Machine) judge(p *Code, start, units int) {
+	t := &m.learned.trial
+	entered := t.entered
+	t.entered = 0
+	t.room = max(t.room, entered)
+	// The first run fills the table. A counted loop finds the counts that can match only once the search has recorded
+	// as many failures in counted loops as the text has positions, so a search that records them is judged after that.
+	recorded := t.recorded
+	t.recorded = m.viability.recorded
+	if t.first || t.recorded > 0 && recorded <= m.memo.stride {
+		t.reserve, t.first = t.room, false
+		return
+	}
+	if t.reserve = min(t.reserve+t.rate, t.room) - entered; t.reserve >= 0 {
+		return
+	}
+	// The first time, the search gets as much again as it had before the memory.
+	m.budget = p.window(units-start-1) << t.doubled
+	t.doubled++
+	t.from = ^start
+	m.memo.on = false
 }
 
 func (m *Machine) spent() bool {
@@ -128,7 +251,8 @@ func (p *Code) remembering() *Code {
 	copied := &Code{
 		Insts: insts, Sets: p.Sets, NumGroups: p.NumGroups, Names: p.Names, Canonicalize: p.Canonicalize,
 		NumRegs: p.NumRegs, CodeUnits: p.CodeUnits, EmptyAfterMatch: p.EmptyAfterMatch, Splits: p.Splits,
-		VisitOnce: p.VisitOnce, Keyed: p.Keyed, Rows: p.Rows, PlainRows: p.PlainRows, Least: p.Least,
+		Branches: p.Branches, VisitOnce: p.VisitOnce, Keyed: p.Keyed, Rows: p.Rows, PlainRows: p.PlainRows,
+		Least: p.Least,
 	}
 	p.memoized.CompareAndSwap(nil, copied)
 	return p.memoized.Load()
@@ -163,6 +287,7 @@ func (p *Code) memoInsts() []Inst {
 // enter is for a branch at pos. It reports false if that has failed before, and otherwise leaves a frame that
 // records the failure when backtracking comes back through it.
 func (m *Machine) enter(p *Code, inst *Inst, pos int) bool {
+	m.learned.trial.entered++
 	// Avoids the work of a counted loop for the branches outside every counted loop, which are most.
 	if inst.Arg2 != 0 {
 		return inst.Arg2 == Unremembered || m.enterLoop(p, inst, pos)

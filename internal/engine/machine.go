@@ -40,15 +40,22 @@ type Machine struct {
 	retry      bool  // The last run stopped as the allowance was used up.
 	literals   lookout
 	dfas       [3]*dfa // Forward, backward, and backward over what comes before the Pivot, made on first use.
-	oracle     oracle
-	longest    bool // A search finds the longest of the leftmost matches.
-	target     int  // Where a match must end, or anyEnd, or widest for a run that looks for the farthest end.
-	farthest   int  // The farthest end that a run with the target widest has reached.
-	allowance  int  // Backtracks left for all the longest runs in the text.
+	// Avoids emptying the two apart at each search, and so a start of a search that is not inlined.
+	learned   learned
+	longest   bool // A search finds the longest of the leftmost matches.
+	target    int  // Where a match must end, or anyEnd, or widest for a run that looks for the farthest end.
+	farthest  int  // The farthest end that a run with the target widest has reached.
+	allowance int  // Backtracks left for all the longest runs in the text.
 	// What only a count or a counted loop uses comes last, which avoids moving the fields that every search uses.
 	stretches []stretch // For each register of an OpCount, what it last read of the text, made once needed.
 	loops     loopMemo
 	viability viability
+}
+
+// learned is what a search has found out about the text, which the next text empties.
+type learned struct {
+	oracle oracle
+	trial  trial
 }
 
 const (
@@ -223,13 +230,13 @@ func run[M mode, T Unit](m *Machine, p *Code, s []T, start int) bool {
 }
 
 func runCounted[M mode, T Unit](m *Machine, p *Code, s []T, start int) bool {
-	if m.oracle.on {
+	if m.learned.oracle.on {
 		if matched, ok := ask[M](p, m, s, start); ok {
 			return matched
 		}
 	}
 	if m.memo.on {
-		return execute[M, uncounted](m, p.remembering(), s, start)
+		return runRemembering[M](m, p, s, start)
 	}
 	matched := runBounded[M](m, p, s, start)
 	if matched || !m.retry {
@@ -239,25 +246,35 @@ func runCounted[M mode, T Unit](m *Machine, p *Code, s []T, start int) bool {
 	return runSpent[M](m, p, s, start)
 }
 
+// runRemembering runs at start on the program that remembers failures, and gives the memory up if it does not pay.
+func runRemembering[M mode, T Unit](m *Machine, p *Code, s []T, start int) bool {
+	matched := execute[M, uncounted](m, p.remembering(), s, start)
+	if !matched && m.target == anyEnd {
+		m.judge(p, start, len(s))
+	}
+	return matched
+}
+
 // runSpent goes on with a run that used up its allowance.
 func runSpent[M mode, T Unit](m *Machine, p *Code, s []T, start int) bool {
 	// A search that used up its allowance asks the DFAs from now on, or goes again from the same start and remembers
 	// failures.
-	if p.DFA && !m.oracle.failed {
-		m.oracle.on = true
+	if p.DFA && !m.learned.oracle.failed {
+		m.learned.oracle.on = true
 		if matched, ok := ask[M](p, m, s, start); ok {
 			return matched
 		}
 	}
 	// A run that stopped at its own bound goes on with what the search has left, once the DFAs gave up.
-	if m.budget > 0 {
+	for m.budget > 0 || m.grant(p, start, len(s)) {
 		if matched := runBounded[M](m, p, s, start); matched || !m.retry {
 			return matched
 		}
 		m.retry = false
 	}
 	if m.remember(p, len(s)) {
-		p = p.remembering()
+		m.open(p, start, len(s))
+		return runRemembering[M](m, p, s, start)
 	}
 	return execute[M, uncounted](m, p, s, start)
 }
@@ -266,7 +283,7 @@ func runSpent[M mode, T Unit](m *Machine, p *Code, s []T, start int) bool {
 func runBounded[M mode, T Unit](m *Machine, p *Code, s []T, start int) bool {
 	allowed, guessed := m.budget, false
 	// Avoids a long run when the DFAs can take over, as they take time in proportion to the text.
-	if p.DFA && !m.oracle.failed {
+	if p.DFA && !m.learned.oracle.failed {
 		allowed = min(allowed, dfaRunBudget)
 		// Avoids a run that goes on backtracking where the DFAs would take time in proportion to the text, as in a
 		// crowded program, or in one not yet asked whether it is.
@@ -279,7 +296,7 @@ func runBounded[M mode, T Unit](m *Machine, p *Code, s []T, start int) bool {
 	rest := m.budget - allowed
 	m.budget = allowed
 	matched := execute[M, counted](m, p, s, start)
-	m.oracle.note(p, allowed-m.budget)
+	m.learned.oracle.note(p, allowed-m.budget)
 	m.budget += rest
 	// A run cut short on the guess goes again with the usual allowance, once the program is found not to be crowded.
 	if guessed && m.retry && !p.isCrowded() {

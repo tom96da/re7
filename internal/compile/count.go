@@ -67,12 +67,12 @@ func (c *compiler) counted(n *ast.Node) error {
 		if err := c.loop(sub, n.Lo, n.Lo, false); err != nil {
 			return err
 		}
-		return c.star(sub, n.Lazy)
+		return c.star(sub, n.Lazy, true)
 	default:
 		if err := c.loop(sub, n.Lo-1, n.Lo-1, false); err != nil {
 			return err
 		}
-		return c.plus(sub, n.Lazy)
+		return c.plus(sub, n.Lazy, true)
 	}
 }
 
@@ -109,6 +109,7 @@ func (c *compiler) loop(sub *ast.Node, low, high int, lazy bool) error {
 	split := -1
 	if low != high {
 		// The iterations that can follow a count can follow a smaller one too.
+		c.branched()
 		split = c.emit(engine.Inst{Op: engine.OpSplit, Arg2: c.remembered(engine.Monotone), Within: c.within})
 	}
 	c.memory = bodyMemory(sub, low)

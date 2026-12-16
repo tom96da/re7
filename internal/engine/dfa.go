@@ -520,7 +520,7 @@ func searchDFA[M mode, T Unit](p *Code, m *Machine, s []T, from int) (bool, bool
 // dfaFind returns where the leftmost match at from or later starts and ends, with -1 if there is none, and false if
 // the DFAs gave up, which keeps them from being asked again for the text.
 func dfaFind[M mode, T Unit](p *Code, m *Machine, s []T, from int) (int, int, bool) {
-	next := &m.oracle
+	next := &m.learned.oracle
 	if next.failed {
 		return 0, 0, false
 	}
@@ -550,7 +550,7 @@ func (m *Machine) made(p *Code) bool {
 	if m.dfas[0] == nil {
 		reversed := p.reversed()
 		if reversed == nil {
-			m.oracle.failed = true
+			m.learned.oracle.failed = true
 			return false
 		}
 		m.dfas[0], m.dfas[1] = newDFA(p, false), newDFA(reversed, true)
@@ -586,17 +586,22 @@ func capture[M mode, T Unit](p *Code, m *Machine, s []T, start, end int) bool {
 // oracle is the next match that the DFAs found, which answers the runs at the starts up to it.
 type oracle struct {
 	on, failed bool
-	tries      int  // Runs made so far in the text.
-	backtracks int  // Backtracks of those runs.
-	known      bool // From, at and end hold a match that was looked for.
-	from       int  // Where the DFAs began to look.
-	at, end    int  // The match, or -1 if there is none.
+	tries      int // Runs made so far in the text.
+	backtracks int // Backtracks of those runs.
+	last       int // Backtracks of the last of them.
+	// What the last runs made on average, times 1<<recentShift. Each run takes one part in 1<<recentShift of it.
+	recent  int
+	known   bool // From, at and end hold a match that was looked for.
+	from    int  // Where the DFAs began to look.
+	at, end int  // The match, or -1 if there is none.
 }
 
 // note counts a run with its backtracks, and has the DFAs answer the runs that follow if the runs take long.
 func (next *oracle) note(p *Code, backtracks int) {
 	next.tries++
 	next.backtracks += backtracks
+	next.last = backtracks
+	next.recent += backtracks - next.recent>>recentShift
 	// A run that tries each branch about once makes as many backtracks as there are branches, which is not long.
 	if p.DFA && !next.failed && next.backtracks > heavyRuns && next.backtracks > next.tries*(heavyRun+p.Splits) {
 		next.on = true
@@ -608,7 +613,7 @@ func (next *oracle) note(p *Code, backtracks int) {
 func ask[M mode, T Unit](p *Code, m *Machine, s []T, start int) (bool, bool) {
 	at, end, ok := dfaFind[M](p, m, s, start)
 	if !ok {
-		m.oracle.on = false
+		m.learned.oracle.on = false
 		return false, false
 	}
 	if start != at {

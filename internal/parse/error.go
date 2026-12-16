@@ -9,7 +9,10 @@ import (
 	"fmt"
 )
 
-var ErrUnsupported = errors.New("re7: unsupported feature")
+var (
+	ErrUnsupported = errors.New("re7: unsupported feature")
+	ErrTooLarge    = errors.New("re7: expression too large")
+)
 
 type SyntaxError struct {
 	Pattern string

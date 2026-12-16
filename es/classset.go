@@ -4,6 +4,7 @@
 package es
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 
@@ -73,7 +74,7 @@ func readClassSet(c *parse.Cursor, fold bool) (*ast.Node, error) {
 func (r *classReader) nested() (classSet, bool, error) {
 	r.depth++
 	if r.depth > maxClassDepth {
-		return classSet{}, false, r.fail("class is nested too deeply")
+		return classSet{}, false, fmt.Errorf("%w: class is nested too deeply", parse.ErrTooLarge)
 	}
 	defer func() { r.depth-- }()
 	negate := r.c.Eat("^")

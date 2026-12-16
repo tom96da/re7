@@ -4,6 +4,7 @@
 package parse
 
 import (
+	"fmt"
 	"unicode/utf8"
 
 	"github.com/tom96da/re7/internal/ast"
@@ -75,7 +76,7 @@ func (p *parser) eatByte(b byte) bool {
 
 func (p *parser) alternation(depth int) (*ast.Node, error) {
 	if depth > maxDepth {
-		return nil, p.Fail("pattern is nested too deeply")
+		return nil, fmt.Errorf("%w: pattern is nested too deeply at offset %d", ErrTooLarge, p.pos)
 	}
 	mark := p.names.mark()
 	var alts []*ast.Node

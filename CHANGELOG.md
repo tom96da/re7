@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- remember failures only while that pays, so that long repetitions do not put it off ([aa7cc33](https://github.com/tom96da/re7/commit/aa7cc33))
+
+### Fixed
+
+- report nesting past the limit as `ErrTooLarge` ([f408eab](https://github.com/tom96da/re7/commit/f408eab))
+- keep searches fast on a long repetition inside or next to another one ([fb63278](https://github.com/tom96da/re7/commit/fb63278))
+- compile a repetition too large to write out without writing it out first ([e772497](https://github.com/tom96da/re7/commit/e772497))
+
 ## [0.0.5] - 2026-12-15
 
 ### Added

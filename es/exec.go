@@ -271,7 +271,7 @@ func (v View[E, S]) Replace(text, replacement []S) []S {
 		return blocks.Clone(text)
 	}
 	out.Add(text[next:])
-	return out.Result()
+	return out.Trimmed()
 }
 
 // ReplaceFunc takes the replacement of each match from a function.
@@ -296,7 +296,7 @@ func (v View[E, S]) ReplaceFunc(text []S, replacer func(Replacement[S]) []S) []S
 	}
 	// No function runs after this, so the rest of the text can stay where it is.
 	out.Add(text[next:])
-	return out.Result()
+	return out.Trimmed()
 }
 
 // piece is the text between two positions, and is not nil even when empty, as nil is undefined.

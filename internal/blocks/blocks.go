@@ -18,6 +18,7 @@ const (
 	longRun      = unitsPerBlock / slackDivisor
 	startSlack   = 8
 	startDivisor = 4
+	trimDivisor  = 32
 )
 
 // Builder collects the units of a replacement, or the items of a list. The result is copied once, to a slice of its
@@ -152,6 +153,16 @@ func (b *Builder[T]) Result() []T {
 		out = append(out, part...)
 	}
 	return append(out, b.block...)
+}
+
+// Trimmed is Result without the spare capacity of a result that is in one block, which is given up by a copy if it is
+// more than a thirty-second.
+func (b *Builder[T]) Trimmed() []T {
+	out := b.Result()
+	if cap(out) > len(out)+len(out)/trimDivisor {
+		return Clone(out)
+	}
+	return out
 }
 
 // Clone copies s to a slice of its length, and is nil for an empty one as append is.

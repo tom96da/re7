@@ -49,7 +49,7 @@ func (v View[E, S]) replace(src []S, repl func(dst []S, loc []int) []S) []S {
 		return blocks.Clone(src)
 	}
 	out.Add(src[copied:])
-	return out.Result()
+	return out.Trimmed()
 }
 
 // ReplaceAll refers to groups as the dialect of the pattern does, as $1 does in Go's syntax.

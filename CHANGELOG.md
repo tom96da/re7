@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- document that the parts of the text in a result are subslices of the text passed in ([6b8233e](https://github.com/tom96da/re7/commit/6b8233e))
+
+### Changed
+
+- allocate less for `es` exec results and for replacements by a function ([d15b788](https://github.com/tom96da/re7/commit/d15b788))
+- save memory in `es` replacements, global matches and splits with many results ([61b8533](https://github.com/tom96da/re7/commit/61b8533))
+
+### Fixed
+
+- match a lone surrogate written directly in an `es` pattern ([ffa7ee8](https://github.com/tom96da/re7/commit/ffa7ee8))
+
 ## [0.0.6] - 2026-12-17
 
 ### Changed

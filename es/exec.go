@@ -11,8 +11,8 @@ import (
 	"github.com/tom96da/re7/internal/parse"
 )
 
-// View is a Regexp for strings of one encoding, whose units are of type S.
-// Positions, and lastIndex, are in units.
+// View is a Regexp for strings of one encoding, whose units are of type S. Positions, and lastIndex, are in units.
+// A part of the text in a result is a subslice of the text passed in, cut at its end. An empty one lies nowhere in it.
 type View[E engine.Unit, S byte | uint16] struct {
 	r    *Regexp
 	base re7.View[E, S]
@@ -334,7 +334,7 @@ type ExecArray[S any] struct {
 // MatchArray is RegExpMatchArray of TypeScript. For a global Regexp it holds all the matches, and Index is -1.
 type MatchArray[S any] ExecArray[S]
 
-// Replacement is the arguments of a function that makes a replacement.
+// Replacement is the arguments of a function that makes a replacement. Match and Captures are parts of the text.
 type Replacement[S any] struct {
 	Match    []S
 	Captures [][]S

@@ -9,6 +9,8 @@ import (
 	"unicode"
 	"unicode/utf16"
 	"unicode/utf8"
+
+	"github.com/tom96da/re7/internal/unit"
 )
 
 const (
@@ -18,11 +20,13 @@ const (
 	unitDigits = 4
 )
 
-// Escape is RegExp.escape, which writes s so that it matches itself.
+// Escape is RegExp.escape, which writes s so that it matches itself. The input s may hold a surrogate written as WTF-8.
 func Escape(s string) string {
 	points := make([]rune, 0, len(s))
-	for _, c := range s {
+	for i := 0; i < len(s); {
+		c, width := unit.CodePoint(s, i)
 		points = append(points, c)
+		i += width
 	}
 	return string(escapePoints(points))
 }

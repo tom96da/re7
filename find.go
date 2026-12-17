@@ -6,7 +6,6 @@ package re7
 import "github.com/tom96da/re7/internal/engine"
 
 const (
-	slotsPerGroup = 2
 	// A result that a caller keeps holds all of its block in memory.
 	maxBlock    = 512
 	blockGrowth = 2
@@ -94,9 +93,9 @@ func parts[T byte | uint16](s []T, loc []int) [][]T {
 	if loc == nil {
 		return nil
 	}
-	out := make([][]T, len(loc)/slotsPerGroup)
+	out := make([][]T, len(loc)/engine.SlotsPerGroup)
 	for i := range out {
-		if low, high := loc[slotsPerGroup*i], loc[slotsPerGroup*i+1]; low >= 0 {
+		if low, high := loc[engine.SlotsPerGroup*i], loc[engine.SlotsPerGroup*i+1]; low >= 0 {
 			out[i] = s[low:high:high]
 		}
 	}
@@ -107,9 +106,9 @@ func stringParts(s string, loc []int) []string {
 	if loc == nil {
 		return nil
 	}
-	out := make([]string, len(loc)/slotsPerGroup)
+	out := make([]string, len(loc)/engine.SlotsPerGroup)
 	for i := range out {
-		if low, high := loc[slotsPerGroup*i], loc[slotsPerGroup*i+1]; low >= 0 {
+		if low, high := loc[engine.SlotsPerGroup*i], loc[engine.SlotsPerGroup*i+1]; low >= 0 {
 			out[i] = s[low:high]
 		}
 	}

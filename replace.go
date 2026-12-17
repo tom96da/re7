@@ -13,7 +13,7 @@ import (
 // ReplaceAll refers to groups as the dialect of the pattern does, as $1 does in Go's syntax.
 func (v View[E, S]) ReplaceAll(src, repl []S) []S {
 	parts, names := v.template(repl)
-	return v.replace(src, func(dst []S, loc []int) []S { return appendParts(dst, parts, repl, src, loc, names) })
+	return v.replace(src, func(dst []S, loc []int) []S { return parse.AppendParts(dst, parts, repl, src, loc, names) })
 }
 
 func (v View[E, S]) ReplaceAllLiteral(src, repl []S) []S {
@@ -26,7 +26,7 @@ func (v View[E, S]) ReplaceAllFunc(src []S, repl func([]S) []S) []S {
 
 func (v View[E, S]) Expand(dst, template, src []S, match []int) []S {
 	parts, names := v.template(template)
-	return appendParts(dst, parts, template, src, match, names)
+	return parse.AppendParts(dst, parts, template, src, match, names)
 }
 
 func (v View[E, S]) template(repl []S) ([]parse.TemplatePart, []string) {
@@ -44,40 +44,6 @@ func (v View[E, S]) replace(src []S, repl func(dst []S, loc []int) []S) []S {
 		copied = caps[1]
 	})
 	return append(out, src[copied:]...)
-}
-
-// A group that match does not locate holds nothing.
-func appendParts[S byte | uint16](
-	dst []S, parts []parse.TemplatePart, template, src []S, match []int, names []string,
-) []S {
-	for _, p := range parts {
-		switch p.Kind {
-		case parse.PartText:
-			dst = append(dst, template[p.From:p.To]...)
-		case parse.PartGroup:
-			dst = appendGroup(dst, src, match, p.Group)
-		case parse.PartName:
-			for group, name := range names {
-				// A group without a name has the empty one, which no reference means.
-				if name == p.Name && name != "" && group*slotsPerGroup < len(match) && match[group*slotsPerGroup] >= 0 {
-					dst = appendGroup(dst, src, match, group)
-					break
-				}
-			}
-		case parse.PartBefore:
-			dst = append(dst, src[:match[0]]...)
-		case parse.PartAfter:
-			dst = append(dst, src[match[1]:]...)
-		}
-	}
-	return dst
-}
-
-func appendGroup[S byte | uint16](dst, src []S, match []int, group int) []S {
-	if low := slotsPerGroup * group; low+1 < len(match) && match[low] >= 0 {
-		dst = append(dst, src[match[low]:match[low+1]]...)
-	}
-	return dst
 }
 
 // ReplaceAll refers to groups as the dialect of the pattern does, as $1 does in Go's syntax.

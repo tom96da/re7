@@ -8,6 +8,7 @@ import (
 
 	"github.com/tom96da/re7"
 	"github.com/tom96da/re7/internal/engine"
+	"github.com/tom96da/re7/internal/parse"
 )
 
 // View is a Regexp for strings of one encoding, whose units are of type S.
@@ -195,19 +196,27 @@ func (v View[E, S]) Search(text []S) int {
 // Split is what Symbol.split does, with a negative limit for none. It leaves lastIndex as it was.
 func (v View[E, S]) Split(text []S, limit int) [][]S { return v.base.Split(text, limit) }
 
-func (v View[E, S]) matches(text []S) [][]int {
-	var out [][]int
+// eachMatch gives yield the positions of each match that replace takes. With reuse they are in the buffer of r, and
+// stay only until the next match.
+func (v View[E, S]) eachMatch(reuse bool, text []S, yield func(caps []int)) {
+	var buf []int
+	if reuse {
+		buf = v.r.scratch[:0]
+	}
 	if v.r.flags.has(Global) {
 		v.r.lastIndex = 0
 	}
 	for {
-		caps, found := v.run(nil, text)
-		if !found {
-			return out
+		caps, found := v.run(buf, text)
+		if reuse {
+			v.r.scratch, buf = caps, caps[:0]
 		}
-		out = append(out, caps)
+		if !found {
+			return
+		}
+		yield(caps)
 		if !v.r.flags.has(Global) {
-			return out
+			return
 		}
 		if caps[0] == caps[1] {
 			v.r.lastIndex = v.advance(text, v.r.lastIndex)
@@ -217,28 +226,44 @@ func (v View[E, S]) matches(text []S) [][]int {
 
 // Replace is what Symbol.replace does with a string, whose $ patterns stand for the match and its groups.
 func (v View[E, S]) Replace(text, replacement []S) []S {
-	return v.substitute(text, func(out []S, caps []int) []S {
-		return v.base.Expand(out, replacement, text, caps)
+	var (
+		names []string
+		parts []parse.TemplatePart
+		out   []S
+	)
+	read := false
+	next := 0
+	// Avoids a list of the matches, as a string runs no code of the caller that could overwrite the buffer of r.
+	v.eachMatch(true, text, func(caps []int) {
+		// Avoids reading the replacement for a text without a match.
+		if !read {
+			names = engine.Names(v.r.re.Program())
+			parts = parse.ReadTemplate(template, replacement, engine.Latin1Text[E](), v.r.re.NumSubexp(), names != nil)
+			read = true
+		}
+		if caps[0] >= next {
+			out = append(out, text[next:caps[0]]...)
+			out = parse.AppendParts(out, parts, replacement, text, caps, names)
+			next = caps[1]
+		}
 	})
+	return append(out, text[next:]...)
 }
 
 // ReplaceFunc takes the replacement of each match from a function.
 func (v View[E, S]) ReplaceFunc(text []S, replacer func(Replacement[S]) []S) []S {
-	return v.substitute(text, func(out []S, caps []int) []S {
-		array := v.array(caps, text)
-		return append(out, replacer(Replacement[S]{
-			Match: array.Items[0], Captures: array.Items[1:], Offset: array.Index, Input: text, Groups: array.Groups,
-		})...)
-	})
-}
-
-func (v View[E, S]) substitute(text []S, replacement func(out []S, caps []int) []S) []S {
+	// The function may search with the same Regexp, so all the matches are found before its first call.
+	var matches [][]int
+	v.eachMatch(false, text, func(caps []int) { matches = append(matches, caps) })
 	var out []S
 	next := 0
-	for _, caps := range v.matches(text) {
+	for _, caps := range matches {
 		if caps[0] >= next {
+			array := v.array(caps, text)
 			out = append(out, text[next:caps[0]]...)
-			out = replacement(out, caps)
+			out = append(out, replacer(Replacement[S]{
+				Match: array.Items[0], Captures: array.Items[1:], Offset: array.Index, Input: text, Groups: array.Groups,
+			})...)
 			next = caps[1]
 		}
 	}

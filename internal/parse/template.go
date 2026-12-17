@@ -6,6 +6,8 @@ package parse
 import (
 	"unicode/utf16"
 	"unicode/utf8"
+
+	"github.com/tom96da/re7/internal/engine"
 )
 
 type PartKind uint8
@@ -158,3 +160,37 @@ func (c *TemplateCursor) at(pos int) (rune, int) {
 }
 
 const pairWidth = 2
+
+// AppendParts appends to dst what parts, read from template, stand for in the match of src. A group that match does
+// not locate holds nothing.
+func AppendParts[S byte | uint16](dst []S, parts []TemplatePart, template, src []S, match []int, names []string) []S {
+	for _, p := range parts {
+		switch p.Kind {
+		case PartText:
+			dst = append(dst, template[p.From:p.To]...)
+		case PartGroup:
+			dst = appendGroup(dst, src, match, p.Group)
+		case PartName:
+			for group, name := range names {
+				// A group without a name has the empty one, which no reference means.
+				low := group * engine.SlotsPerGroup
+				if name == p.Name && name != "" && low < len(match) && match[low] >= 0 {
+					dst = appendGroup(dst, src, match, group)
+					break
+				}
+			}
+		case PartBefore:
+			dst = append(dst, src[:match[0]]...)
+		case PartAfter:
+			dst = append(dst, src[match[1]:]...)
+		}
+	}
+	return dst
+}
+
+func appendGroup[S byte | uint16](dst, src []S, match []int, group int) []S {
+	if low := engine.SlotsPerGroup * group; low+1 < len(match) && match[low] >= 0 {
+		dst = append(dst, src[match[low]:match[low+1]]...)
+	}
+	return dst
+}

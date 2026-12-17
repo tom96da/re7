@@ -56,9 +56,9 @@ func (v View[E, S]) run(dst []int, text []S) ([]int, bool) {
 	return dst, found
 }
 
-func (v View[E, S]) array(caps []int, text []S) *ExecArray[S] {
+func (v View[E, S]) fillResult(out *ExecArray[S], caps []int, text []S) {
 	groups := len(caps) / positionsPerGroup
-	out := &ExecArray[S]{Items: make([][]S, groups), Index: caps[0], Input: text}
+	out.Items, out.Index, out.Input = make([][]S, groups), caps[0], text
 	for group := range groups {
 		if from, to := caps[positionsPerGroup*group], caps[positionsPerGroup*group+1]; from >= 0 {
 			out.Items[group] = piece(text, from, to)
@@ -72,7 +72,6 @@ func (v View[E, S]) array(caps []int, text []S) *ExecArray[S] {
 		}
 		out.IndexGroups = v.indexGroups(out.Indices)
 	}
-	return out
 }
 
 // namedGroups is the groups object, where the group of a name that took part counts.
@@ -119,11 +118,20 @@ func (v View[E, S]) scan(text []S) ([]int, bool) {
 
 // Exec looks for a match, from lastIndex if r is global or sticky, and returns nil for none.
 func (v View[E, S]) Exec(text []S) *ExecArray[S] {
-	caps, found := v.scan(text)
-	if !found {
-		return nil
+	// Avoids a result on the heap for a caller that drops it.
+	var out ExecArray[S]
+	if v.execInto(&out, text) {
+		return &out
 	}
-	return v.array(caps, text)
+	return nil
+}
+
+func (v View[E, S]) execInto(out *ExecArray[S], text []S) bool {
+	caps, found := v.scan(text)
+	if found {
+		v.fillResult(out, caps, text)
+	}
+	return found
 }
 
 // Test reports whether Exec would find a match.
@@ -139,10 +147,14 @@ func (v View[E, S]) advance(text []S, pos int) int {
 // Match is what Symbol.match does: the first match, or all of them for a global r. It returns nil for none.
 func (v View[E, S]) Match(text []S) *MatchArray[S] {
 	if !v.r.flags.has(Global) {
-		if first := v.Exec(text); first != nil {
-			return (*MatchArray[S])(first)
+		// Avoids copying the result to the heap.
+		caps, found := v.scan(text)
+		if !found {
+			return nil
 		}
-		return nil
+		first := new(MatchArray[S])
+		v.fillResult((*ExecArray[S])(first), caps, text)
+		return first
 	}
 	v.r.lastIndex = 0
 	out := &MatchArray[S]{Index: -1}
@@ -167,8 +179,13 @@ func (v View[E, S]) MatchAll(text []S) iter.Seq[*ExecArray[S]] {
 		clone.scratch = nil
 		matcher := View[E, S]{&clone, v.base}
 		for {
-			found := matcher.Exec(text)
-			if found == nil || !yield(found) {
+			caps, ok := matcher.scan(text)
+			if !ok {
+				return
+			}
+			found := new(ExecArray[S])
+			matcher.fillResult(found, caps, text)
+			if !yield(found) {
 				return
 			}
 			if !clone.flags.has(Global) {
@@ -258,14 +275,16 @@ func (v View[E, S]) ReplaceFunc(text []S, replacer func(Replacement[S]) []S) []S
 	var out []S
 	next := 0
 	for _, caps := range matches {
-		if caps[0] >= next {
-			array := v.array(caps, text)
-			out = append(out, text[next:caps[0]]...)
-			out = append(out, replacer(Replacement[S]{
-				Match: array.Items[0], Captures: array.Items[1:], Offset: array.Index, Input: text, Groups: array.Groups,
-			})...)
-			next = caps[1]
+		if caps[0] < next {
+			continue
 		}
+		var array ExecArray[S]
+		v.fillResult(&array, caps, text)
+		out = append(out, text[next:caps[0]]...)
+		out = append(out, replacer(Replacement[S]{
+			Match: array.Items[0], Captures: array.Items[1:], Offset: array.Index, Input: text, Groups: array.Groups,
+		})...)
+		next = caps[1]
 	}
 	return append(out, text[next:]...)
 }

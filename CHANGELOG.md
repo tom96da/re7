@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.6] - 2026-12-17
+
 ### Changed
 
 - remember failures only while that pays, so that long repetitions do not put it off ([aa7cc33](https://github.com/tom96da/re7/commit/aa7cc33))
@@ -99,7 +101,8 @@ The first release.
 - No exponential time on backtracking, except with back references.
 - The functions and methods of Go's regexp, so that code that uses regexp moves to re7 with few changes.
 
-[Unreleased]: https://github.com/tom96da/re7/compare/v0.0.5...HEAD
+[Unreleased]: https://github.com/tom96da/re7/compare/v0.0.6...HEAD
+[0.0.6]: https://github.com/tom96da/re7/releases/tag/v0.0.6
 [0.0.5]: https://github.com/tom96da/re7/releases/tag/v0.0.5
 [0.0.4]: https://github.com/tom96da/re7/releases/tag/v0.0.4
 [0.0.3]: https://github.com/tom96da/re7/releases/tag/v0.0.3

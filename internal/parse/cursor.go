@@ -5,12 +5,26 @@ package parse
 
 import (
 	"strings"
+	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/tom96da/re7/internal/unit"
 )
 
 const hexBase, hexLetters = 16, 10
+
+// WTF-8 writes a surrogate as the byte 0xed, a byte from 0xa0 to 0xbf, and a byte from 0x80 to 0xbf, of which the last
+// two hold six bits each.
+const (
+	surrogateWidth = 3
+	surrogateFirst = 0xed
+	secondMin      = 0xa0
+	secondMax      = 0xbf
+	thirdMin       = 0x80
+	sixBits        = 0x3f
+	sixBitsShift   = 6
+	surrogateBase  = 0xd000
+)
 
 type Cursor struct {
 	src string
@@ -58,6 +72,17 @@ func (c *Cursor) Rune() rune {
 
 // CodePoint reads the next code point, even where a character is a code unit.
 func (c *Cursor) CodePoint() rune {
+	if r, width := c.surrogate(c.pos); width > 0 {
+		c.pos += width
+		// A lead and a trail written one after the other are one character, as their escapes are.
+		if low, size := c.surrogate(c.pos); size > 0 {
+			if joined := utf16.DecodeRune(r, low); joined != utf8.RuneError {
+				c.pos += size
+				return joined
+			}
+		}
+		return r
+	}
 	r, width := utf8.DecodeRuneInString(c.src[c.pos:])
 	c.pos += width
 	return r
@@ -93,6 +118,10 @@ func (c *Cursor) Fail(msg string) error {
 }
 
 func (c *Cursor) codeUnit() rune {
+	if r, width := c.surrogate(c.pos); width > 0 {
+		c.pos += width
+		return r
+	}
 	r, width := unit.Decode([]byte(c.src), c.pos)
 	c.pos += width
 	return r
@@ -108,4 +137,17 @@ func hexValue(b byte) rune {
 		return rune(b-'A') + hexLetters
 	}
 	return -1
+}
+
+// surrogate reads the surrogate that WTF-8 writes at pos, which UTF-8 does not allow, and returns its width,
+// or 0 if there is none.
+func (c *Cursor) surrogate(pos int) (rune, int) {
+	if pos+surrogateWidth > len(c.src) || c.src[pos] != surrogateFirst {
+		return 0, 0
+	}
+	second, third := c.src[pos+1], c.src[pos+2]
+	if second < secondMin || second > secondMax || third < thirdMin || third > secondMax {
+		return 0, 0
+	}
+	return surrogateBase | rune(second&sixBits)<<sixBitsShift | rune(third&sixBits), surrogateWidth
 }

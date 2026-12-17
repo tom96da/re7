@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.7] - 2026-12-18
+
 ### Added
 
 - document that the parts of the text in a result are subslices of the text passed in ([6b8233e](https://github.com/tom96da/re7/commit/6b8233e))
@@ -114,7 +116,8 @@ The first release.
 - No exponential time on backtracking, except with back references.
 - The functions and methods of Go's regexp, so that code that uses regexp moves to re7 with few changes.
 
-[Unreleased]: https://github.com/tom96da/re7/compare/v0.0.6...HEAD
+[Unreleased]: https://github.com/tom96da/re7/compare/v0.0.7...HEAD
+[0.0.7]: https://github.com/tom96da/re7/releases/tag/v0.0.7
 [0.0.6]: https://github.com/tom96da/re7/releases/tag/v0.0.6
 [0.0.5]: https://github.com/tom96da/re7/releases/tag/v0.0.5
 [0.0.4]: https://github.com/tom96da/re7/releases/tag/v0.0.4

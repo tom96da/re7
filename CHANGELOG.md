@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - remember failures only while that pays, so that long repetitions do not put it off ([aa7cc33](https://github.com/tom96da/re7/commit/aa7cc33))
+- save memory in `es` string replacements on texts with many matches ([dc54190](https://github.com/tom96da/re7/commit/dc54190))
 
 ### Fixed
 

@@ -6,31 +6,51 @@ package blocks
 
 import "slices"
 
-// A block holds unitsPerBlock units, or ItemsPerBlock items, before it is full. A run of the text with longRun units
-// or more stays where it is, and a block of units has room for a run of less. The sizes avoid a list that is as long
-// as the result, and a block that is much larger than a short result needs.
+// The sizes avoid one list as long as the result, and a block much larger than a short result needs.
 const (
 	unitsPerBlock = 1 << 16
-	ItemsPerBlock = 1 << 14
-	slackShare    = 16
-	longRun       = unitsPerBlock / slackShare
+	itemsPerBlock = 1 << 14
+	firstItems    = 8
+)
+
+const (
+	slackDivisor = 16
+	longRun      = unitsPerBlock / slackDivisor
+	startSlack   = 8
+	startDivisor = 4
 )
 
 // Builder collects the units of a replacement, or the items of a list. The result is copied once, to a slice of its
 // length, however many blocks it takes. A result that stays within one block is the block itself.
 type Builder[T any] struct {
-	done  [][]T // The blocks that are full, and the long runs of the text that stay where they are.
-	block []T   // The block that is being filled.
-	size  int   // The units or items in done.
-	Limit int   // How many items a block holds before it is full, or unitsPerBlock if it is 0.
+	done    [][]T // The blocks that are full, and the long runs of the text that stay where they are.
+	block   []T   // The block that is being filled.
+	size    int   // The units or items in done.
+	first   T     // The only item so far, held until a second one comes.
+	held    bool  // Whether first is held, which avoids the first block for a list of one.
+	flushed bool  // Whether a block has been full, after which the blocks have their size from the start.
+	limit   int   // How many items a block holds before it is full, or unitsPerBlock if it is 0.
+	start   int   // The capacity of the first block, or 0 for the growth of append.
+}
+
+// NewItems returns a Builder for a list of items, as the lists of matches are.
+func NewItems[T any]() Builder[T] { return Builder[T]{limit: itemsPerBlock, start: firstItems} }
+
+// NewUnits returns a Builder for units, for a text of n units that is replaced in. A short text gets a first block
+// that is likely to fit the result, and a long one the growth of append until a block is full.
+func NewUnits[T any](n int) Builder[T] {
+	if n >= longRun {
+		return Builder[T]{}
+	}
+	return Builder[T]{start: n + n/startDivisor + startSlack}
 }
 
 // blockSize is how many items a block holds before it is full.
 func (b *Builder[T]) blockSize() int {
-	if b.Limit == 0 {
+	if b.limit == 0 {
 		return unitsPerBlock
 	}
-	return b.Limit
+	return b.limit
 }
 
 // Add appends a run of the text, which stays where it is if it is long.
@@ -56,17 +76,49 @@ func (b *Builder[T]) keep(run []T) {
 	b.size += len(run)
 }
 
-// Dst returns the block to append to. From the second block on it is made with room for a short run, so that it does
-// not grow when the run that ends it is added.
+// Dst returns the block to append to. Once a block has been full the next one is made with its size and with room for
+// a short run, so that it does not grow when the run that ends it is added.
 func (b *Builder[T]) Dst() []T {
-	if b.block == nil && len(b.done) > 0 {
+	if b.block != nil {
+		return b.block
+	}
+	switch {
+	case b.flushed:
 		room := b.blockSize()
-		if b.Limit == 0 {
-			room += room / slackShare
+		if b.limit == 0 {
+			room += room / slackDivisor
 		}
 		b.block = make([]T, 0, room)
+	case b.start > 0:
+		b.block = make([]T, 0, min(b.start, b.blockSize()))
 	}
 	return b.block
+}
+
+// Append adds one item.
+func (b *Builder[T]) Append(item T) {
+	// Avoids a call for an item that fits the block, which most do. A block that append made longer than a block holds is
+	// full at that length.
+	if n := len(b.block) + 1; n < cap(b.block) && n < b.limit {
+		b.block = append(b.block, item)
+		return
+	}
+	b.appendSlow(item)
+}
+
+// appendSlow adds an item that is among the first two, or that fills the block.
+func (b *Builder[T]) appendSlow(item T) {
+	switch {
+	case b.held:
+		var none T
+		first := b.first
+		b.first, b.held = none, false
+		b.Put(append(b.Dst(), first, item))
+	case b.block == nil && len(b.done) == 0 && b.start > 0:
+		b.first, b.held = item, true
+	default:
+		b.Put(append(b.Dst(), item))
+	}
 }
 
 // Put takes back the block that something was appended to.
@@ -76,12 +128,19 @@ func (b *Builder[T]) Put(block []T) {
 		b.done = append(b.done, block)
 		b.size += len(block)
 		b.block = nil
+		b.flushed = true
 	}
 }
 
 // Result returns everything that was added, in a slice of its length unless it is the block that is being filled.
 func (b *Builder[T]) Result() []T {
+	if b.held {
+		return []T{b.first}
+	}
 	if len(b.done) == 0 {
+		if len(b.block) == 0 {
+			return nil
+		}
 		return b.block
 	}
 	if len(b.done) == 1 && len(b.block) == 0 {

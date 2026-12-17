@@ -14,16 +14,16 @@ func (v View[E, S]) Split(s []S, n int) [][]S {
 	if n == 0 {
 		return nil
 	}
-	parts := blocks.Builder[[]S]{Limit: blocks.ItemsPerBlock}
+	parts := blocks.NewItems[[]S]()
 	v.divide(s, n, func(start, end int) {
 		switch {
 		case start < 0:
-			parts.Put(append(parts.Dst(), nil))
+			parts.Append(nil)
 		case start == end:
 			// A part that is empty is not nil, which stands for a group that has no text.
-			parts.Put(append(parts.Dst(), []S{}))
+			parts.Append([]S{})
 		default:
-			parts.Put(append(parts.Dst(), s[start:end:end]))
+			parts.Append(s[start:end:end])
 		}
 	})
 	if out := parts.Result(); out != nil {
@@ -50,13 +50,16 @@ func (re *Regexp) Split(s string, n int) []string {
 	if n == 0 {
 		return nil
 	}
-	out := []string{}
+	parts := blocks.NewItems[string]()
 	re.utf8().divide(engine.Bytes(s), n, func(from, to int) {
 		if from < 0 {
-			out = append(out, "")
+			parts.Append("")
 			return
 		}
-		out = append(out, s[from:to])
+		parts.Append(s[from:to])
 	})
-	return out
+	if out := parts.Result(); out != nil {
+		return out
+	}
+	return []string{}
 }

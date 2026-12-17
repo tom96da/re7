@@ -3,7 +3,10 @@
 
 package re7
 
-import "github.com/tom96da/re7/internal/engine"
+import (
+	"github.com/tom96da/re7/internal/blocks"
+	"github.com/tom96da/re7/internal/engine"
+)
 
 // View searches text of the encoding that E tells. S is the type of a unit that the caller holds, and
 // positions are in units.
@@ -34,27 +37,27 @@ func (v View[E, S]) FindSubmatchIndex(s []S) []int {
 }
 
 func (v View[E, S]) FindAll(s []S, n int) [][]S {
-	var out [][]S
-	engine.All(&v.re.program, engine.Units[E](s), n, func(caps []int) { out = append(out, part(s, caps)) })
-	return out
+	out := blocks.NewItems[[]S]()
+	engine.All(&v.re.program, engine.Units[E](s), n, func(caps []int) { out.Append(part(s, caps)) })
+	return out.Result()
 }
 
 func (v View[E, S]) FindAllIndex(s []S, n int) [][]int {
-	var out [][]int
+	out := blocks.NewItems[[]int]()
 	var block []int
-	engine.All(&v.re.program, engine.Units[E](s), n, func(caps []int) { out = append(out, keep(&block, caps[:2])) })
-	return out
+	engine.All(&v.re.program, engine.Units[E](s), n, func(caps []int) { out.Append(keep(&block, caps[:2])) })
+	return out.Result()
 }
 
 func (v View[E, S]) FindAllSubmatch(s []S, n int) [][][]S {
-	var out [][][]S
-	engine.All(&v.re.program, engine.Units[E](s), n, func(caps []int) { out = append(out, parts(s, caps)) })
-	return out
+	out := blocks.NewItems[[][]S]()
+	engine.All(&v.re.program, engine.Units[E](s), n, func(caps []int) { out.Append(parts(s, caps)) })
+	return out.Result()
 }
 
 func (v View[E, S]) FindAllSubmatchIndex(s []S, n int) [][]int {
-	var out [][]int
+	out := blocks.NewItems[[]int]()
 	var block []int
-	engine.All(&v.re.program, engine.Units[E](s), n, func(caps []int) { out = append(out, keep(&block, caps)) })
-	return out
+	engine.All(&v.re.program, engine.Units[E](s), n, func(caps []int) { out.Append(keep(&block, caps)) })
+	return out.Result()
 }

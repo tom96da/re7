@@ -158,10 +158,10 @@ func (v View[E, S]) Match(text []S) *MatchArray[S] {
 		return first
 	}
 	v.r.lastIndex = 0
-	items := blocks.Builder[[]S]{Limit: blocks.ItemsPerBlock}
+	items := blocks.NewItems[[]S]()
 	for caps, found := v.run(nil, text); found; caps, found = v.run(caps[:0], text) {
 		item := piece(text, caps[0], caps[1])
-		items.Put(append(items.Dst(), item))
+		items.Append(item)
 		if len(item) == 0 {
 			v.r.lastIndex = v.advance(text, v.r.lastIndex)
 		}
@@ -248,8 +248,8 @@ func (v View[E, S]) Replace(text, replacement []S) []S {
 	var (
 		names []string
 		parts []parse.TemplatePart
-		out   blocks.Builder[S]
 	)
+	out := blocks.NewUnits[S](len(text))
 	read := false
 	next := 0
 	// Avoids a list of the matches, as no code of the caller runs that could search with r.
@@ -279,7 +279,7 @@ func (v View[E, S]) ReplaceFunc(text []S, replacer func(Replacement[S]) []S) []S
 	// The function may search with the same Regexp, so all the matches are found before its first call.
 	var matches [][]int
 	v.eachMatch(false, text, func(caps []int) { matches = append(matches, caps) })
-	var out blocks.Builder[S]
+	out := blocks.NewUnits[S](len(text))
 	next := 0
 	for _, caps := range matches {
 		if caps[0] < next {

@@ -3,7 +3,10 @@
 
 package re7
 
-import "github.com/tom96da/re7/internal/engine"
+import (
+	"github.com/tom96da/re7/internal/blocks"
+	"github.com/tom96da/re7/internal/engine"
+)
 
 const (
 	// A result that a caller keeps holds all of its block in memory.
@@ -54,9 +57,9 @@ func (re *Regexp) FindStringSubmatchIndex(s string) []int {
 func (re *Regexp) FindAll(b []byte, n int) [][]byte { return re.utf8().FindAll(b, n) }
 
 func (re *Regexp) FindAllString(s string, n int) []string {
-	var out []string
-	engine.All(&re.program, engine.Bytes(s), n, func(caps []int) { out = append(out, s[caps[0]:caps[1]]) })
-	return out
+	out := blocks.NewItems[string]()
+	engine.All(&re.program, engine.Bytes(s), n, func(caps []int) { out.Append(s[caps[0]:caps[1]]) })
+	return out.Result()
 }
 
 func (re *Regexp) FindAllIndex(b []byte, n int) [][]int { return re.utf8().FindAllIndex(b, n) }
@@ -68,9 +71,9 @@ func (re *Regexp) FindAllStringIndex(s string, n int) [][]int {
 func (re *Regexp) FindAllSubmatch(b []byte, n int) [][][]byte { return re.utf8().FindAllSubmatch(b, n) }
 
 func (re *Regexp) FindAllStringSubmatch(s string, n int) [][]string {
-	var out [][]string
-	engine.All(&re.program, engine.Bytes(s), n, func(caps []int) { out = append(out, stringParts(s, caps)) })
-	return out
+	out := blocks.NewItems[[]string]()
+	engine.All(&re.program, engine.Bytes(s), n, func(caps []int) { out.Append(stringParts(s, caps)) })
+	return out.Result()
 }
 
 func (re *Regexp) FindAllSubmatchIndex(b []byte, n int) [][]int {

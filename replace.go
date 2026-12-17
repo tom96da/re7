@@ -6,6 +6,7 @@ package re7
 import (
 	"unsafe"
 
+	"github.com/tom96da/re7/internal/blocks"
 	"github.com/tom96da/re7/internal/engine"
 	"github.com/tom96da/re7/internal/parse"
 )
@@ -36,14 +37,19 @@ func (v View[E, S]) template(repl []S) ([]parse.TemplatePart, []string) {
 }
 
 func (v View[E, S]) replace(src []S, repl func(dst []S, loc []int) []S) []S {
-	var out []S
-	copied := 0
+	out := blocks.NewUnits[S](len(src))
+	copied, found := 0, false
 	engine.All(&v.re.program, engine.Units[E](src), -1, func(caps []int) {
-		out = append(out, src[copied:caps[0]]...)
-		out = repl(out, caps)
-		copied = caps[1]
+		out.Add(src[copied:caps[0]])
+		out.Put(repl(out.Dst(), caps))
+		copied, found = caps[1], true
 	})
-	return append(out, src[copied:]...)
+	// Avoids the blocks for a text without a match, which is copied whole.
+	if !found {
+		return blocks.Clone(src)
+	}
+	out.Add(src[copied:])
+	return out.Result()
 }
 
 // ReplaceAll refers to groups as the dialect of the pattern does, as $1 does in Go's syntax.

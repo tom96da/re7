@@ -4,6 +4,7 @@
 package re7
 
 import (
+	"github.com/tom96da/re7/internal/blocks"
 	"github.com/tom96da/re7/internal/engine"
 	"github.com/tom96da/re7/internal/parse"
 )
@@ -13,20 +14,22 @@ func (v View[E, S]) Split(s []S, n int) [][]S {
 	if n == 0 {
 		return nil
 	}
-	out := [][]S{}
+	parts := blocks.Builder[[]S]{Limit: blocks.ItemsPerBlock}
 	v.divide(s, n, func(start, end int) {
-		if start < 0 {
-			out = append(out, nil)
-			return
-		}
-		if start == end {
+		switch {
+		case start < 0:
+			parts.Put(append(parts.Dst(), nil))
+		case start == end:
 			// A part that is empty is not nil, which stands for a group that has no text.
-			out = append(out, []S{})
-			return
+			parts.Put(append(parts.Dst(), []S{}))
+		default:
+			parts.Put(append(parts.Dst(), s[start:end:end]))
 		}
-		out = append(out, s[start:end:end])
 	})
-	return out
+	if out := parts.Result(); out != nil {
+		return out
+	}
+	return [][]S{}
 }
 
 func (v View[E, S]) divide(s []S, n int, emit func(from, to int)) {

@@ -7,6 +7,7 @@ import (
 	"iter"
 
 	"github.com/tom96da/re7"
+	"github.com/tom96da/re7/internal/blocks"
 	"github.com/tom96da/re7/internal/engine"
 	"github.com/tom96da/re7/internal/parse"
 )
@@ -157,18 +158,19 @@ func (v View[E, S]) Match(text []S) *MatchArray[S] {
 		return first
 	}
 	v.r.lastIndex = 0
-	out := &MatchArray[S]{Index: -1}
+	items := blocks.Builder[[]S]{Limit: blocks.ItemsPerBlock}
 	for caps, found := v.run(nil, text); found; caps, found = v.run(caps[:0], text) {
-		matched := piece(text, caps[0], caps[1])
-		out.Items = append(out.Items, matched)
-		if len(matched) == 0 {
+		item := piece(text, caps[0], caps[1])
+		items.Put(append(items.Dst(), item))
+		if len(item) == 0 {
 			v.r.lastIndex = v.advance(text, v.r.lastIndex)
 		}
 	}
-	if out.Items == nil {
+	all := items.Result()
+	if all == nil {
 		return nil
 	}
-	return out
+	return &MatchArray[S]{Items: all, Index: -1}
 }
 
 // MatchAll is what Symbol.matchAll does, on a copy of r so that its lastIndex stays.
@@ -246,11 +248,11 @@ func (v View[E, S]) Replace(text, replacement []S) []S {
 	var (
 		names []string
 		parts []parse.TemplatePart
-		out   []S
+		out   blocks.Builder[S]
 	)
 	read := false
 	next := 0
-	// Avoids a list of the matches, as a string runs no code of the caller that could overwrite the buffer of r.
+	// Avoids a list of the matches, as no code of the caller runs that could search with r.
 	v.eachMatch(true, text, func(caps []int) {
 		// Avoids reading the replacement for a text without a match.
 		if !read {
@@ -259,12 +261,17 @@ func (v View[E, S]) Replace(text, replacement []S) []S {
 			read = true
 		}
 		if caps[0] >= next {
-			out = append(out, text[next:caps[0]]...)
-			out = parse.AppendParts(out, parts, replacement, text, caps, names)
+			out.Add(text[next:caps[0]])
+			out.Put(parse.AppendParts(out.Dst(), parts, replacement, text, caps, names))
 			next = caps[1]
 		}
 	})
-	return append(out, text[next:]...)
+	// Avoids the blocks for a text without a match, which a call on a short text would show.
+	if !read {
+		return blocks.Clone(text)
+	}
+	out.Add(text[next:])
+	return out.Result()
 }
 
 // ReplaceFunc takes the replacement of each match from a function.
@@ -272,7 +279,7 @@ func (v View[E, S]) ReplaceFunc(text []S, replacer func(Replacement[S]) []S) []S
 	// The function may search with the same Regexp, so all the matches are found before its first call.
 	var matches [][]int
 	v.eachMatch(false, text, func(caps []int) { matches = append(matches, caps) })
-	var out []S
+	var out blocks.Builder[S]
 	next := 0
 	for _, caps := range matches {
 		if caps[0] < next {
@@ -280,13 +287,16 @@ func (v View[E, S]) ReplaceFunc(text []S, replacer func(Replacement[S]) []S) []S
 		}
 		var array ExecArray[S]
 		v.fillResult(&array, caps, text)
-		out = append(out, text[next:caps[0]]...)
-		out = append(out, replacer(Replacement[S]{
+		// The function may change the text, so the runs of it are copied.
+		out.Put(append(out.Dst(), text[next:caps[0]]...))
+		out.Put(append(out.Dst(), replacer(Replacement[S]{
 			Match: array.Items[0], Captures: array.Items[1:], Offset: array.Index, Input: text, Groups: array.Groups,
-		})...)
+		})...))
 		next = caps[1]
 	}
-	return append(out, text[next:]...)
+	// No function runs after this, so the rest of the text can stay where it is.
+	out.Add(text[next:])
+	return out.Result()
 }
 
 // piece is the text between two positions, and is not nil even when empty, as nil is undefined.

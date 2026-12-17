@@ -274,7 +274,8 @@ func (v View[E, S]) Replace(text, replacement []S) []S {
 	return out.Trimmed()
 }
 
-// ReplaceFunc takes the replacement of each match from a function.
+// ReplaceFunc takes the replacement of each match from a function. All the matches are found before its first call,
+// so a panic of the function passes through with nothing of r held, and r stays as the search left it.
 func (v View[E, S]) ReplaceFunc(text []S, replacer func(Replacement[S]) []S) []S {
 	// The function may search with the same Regexp, so all the matches are found before its first call.
 	var matches [][]int

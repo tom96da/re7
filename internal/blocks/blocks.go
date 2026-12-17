@@ -11,6 +11,7 @@ const (
 	unitsPerBlock = 1 << 16
 	itemsPerBlock = 1 << 14
 	firstItems    = 8
+	directMax     = 1 << 20
 )
 
 const (
@@ -32,18 +33,22 @@ type Builder[T any] struct {
 	flushed bool  // Whether a block has been full, after which the blocks have their size from the start.
 	limit   int   // How many items a block holds before it is full, or unitsPerBlock if it is 0.
 	start   int   // The capacity of the first block, or 0 for the growth of append.
+	direct  bool  // Whether the long runs of the text are copied too, as the first block is as long as the text.
 }
 
 // NewItems returns a Builder for a list of items, as the lists of matches are.
 func NewItems[T any]() Builder[T] { return Builder[T]{limit: itemsPerBlock, start: firstItems} }
 
-// NewUnits returns a Builder for units, for a text of n units that is replaced in. A short text gets a first block
-// that is likely to fit the result, and a long one the growth of append until a block is full.
+// NewUnits returns a Builder for units, for a text of n units that is replaced in. The result is likely to be about as
+// long as the text, so the first block is made to hold it, unless the text is so long that blocks are better.
 func NewUnits[T any](n int) Builder[T] {
-	if n >= longRun {
-		return Builder[T]{}
+	switch {
+	case n < longRun:
+		return Builder[T]{start: n + n/startDivisor + startSlack}
+	case n <= directMax:
+		return Builder[T]{start: n, direct: true}
 	}
-	return Builder[T]{start: n + n/startDivisor + startSlack}
+	return Builder[T]{}
 }
 
 // blockSize is how many items a block holds before it is full.
@@ -54,9 +59,17 @@ func (b *Builder[T]) blockSize() int {
 	return b.limit
 }
 
+// full is how many items the block being filled holds, or start for the first block if that is more.
+func (b *Builder[T]) full() int {
+	if !b.flushed && b.start > b.blockSize() {
+		return b.start
+	}
+	return b.blockSize()
+}
+
 // Add appends a run of the text, which stays where it is if it is long.
 func (b *Builder[T]) Add(run []T) {
-	if len(run) >= longRun {
+	if len(run) >= longRun && !b.direct {
 		b.keep(run)
 		return
 	}
@@ -91,7 +104,7 @@ func (b *Builder[T]) Dst() []T {
 		}
 		b.block = make([]T, 0, room)
 	case b.start > 0:
-		b.block = make([]T, 0, min(b.start, b.blockSize()))
+		b.block = make([]T, 0, b.start)
 	}
 	return b.block
 }
@@ -125,7 +138,7 @@ func (b *Builder[T]) appendSlow(item T) {
 // Put takes back the block that something was appended to.
 func (b *Builder[T]) Put(block []T) {
 	b.block = block
-	if len(block) >= b.blockSize() {
+	if len(block) >= b.full() {
 		b.done = append(b.done, block)
 		b.size += len(block)
 		b.block = nil
@@ -145,6 +158,10 @@ func (b *Builder[T]) Result() []T {
 		return b.block
 	}
 	if len(b.done) == 1 && len(b.block) == 0 {
+		// A block that was full is the result, while a run of the text that stays where it is has to be copied.
+		if b.flushed {
+			return b.done[0]
+		}
 		return Clone(b.done[0])
 	}
 	// Avoids clearing what the copy overwrites.

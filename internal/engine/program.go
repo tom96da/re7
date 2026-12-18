@@ -14,13 +14,11 @@ type Program struct {
 	code    *Code
 	pool    sync.Pool // Pool of *Machine, so that matching does not allocate.
 	longest bool      // Searches prefer the longest of the leftmost matches.
-	named   []NamedGroup
 }
 
 // Init fills p in place. A Program returned by value would need an allocation of its own.
 func Init(p *Program, code *Code) {
 	p.code = code
-	p.named = readNamedGroups(Names(p))
 }
 
 // NamedGroup is a name of groups, with the numbers of the groups that have it.
@@ -39,26 +37,38 @@ func (g *NamedGroup) Find(caps []int) (int, int) {
 	return -1, -1
 }
 
-// NamedGroups returns the distinct names of the groups in the order of their first appearance, which are not to be
-// changed.
-func NamedGroups(p *Program) []NamedGroup { return p.named }
+// GroupNames are the names of the groups of a pattern that has a named group.
+type GroupNames struct {
+	ByNumber []string     // The name of each group by its number, which is empty for a group without one.
+	Distinct []NamedGroup // The names without repeats, in the order of their first appearance.
+}
 
-func readNamedGroups(names []string) []NamedGroup {
-	var out []NamedGroup
+// NewGroupNames reads the names of the groups, which are by group number.
+func NewGroupNames(names []string) *GroupNames {
+	var distinct []NamedGroup
 	for number, name := range names {
 		if name == "" {
 			continue
 		}
 		i := 0
-		for i < len(out) && out[i].Name != name {
+		for i < len(distinct) && distinct[i].Name != name {
 			i++
 		}
-		if i == len(out) {
-			out = append(out, NamedGroup{Name: name})
+		if i == len(distinct) {
+			distinct = append(distinct, NamedGroup{Name: name})
 		}
-		out[i].Numbers = append(out[i].Numbers, number)
+		distinct[i].Numbers = append(distinct[i].Numbers, number)
 	}
-	return out
+	return &GroupNames{ByNumber: names, Distinct: distinct}
+}
+
+// NamedGroups returns the distinct names of the groups in the order of their first appearance, which are not to be
+// changed.
+func NamedGroups(p *Program) []NamedGroup {
+	if p.code.Names == nil {
+		return nil
+	}
+	return p.code.Names.Distinct
 }
 
 // NumGroups does not count group 0.
@@ -75,7 +85,7 @@ func Names(p *Program) []string {
 	if p.code.Names == nil {
 		return nil
 	}
-	return *p.code.Names
+	return p.code.Names.ByNumber
 }
 
 // A choice of the encoding at run time would link the code of every encoding into each program.

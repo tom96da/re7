@@ -61,7 +61,7 @@ func (p *Code) appendRead(slots []int, inst *Inst) []int {
 	if inst.Arg2 == 0 {
 		return append(slots, SlotsPerGroup*first, SlotsPerGroup*first+1)
 	}
-	names := *p.Names
+	names := p.Names.ByNumber
 	for group := first; group < len(names); group++ {
 		if names[group] == names[first] {
 			slots = append(slots, SlotsPerGroup*group, SlotsPerGroup*group+1)

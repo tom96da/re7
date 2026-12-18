@@ -149,7 +149,7 @@ type Code struct {
 	Insts           []Inst
 	Sets            []Set
 	NumGroups       int
-	Names           *[]string // Nil if no group is named.
+	Names           *GroupNames // Nil if no group is named.
 	Canonicalize    func(rune) rune
 	NumRegs         int32
 	Rows            int32 // Rows of bits in the table of failures, of the branches that are not Monotone.

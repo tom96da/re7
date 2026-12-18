@@ -100,8 +100,7 @@ func newCompiler(tree *ast.Tree, rules ast.Rules, countAbove int) *compiler {
 	c := &compiler{code: code, rules: rules, countAbove: countAbove, root: tree.Root}
 	c.risky = risky(tree.Root)
 	if tree.Names != nil {
-		names := tree.Names
-		code.Names = &names
+		code.Names = engine.NewGroupNames(tree.Names)
 	}
 	return c
 }

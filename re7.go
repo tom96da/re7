@@ -31,10 +31,11 @@ type Source interface {
 // QuoteMeta returns a pattern of the default syntax that matches s itself.
 func QuoteMeta(s string) string { return standard.Quote(s) }
 
-// Regexp is safe for concurrent use.
+// Regexp is safe for concurrent use. A copy of it shares the compiled program.
 type Regexp struct {
-	source  Pattern
-	program engine.Program
+	source Pattern
+	// A pointer, which keeps the hooks of a View that holds the Regexp from going to the heap.
+	program *engine.Program
 }
 
 // Compile returns a *SyntaxError for an invalid pattern, and wraps ErrUnsupported or ErrTooLarge.
@@ -61,9 +62,14 @@ func build(pattern Pattern) (*Regexp, error) {
 	if err != nil {
 		return nil, err
 	}
-	re := &Regexp{source: pattern}
-	engine.Init(&re.program, prog)
-	return re, nil
+	// Avoids a second allocation, as the program is made together with the Regexp.
+	made := new(struct {
+		re      Regexp
+		program engine.Program
+	})
+	made.re.source, made.re.program = pattern, &made.program
+	engine.Init(&made.program, prog)
+	return &made.re, nil
 }
 
 func read(pattern Pattern) (*parse.Spec, ast.Tree, error) {
@@ -130,16 +136,16 @@ func MatchString[S Source](pattern S, s string) (bool, error) {
 func (re *Regexp) String() string { return re.source.String() }
 
 // Longest makes the searches of re prefer the longest of the leftmost matches, and is not to be called during a search.
-func (re *Regexp) Longest() { engine.SetLongest(&re.program) }
+func (re *Regexp) Longest() { engine.SetLongest(re.program) }
 
 // LiteralPrefix returns what every match starts with, and whether that is all of the pattern.
 func (re *Regexp) LiteralPrefix() (string, bool) {
-	return engine.LiteralPrefix(&re.program)
+	return engine.LiteralPrefix(re.program)
 }
 
 // MarshalText fails for a pattern of a dialect, as the text is read back in the default syntax.
 //
-//nolint:revive // a value receiver would copy the pool of the program
+//nolint:revive // the other methods of Regexp have a pointer receiver
 func (re *Regexp) MarshalText() ([]byte, error) { return re.AppendText(nil) }
 
 func (re *Regexp) AppendText(b []byte) ([]byte, error) {
@@ -157,8 +163,8 @@ func (re *Regexp) UnmarshalText(text []byte) error {
 		return err
 	}
 	re.source = pattern
-	re.program = engine.Program{}
-	engine.Init(&re.program, prog)
+	re.program = new(engine.Program)
+	engine.Init(re.program, prog)
 	return nil
 }
 
@@ -166,14 +172,14 @@ func (re *Regexp) UnmarshalText(text []byte) error {
 func (re *Regexp) Pattern() Pattern { return re.source }
 
 // Program is for the dialect packages of this module. Nothing can be done with it outside the module.
-func (re *Regexp) Program() *engine.Program { return &re.program }
+func (re *Regexp) Program() *engine.Program { return re.program }
 
 // NumSubexp returns the number of capturing groups, not counting group 0.
-func (re *Regexp) NumSubexp() int { return engine.NumGroups(&re.program) }
+func (re *Regexp) NumSubexp() int { return engine.NumGroups(re.program) }
 
 // SubexpNames is indexed by group number, with "" for group 0 and for unnamed groups.
 func (re *Regexp) SubexpNames() []string {
-	names := engine.Names(&re.program)
+	names := engine.Names(re.program)
 	if names == nil {
 		return make([]string, re.NumSubexp()+1)
 	}
@@ -186,5 +192,5 @@ func (re *Regexp) SubexpIndex(name string) int {
 	if name == "" {
 		return -1
 	}
-	return slices.Index(engine.Names(&re.program), name)
+	return slices.Index(engine.Names(re.program), name)
 }

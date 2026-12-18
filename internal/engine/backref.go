@@ -56,7 +56,7 @@ func matchAgainBehind[M mode, T Unit](p *Code, inst *Inst, caps []int, s []T, po
 
 // participant returns the group that holds something among those with the name of group first.
 func (p *Code) participant(first int, caps []int) int {
-	names := *p.Names
+	names := p.Names.ByNumber
 	for group := first; group < len(names); group++ {
 		if names[group] == names[first] && caps[SlotsPerGroup*group] != unset && caps[SlotsPerGroup*group+1] != unset {
 			return group

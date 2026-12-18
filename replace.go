@@ -64,14 +64,14 @@ func (v View[E, S]) Expand(dst, template, src []S, match []int) []S {
 
 func (v View[E, S]) template(repl []S) ([]parse.TemplatePart, []string) {
 	spec, _ := parse.SpecOf(v.re.source)
-	names := engine.Names(&v.re.program)
+	names := engine.Names(v.re.program)
 	return parse.ReadTemplate(spec.Template, repl, engine.Latin1Text[E](), v.re.NumSubexp(), names != nil), names
 }
 
 func (v View[E, S]) replace(listeners *emit.Listeners[S], src []S, repl func(dst []S, caps []int) []S) []S {
 	out := blocks.NewUnits[S](len(src))
 	copied, found := 0, false
-	engine.All(&v.re.program, engine.Units[E](src), -1, listeners.Observe(func(caps []int) {
+	engine.All(v.re.program, engine.Units[E](src), -1, listeners.Observe(func(caps []int) {
 		out.Add(src[copied:caps[0]])
 		out.Put(repl(out.Dst(), caps))
 		copied, found = caps[1], true
@@ -91,7 +91,7 @@ func (v View[E, S]) giveReplacement(
 ) {
 	out := emit.Emitter[S]{Result: listeners.Result}
 	copied := 0
-	engine.All(&v.re.program, engine.Units[E](src), -1, listeners.Observe(func(caps []int) {
+	engine.All(v.re.program, engine.Units[E](src), -1, listeners.Observe(func(caps []int) {
 		out.Text(copied, caps[0])
 		each(&out, caps)
 		copied = caps[1]

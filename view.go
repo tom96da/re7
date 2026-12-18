@@ -30,14 +30,14 @@ func (v View[E, S]) listen() emit.Listeners[S] {
 	if len(v.Hooks) == 0 {
 		return emit.Listeners[S]{}
 	}
-	return emit.Listen(v.Hooks, &v.re.program)
+	return emit.Listen(v.Hooks, v.re.program)
 }
 
 //nolint:revive,nolintlint // revive reports this or the function Match, whose names are those of Go's regexp
 func (v View[E, S]) Match(s []S) bool {
 	listeners := v.listen()
 	if listeners.Match == nil {
-		return engine.Match(&v.re.program, engine.Units[E](s), listeners.Checkpoint)
+		return engine.Match(v.re.program, engine.Units[E](s), listeners.Checkpoint)
 	}
 	return v.firstMatch(&listeners, s, false) != nil
 }
@@ -47,9 +47,9 @@ func (v View[E, S]) Match(s []S) bool {
 func (v View[E, S]) firstMatch(listeners *emit.Listeners[S], s []S, groups bool) []int {
 	var caps []int
 	if groups || listeners.Match != nil {
-		caps = engine.SubmatchIndex(&v.re.program, engine.Units[E](s), 0, listeners.Checkpoint)
+		caps = engine.SubmatchIndex(v.re.program, engine.Units[E](s), 0, listeners.Checkpoint)
 	} else {
-		caps = engine.Index(&v.re.program, engine.Units[E](s), 0, listeners.Checkpoint)
+		caps = engine.Index(v.re.program, engine.Units[E](s), 0, listeners.Checkpoint)
 	}
 	if caps != nil && listeners.Match != nil {
 		listeners.Match(caps)
@@ -82,7 +82,7 @@ func (v View[E, S]) FindAll(s []S, n int) [][]S {
 	}
 	out := blocks.NewItems[[]S]()
 	each := func(caps []int) { out.Append(matched(s, caps)) }
-	engine.All(&v.re.program, engine.Units[E](s), n, listeners.Observe(each), listeners.Checkpoint)
+	engine.All(v.re.program, engine.Units[E](s), n, listeners.Observe(each), listeners.Checkpoint)
 	return out.Result()
 }
 
@@ -93,7 +93,7 @@ func (v View[E, S]) giveMatches(listeners *emit.Listeners[S], s []S, n int, grou
 		slots *= v.re.NumSubexp() + 1
 	}
 	result := listeners.Result
-	engine.All(&v.re.program, engine.Units[E](s), n, listeners.Observe(func(caps []int) {
+	engine.All(v.re.program, engine.Units[E](s), n, listeners.Observe(func(caps []int) {
 		for i := 0; i < slots; i += engine.SlotsPerGroup {
 			emit.Item(result, caps[i], caps[i+1])
 		}
@@ -109,7 +109,7 @@ func (v View[E, S]) FindAllIndex(s []S, n int) [][]int {
 	out := blocks.NewItems[[]int]()
 	var block []int
 	each := func(caps []int) { out.Append(keep(&block, caps[:2])) }
-	engine.All(&v.re.program, engine.Units[E](s), n, listeners.Observe(each), listeners.Checkpoint)
+	engine.All(v.re.program, engine.Units[E](s), n, listeners.Observe(each), listeners.Checkpoint)
 	return out.Result()
 }
 
@@ -121,7 +121,7 @@ func (v View[E, S]) FindAllSubmatch(s []S, n int) [][][]S {
 	}
 	out := blocks.NewItems[[][]S]()
 	each := func(caps []int) { out.Append(submatches(s, caps)) }
-	engine.All(&v.re.program, engine.Units[E](s), n, listeners.Observe(each), listeners.Checkpoint)
+	engine.All(v.re.program, engine.Units[E](s), n, listeners.Observe(each), listeners.Checkpoint)
 	return out.Result()
 }
 
@@ -134,6 +134,6 @@ func (v View[E, S]) FindAllSubmatchIndex(s []S, n int) [][]int {
 	out := blocks.NewItems[[]int]()
 	var block []int
 	each := func(caps []int) { out.Append(keep(&block, caps)) }
-	engine.All(&v.re.program, engine.Units[E](s), n, listeners.Observe(each), listeners.Checkpoint)
+	engine.All(v.re.program, engine.Units[E](s), n, listeners.Observe(each), listeners.Checkpoint)
 	return out.Result()
 }

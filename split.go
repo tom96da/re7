@@ -45,10 +45,12 @@ func (v View[E, S]) eachItem(listeners *emit.Listeners[S], s []S, n int, each fu
 		return
 	}
 	units := engine.Units[E](s)
-	search, done := engine.Searcher(&v.re.program, units, listeners.Checkpoint)
+	// Keeps the hooks of the View out of the closure, which goes to the heap.
+	program := v.re.program
+	search, done := engine.Searcher(program, units, listeners.Checkpoint)
 	defer done()
 	search = listeners.ObserveSearch(search)
-	step := func(pos int) int { return engine.Step(&v.re.program, units, pos) }
+	step := func(pos int) int { return engine.Step(program, units, pos) }
 	spec.Split(parse.NewSplitter(len(s), n, v.re.source.String() == "", search, step, each))
 }
 

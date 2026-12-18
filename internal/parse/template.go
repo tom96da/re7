@@ -176,26 +176,26 @@ func (c *TemplateCursor) at(pos int) (rune, int) {
 
 const pairWidth = 2
 
-// AppendParts appends to dst what parts, read from template, stand for in the match of src. A group that match does
+// AppendParts appends to dst what parts, read from template, stand for in the match of src. A group that caps does
 // not locate holds nothing.
-func AppendParts[S byte | uint16](dst []S, parts []TemplatePart, template, src []S, match []int, names []string) []S {
+func AppendParts[S byte | uint16](dst []S, parts []TemplatePart, template, src []S, caps []int, names []string) []S {
 	for _, p := range parts {
 		switch p.Kind {
 		case PartText:
 			dst = append(dst, template[p.From:p.To]...)
 		case PartGroup:
-			if from, to, ok := groupRange(match, p.Group); ok {
+			if from, to, ok := groupRange(caps, p.Group); ok {
 				dst = append(dst, src[from:to]...)
 			}
 		case PartName:
-			if group := namedGroup(names, p.Name, match); group >= 0 {
-				from, to, _ := groupRange(match, group)
+			if group := namedGroup(names, p.Name, caps); group >= 0 {
+				from, to, _ := groupRange(caps, group)
 				dst = append(dst, src[from:to]...)
 			}
 		case PartBefore:
-			dst = append(dst, src[:match[0]]...)
+			dst = append(dst, src[:caps[0]]...)
 		case PartAfter:
-			dst = append(dst, src[match[1]:]...)
+			dst = append(dst, src[caps[1]:]...)
 		}
 	}
 	return dst
@@ -225,20 +225,20 @@ func EachPart(parts []TemplatePart, names []string, caps []int, length int, run,
 	}
 }
 
-// groupRange is where group is in match, or false if match does not locate it.
-func groupRange(match []int, group int) (int, int, bool) {
-	if low := engine.SlotsPerGroup * group; low+1 < len(match) && match[low] >= 0 {
-		return match[low], match[low+1], true
+// groupRange is where group is in caps, or false if caps does not locate it.
+func groupRange(caps []int, group int) (int, int, bool) {
+	if start := engine.SlotsPerGroup * group; start+1 < len(caps) && caps[start] >= 0 {
+		return caps[start], caps[start+1], true
 	}
 	return 0, 0, false
 }
 
-// namedGroup is the first group with the name that match locates, or -1.
-func namedGroup(names []string, name string, match []int) int {
+// namedGroup is the first group with the name that caps locates, or -1.
+func namedGroup(names []string, name string, caps []int) int {
 	for group, other := range names {
 		// A group without a name has the empty one, which no reference means.
 		if other == name && other != "" {
-			if _, _, ok := groupRange(match, group); ok {
+			if _, _, ok := groupRange(caps, group); ok {
 				return group
 			}
 		}

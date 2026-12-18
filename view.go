@@ -57,7 +57,7 @@ func (v View[E, S]) firstMatch(listeners *emit.Listeners[S], s []S, groups bool)
 	return caps
 }
 
-func (v View[E, S]) Find(s []S) []S { return part(s, v.FindIndex(s)) }
+func (v View[E, S]) Find(s []S) []S { return matched(s, v.FindIndex(s)) }
 
 func (v View[E, S]) FindIndex(s []S) []int {
 	listeners := v.listen()
@@ -67,7 +67,7 @@ func (v View[E, S]) FindIndex(s []S) []int {
 	return nil
 }
 
-func (v View[E, S]) FindSubmatch(s []S) [][]S { return parts(s, v.FindSubmatchIndex(s)) }
+func (v View[E, S]) FindSubmatch(s []S) [][]S { return submatches(s, v.FindSubmatchIndex(s)) }
 
 func (v View[E, S]) FindSubmatchIndex(s []S) []int {
 	listeners := v.listen()
@@ -81,7 +81,7 @@ func (v View[E, S]) FindAll(s []S, n int) [][]S {
 		return nil
 	}
 	out := blocks.NewItems[[]S]()
-	each := func(caps []int) { out.Append(part(s, caps)) }
+	each := func(caps []int) { out.Append(matched(s, caps)) }
 	engine.All(&v.re.program, engine.Units[E](s), n, listeners.Observe(each), listeners.Checkpoint)
 	return out.Result()
 }
@@ -120,7 +120,7 @@ func (v View[E, S]) FindAllSubmatch(s []S, n int) [][][]S {
 		return nil
 	}
 	out := blocks.NewItems[[][]S]()
-	each := func(caps []int) { out.Append(parts(s, caps)) }
+	each := func(caps []int) { out.Append(submatches(s, caps)) }
 	engine.All(&v.re.program, engine.Units[E](s), n, listeners.Observe(each), listeners.Checkpoint)
 	return out.Result()
 }

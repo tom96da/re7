@@ -31,11 +31,11 @@ func (re *Regexp) Find(b []byte) []byte { return re.utf8().Find(b) }
 
 // FindString gives "" for no match and for an empty one.
 func (re *Regexp) FindString(s string) string {
-	loc := re.FindStringIndex(s)
-	if loc == nil {
+	caps := re.FindStringIndex(s)
+	if caps == nil {
 		return ""
 	}
-	return s[loc[0]:loc[1]]
+	return s[caps[0]:caps[1]]
 }
 
 func (re *Regexp) FindIndex(b []byte) []int { return re.utf8().FindIndex(b) }
@@ -45,7 +45,7 @@ func (re *Regexp) FindStringIndex(s string) []int { return re.FindIndex(engine.B
 func (re *Regexp) FindSubmatch(b []byte) [][]byte { return re.utf8().FindSubmatch(b) }
 
 func (re *Regexp) FindStringSubmatch(s string) []string {
-	return stringParts(s, re.FindStringSubmatchIndex(s))
+	return stringSubmatches(s, re.FindStringSubmatchIndex(s))
 }
 
 func (re *Regexp) FindSubmatchIndex(b []byte) []int { return re.utf8().FindSubmatchIndex(b) }
@@ -72,7 +72,7 @@ func (re *Regexp) FindAllSubmatch(b []byte, n int) [][][]byte { return re.utf8()
 
 func (re *Regexp) FindAllStringSubmatch(s string, n int) [][]string {
 	out := blocks.NewItems[[]string]()
-	engine.All(&re.program, engine.Bytes(s), n, func(caps []int) { out.Append(stringParts(s, caps)) }, nil)
+	engine.All(&re.program, engine.Bytes(s), n, func(caps []int) { out.Append(stringSubmatches(s, caps)) }, nil)
 	return out.Result()
 }
 
@@ -84,47 +84,47 @@ func (re *Regexp) FindAllStringSubmatchIndex(s string, n int) [][]int {
 	return re.FindAllSubmatchIndex(engine.Bytes(s), n)
 }
 
-func part[T byte | uint16](s []T, loc []int) []T {
-	if loc == nil {
+func matched[T byte | uint16](s []T, caps []int) []T {
+	if caps == nil {
 		return nil
 	}
 	// An append to the result must not write over s.
-	return s[loc[0]:loc[1]:loc[1]]
+	return s[caps[0]:caps[1]:caps[1]]
 }
 
-func parts[T byte | uint16](s []T, loc []int) [][]T {
-	if loc == nil {
+func submatches[T byte | uint16](s []T, caps []int) [][]T {
+	if caps == nil {
 		return nil
 	}
-	out := make([][]T, len(loc)/engine.SlotsPerGroup)
+	out := make([][]T, len(caps)/engine.SlotsPerGroup)
 	for i := range out {
-		if low, high := loc[engine.SlotsPerGroup*i], loc[engine.SlotsPerGroup*i+1]; low >= 0 {
-			out[i] = s[low:high:high]
+		if start, end := caps[engine.SlotsPerGroup*i], caps[engine.SlotsPerGroup*i+1]; start >= 0 {
+			out[i] = s[start:end:end]
 		}
 	}
 	return out
 }
 
-func stringParts(s string, loc []int) []string {
-	if loc == nil {
+func stringSubmatches(s string, caps []int) []string {
+	if caps == nil {
 		return nil
 	}
-	out := make([]string, len(loc)/engine.SlotsPerGroup)
+	out := make([]string, len(caps)/engine.SlotsPerGroup)
 	for i := range out {
-		if low, high := loc[engine.SlotsPerGroup*i], loc[engine.SlotsPerGroup*i+1]; low >= 0 {
-			out[i] = s[low:high]
+		if start, end := caps[engine.SlotsPerGroup*i], caps[engine.SlotsPerGroup*i+1]; start >= 0 {
+			out[i] = s[start:end]
 		}
 	}
 	return out
 }
 
 // Avoids an allocation for each match.
-func keep(block *[]int, loc []int) []int {
-	if cap(*block)-len(*block) < len(loc) {
-		*block = make([]int, 0, max(len(loc), min(blockGrowth*cap(*block), maxBlock)))
+func keep(block *[]int, caps []int) []int {
+	if cap(*block)-len(*block) < len(caps) {
+		*block = make([]int, 0, max(len(caps), min(blockGrowth*cap(*block), maxBlock)))
 	}
 	start := len(*block)
-	*block = append(*block, loc...)
+	*block = append(*block, caps...)
 	// An append to the result must not write over the next one.
 	return (*block)[start:len(*block):len(*block)]
 }

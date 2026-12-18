@@ -50,11 +50,11 @@ func (v View[E, S]) ReplaceAllFunc(src []S, repl func([]S) []S) []S {
 		v.giveReplacement(&listeners, src, func(out *emit.Emitter[S], caps []int) {
 			// The function may add pieces of its own, so what waits is given before it runs.
 			out.Flush()
-			out.Units(repl(part(src, caps)))
+			out.Units(repl(matched(src, caps)))
 		})
 		return nil
 	}
-	return v.replace(&listeners, src, func(dst []S, caps []int) []S { return append(dst, repl(part(src, caps))...) })
+	return v.replace(&listeners, src, func(dst []S, caps []int) []S { return append(dst, repl(matched(src, caps))...) })
 }
 
 func (v View[E, S]) Expand(dst, template, src []S, match []int) []S {

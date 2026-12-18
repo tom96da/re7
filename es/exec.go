@@ -277,7 +277,7 @@ func (v View[E, S]) Replace(text, replacement []S) []S {
 
 // ReplaceFunc takes the replacement of each match from a function. All the matches are found before its first call,
 // so a panic of the function passes through with nothing of r held, and r stays as the search left it.
-func (v View[E, S]) ReplaceFunc(text []S, replacer func(Replacement[S]) []S) []S {
+func (v View[E, S]) ReplaceFunc(text []S, replacer func(ReplacerArgs[S]) []S) []S {
 	// The function may search with the same Regexp, so all the matches are found before its first call.
 	var matches [][]int
 	v.eachMatch(false, text, func(caps []int) { matches = append(matches, caps) })
@@ -291,7 +291,7 @@ func (v View[E, S]) ReplaceFunc(text []S, replacer func(Replacement[S]) []S) []S
 		v.fillResult(&array, caps, text)
 		// The function may change the text, so the runs of it are copied.
 		out.Put(append(out.Dst(), text[next:caps[0]]...))
-		out.Put(append(out.Dst(), replacer(Replacement[S]{
+		out.Put(append(out.Dst(), replacer(ReplacerArgs[S]{
 			Match: array.Items[0], Captures: array.Items[1:], Offset: array.Index, Input: text, Groups: array.Groups,
 		})...))
 		next = caps[1]
@@ -355,8 +355,8 @@ type ExecArray[S any] struct {
 // MatchArray is RegExpMatchArray of TypeScript. For a global Regexp it holds all the matches, and Index is -1.
 type MatchArray[S any] ExecArray[S]
 
-// Replacement is the arguments of a function that makes a replacement. Match and Captures are parts of the text.
-type Replacement[S any] struct {
+// ReplacerArgs is the arguments of a function that makes a replacement. Match and Captures are parts of the text.
+type ReplacerArgs[S any] struct {
 	Match    []S
 	Captures [][]S
 	Offset   int

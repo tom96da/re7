@@ -169,15 +169,13 @@ func AppendParts[S byte | uint16](dst []S, parts []TemplatePart, template, src [
 		case PartText:
 			dst = append(dst, template[p.From:p.To]...)
 		case PartGroup:
-			dst = appendGroup(dst, src, match, p.Group)
+			if from, to, ok := groupRange(match, p.Group); ok {
+				dst = append(dst, src[from:to]...)
+			}
 		case PartName:
-			for group, name := range names {
-				// A group without a name has the empty one, which no reference means.
-				low := group * engine.SlotsPerGroup
-				if name == p.Name && name != "" && low < len(match) && match[low] >= 0 {
-					dst = appendGroup(dst, src, match, group)
-					break
-				}
+			if group := namedGroup(names, p.Name, match); group >= 0 {
+				from, to, _ := groupRange(match, group)
+				dst = append(dst, src[from:to]...)
 			}
 		case PartBefore:
 			dst = append(dst, src[:match[0]]...)
@@ -188,9 +186,23 @@ func AppendParts[S byte | uint16](dst []S, parts []TemplatePart, template, src [
 	return dst
 }
 
-func appendGroup[S byte | uint16](dst, src []S, match []int, group int) []S {
+// groupRange is where group is in match, or false if match does not locate it.
+func groupRange(match []int, group int) (int, int, bool) {
 	if low := engine.SlotsPerGroup * group; low+1 < len(match) && match[low] >= 0 {
-		dst = append(dst, src[match[low]:match[low+1]]...)
+		return match[low], match[low+1], true
 	}
-	return dst
+	return 0, 0, false
+}
+
+// namedGroup is the first group with the name that match locates, or -1.
+func namedGroup(names []string, name string, match []int) int {
+	for group, other := range names {
+		// A group without a name has the empty one, which no reference means.
+		if other == name && other != "" {
+			if _, _, ok := groupRange(match, group); ok {
+				return group
+			}
+		}
+	}
+	return -1
 }

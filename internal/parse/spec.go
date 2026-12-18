@@ -137,6 +137,9 @@ type Spec struct {
 	Syntax   Syntax
 	Rules    ast.Rules
 	Template func(c *TemplateCursor)
+	// TemplateMarks are the bytes that give a template a meaning beyond itself. A template without them is read as one
+	// text, so it need not be read. Empty for a dialect whose template has to be read.
+	TemplateMarks string
 	// A nil Split leaves the whole text as one part.
 	Split func(s *Splitter)
 	// Check returns why the settings of a Pattern are not valid for the dialect, or nil. A nil Check accepts them all.

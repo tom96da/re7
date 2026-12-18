@@ -248,16 +248,17 @@ func (v View[E, S]) Replace(text, replacement []S) []S {
 	var (
 		names []string
 		parts []parse.TemplatePart
+		plain [1]parse.TemplatePart
 	)
 	out := blocks.NewUnits[S](len(text))
 	read := false
 	next := 0
 	// Avoids a list of the matches, as no code of the caller runs that could search with r.
 	v.eachMatch(true, text, func(caps []int) {
-		// Avoids reading the replacement for a text without a match.
+		// Avoids reading the replacement for a text without a match, and one that stands for itself.
 		if !read {
 			names = engine.Names(v.r.re.Program())
-			parts = parse.ReadTemplate(template, replacement, engine.Latin1Text[E](), v.r.re.NumSubexp(), names != nil)
+			parts = v.readTemplate(replacement, &plain, names)
 			read = true
 		}
 		if caps[0] >= next {
@@ -298,6 +299,15 @@ func (v View[E, S]) ReplaceFunc(text []S, replacer func(Replacement[S]) []S) []S
 	// No function runs after this, so the rest of the text can stay where it is.
 	out.Add(text[next:])
 	return out.Trimmed()
+}
+
+// readTemplate reads replacement, and gives a replacement that stands for itself as the one part in plain.
+func (v View[E, S]) readTemplate(replacement []S, plain *[1]parse.TemplatePart, names []string) []parse.TemplatePart {
+	if parse.Plain(replacement, templateMarks) {
+		plain[0] = parse.TemplatePart{Kind: parse.PartText, To: len(replacement)}
+		return plain[:]
+	}
+	return parse.ReadTemplate(template, replacement, engine.Latin1Text[E](), v.r.re.NumSubexp(), names != nil)
 }
 
 // piece is the text between two positions, and is not nil even when empty, as nil is undefined.

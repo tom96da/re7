@@ -13,6 +13,10 @@ import (
 
 // ReplaceAll refers to groups as the dialect of the pattern does, as $1 does in Go's syntax.
 func (v View[E, S]) ReplaceAll(src, repl []S) []S {
+	// Avoids reading a template that stands for itself.
+	if spec, _ := parse.SpecOf(v.re.source); parse.Plain(repl, spec.TemplateMarks) {
+		return v.ReplaceAllLiteral(src, repl)
+	}
 	parts, names := v.template(repl)
 	return v.replace(src, func(dst []S, loc []int) []S { return parse.AppendParts(dst, parts, repl, src, loc, names) })
 }

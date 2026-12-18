@@ -5,6 +5,9 @@ package es
 
 import "github.com/tom96da/re7/internal/parse"
 
+// templateMarks are the bytes that give a replacement a meaning beyond itself.
+const templateMarks = "$"
+
 func template(c *parse.TemplateCursor) {
 	for !c.Done() {
 		start := c.Pos()

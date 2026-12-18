@@ -60,7 +60,7 @@ func newSpec() *parse.Spec {
 		GroupName:        groupName,
 		Modifier:         modifier,
 		LineTerminators:  []ast.Range{{Lo: '\n', Hi: '\n'}},
-	}, Template: template, Split: split})
+	}, Template: template, TemplateMarks: "$", Split: split})
 }
 
 func modifier(c byte) (parse.Options, bool) {

@@ -4,6 +4,7 @@
 package parse
 
 import (
+	"strings"
 	"unicode/utf16"
 	"unicode/utf8"
 
@@ -51,6 +52,20 @@ type TemplateCursor struct {
 	pos    int
 	parts  []TemplatePart
 	room   [previewParts]TemplatePart
+}
+
+// Plain reports whether template holds none of the bytes in marks, so that it stands for itself. A dialect without
+// marks has no template that is plain.
+func Plain[S byte | uint16](template []S, marks string) bool {
+	if marks == "" {
+		return false
+	}
+	for _, unit := range template {
+		if unit < utf8.RuneSelf && strings.IndexByte(marks, byte(unit)) >= 0 {
+			return false
+		}
+	}
+	return true
 }
 
 // ReadTemplate lets read say what the template stands for. A nil read makes it stand for itself.

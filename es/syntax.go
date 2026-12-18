@@ -71,9 +71,10 @@ func newSpec(kind grammar) *parse.Spec {
 		Rules: ast.Rules{
 			ResetCaptures: true, RejectEmptyIterations: true, EmptyAfterMatch: true, LineTerminators: terminators,
 		},
-		Template: template,
-		Split:    splitText,
-		Check:    checkSettings,
+		Template:      template,
+		TemplateMarks: templateMarks,
+		Split:         splitText,
+		Check:         checkSettings,
 	}
 	if kind == grammarLegacy {
 		definition.Rules.CodeUnits = true

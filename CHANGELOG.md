@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- add `OnCheckpoint`, `OnMatch` and `OnResult` to listen to a call through `View.Hooks` ([d9c22fb](https://github.com/tom96da/re7/commit/d9c22fb))
+- document that a panic of a replacement function leaves the regexp as it was ([7343156](https://github.com/tom96da/re7/commit/7343156))
+
+### Changed
+
+- build the lists of Go's methods in blocks, which need about half the memory and time ([9bb753f](https://github.com/tom96da/re7/commit/9bb753f))
+- give up the spare capacity of a replacement result ([4c9cfd5](https://github.com/tom96da/re7/commit/4c9cfd5))
+- write a replacement into one block for a text of up to a million units ([a0809cb](https://github.com/tom96da/re7/commit/a0809cb))
+- skip reading a replacement that stands for itself ([95094c4](https://github.com/tom96da/re7/commit/95094c4))
+- rename `es.Replacement` to `es.ReplacerArgs` ([81609f1](https://github.com/tom96da/re7/commit/81609f1))
+
+### Fixed
+
+- escape a surrogate written as WTF-8 in `es.Escape` ([15a0330](https://github.com/tom96da/re7/commit/15a0330))
+
 ## [0.0.7] - 2026-12-18
 
 ### Added

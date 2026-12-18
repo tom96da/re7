@@ -13,16 +13,16 @@ type Hooks[S byte | uint16] = []Hook[S]
 // Hook is a listener with the event it is for, made by OnCheckpoint, OnMatch or OnResult. S is the unit of the View.
 type Hook[S byte | uint16] = emit.Hook[S]
 
-// listening is what OnCheckpoint and OnMatch return, which a Hook of any unit takes.
-type listening = emit.Listening
+// AnyHook is a hook that does not depend on the unit, which a Hook of any unit takes.
+type AnyHook = emit.AnyHook
 
 // OnCheckpoint listens to the search as it goes on. The listener is called now and then, also in the loops over many
 // matches, so that the time between two calls does not grow with the length of the text, except for the memory that a
 // search grows in proportion to it.
-func OnCheckpoint(listener func()) listening { return emit.OnCheckpoint(listener) }
+func OnCheckpoint(listener func()) AnyHook { return emit.OnCheckpoint(listener) }
 
 // OnMatch listens to each match that a search of the call finds, in order, also one that the call does not use.
-func OnMatch(listener func(m *Submatches)) listening { return emit.OnMatch(listener) }
+func OnMatch(listener func(m *Submatches)) AnyHook { return emit.OnMatch(listener) }
 
 // OnResult takes the result of the methods that find all, replace or split, which then return nil. The listener gets
 // the result in pieces, in order. A list gives one piece for each item, NumSubexp() + 1 for each match of the methods

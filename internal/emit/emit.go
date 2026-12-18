@@ -14,16 +14,16 @@ const (
 	onResult
 )
 
-type Listening = struct {
+type AnyHook = struct {
 	event    event
 	listener any
 }
 
-type Hook[S byte | uint16] Listening
+type Hook[S byte | uint16] AnyHook
 
-func OnCheckpoint(listener func()) Listening { return Listening{onCheckpoint, listener} }
+func OnCheckpoint(listener func()) AnyHook { return AnyHook{onCheckpoint, listener} }
 
-func OnMatch(listener func(m *Submatches)) Listening { return Listening{onMatch, listener} }
+func OnMatch(listener func(m *Submatches)) AnyHook { return AnyHook{onMatch, listener} }
 
 func OnResult[S byte | uint16](listener func(p Piece[S])) Hook[S] { return Hook[S]{onResult, listener} }
 

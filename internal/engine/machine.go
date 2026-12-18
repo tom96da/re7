@@ -47,9 +47,11 @@ type Machine struct {
 	farthest  int  // The farthest end that a run with the target widest has reached.
 	allowance int  // Backtracks left for all the longest runs in the text.
 	// What only a count or a counted loop uses comes last, which avoids moving the fields that every search uses.
-	stretches []stretch // For each register of an OpCount, what it last read of the text, made once needed.
-	loops     loopMemo
-	viability viability
+	stretches  []stretch // For each register of an OpCount, what it last read of the text, made once needed.
+	loops      loopMemo
+	viability  viability
+	checkpoint func() // Called now and then by a search, and a panic of it stops the search.
+	left       int    // Steps left before checkpoint is called.
 }
 
 // learned is what a search has found out about the text, which the next text empties.
@@ -84,6 +86,18 @@ func Exec[T Unit](p *Code, m *Machine, s []T, from int) bool {
 		return search[codeUnits](p, m, s, from)
 	}
 	return search[codePoints](p, m, s, from)
+}
+
+// checkpointEvery is how many steps of a search go between two calls of its checkpoint.
+const checkpointEvery = 4096
+
+// count counts a step of a search, and calls checkpoint when checkpointEvery of them have been taken.
+func (m *Machine) count() {
+	m.left--
+	if m.left <= 0 {
+		m.left = checkpointEvery
+		m.checkpoint()
+	}
 }
 
 // ExecAt looks for a match in s that starts at pos and nowhere else, whose positions are then in m.Caps().
@@ -146,7 +160,7 @@ func search[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
 
 func searchScan[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
 	// Avoids a try at each position when what every match contains is not there.
-	if p.Required != "" && !has(p, s, from) {
+	if p.Required != "" && !has(m, p, s, from) {
 		return false
 	}
 	if p.Jumps {
@@ -157,7 +171,7 @@ func searchScan[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
 
 func searchAnchored[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
 	// Avoids the cost of a try for a short text that lacks what every match contains.
-	if p.Required != "" && len(s)-from <= shortText && !has(p, s, from) {
+	if p.Required != "" && len(s)-from <= shortText && !has(m, p, s, from) {
 		return false
 	}
 	return from == 0 && run[M](m, p, s, 0)
@@ -202,13 +216,16 @@ const (
 // shortText is the length of a text that is looked through for what every match contains before a try at one position.
 const shortText = 256
 
-func has[T Unit](p *Code, s []T, from int) bool {
-	at, _ := indexOf(p.Required, &p.encoded, s, from)
+func has[T Unit](m *Machine, p *Code, s []T, from int) bool {
+	at, _ := indexOf(m, p.Required, &p.encoded, s, from)
 	return at >= 0
 }
 
 // run tries to match at start. A failed run leaves m.caps as it found them.
 func run[M mode, T Unit](m *Machine, p *Code, s []T, start int) bool {
+	if m.checkpoint != nil {
+		m.count()
+	}
 	// Avoids a try where the text left is too short for a match.
 	if len(s)-start < p.MinLength {
 		return false
@@ -346,6 +363,9 @@ func execute[M mode, B budgeting, T Unit](m *Machine, p *Code, s []T, start int)
 			pos += w
 			pc++
 		case OpSplit:
+			if m.checkpoint != nil {
+				m.count()
+			}
 			m.stack = append(m.stack, frame{frameBranch, inst.Alt, pos})
 			pc = inst.Out
 		case OpMark:
@@ -411,6 +431,9 @@ func execute[M mode, B budgeting, T Unit](m *Machine, p *Code, s []T, start int)
 			return false
 		}
 		if !ok {
+			if m.checkpoint != nil {
+				m.count()
+			}
 			if counts[B]() && m.spent() {
 				m.unwind()
 				m.retry = true

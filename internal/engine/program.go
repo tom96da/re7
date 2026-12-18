@@ -14,10 +14,52 @@ type Program struct {
 	code    *Code
 	pool    sync.Pool // Pool of *Machine, so that matching does not allocate.
 	longest bool      // Searches prefer the longest of the leftmost matches.
+	named   []NamedGroup
 }
 
 // Init fills p in place. A Program returned by value would need an allocation of its own.
-func Init(p *Program, code *Code) { p.code = code }
+func Init(p *Program, code *Code) {
+	p.code = code
+	p.named = readNamedGroups(Names(p))
+}
+
+// NamedGroup is a name of groups, with the numbers of the groups that have it.
+type NamedGroup struct {
+	Name    string
+	Numbers []int
+}
+
+// Find gives where the first group of the name that took part is in caps, or -1 for both positions.
+func (g *NamedGroup) Find(caps []int) (int, int) {
+	for _, number := range g.Numbers {
+		if caps[SlotsPerGroup*number] >= 0 {
+			return caps[SlotsPerGroup*number], caps[SlotsPerGroup*number+1]
+		}
+	}
+	return -1, -1
+}
+
+// NamedGroups returns the distinct names of the groups in the order of their first appearance, which are not to be
+// changed.
+func NamedGroups(p *Program) []NamedGroup { return p.named }
+
+func readNamedGroups(names []string) []NamedGroup {
+	var out []NamedGroup
+	for number, name := range names {
+		if name == "" {
+			continue
+		}
+		i := 0
+		for i < len(out) && out[i].Name != name {
+			i++
+		}
+		if i == len(out) {
+			out = append(out, NamedGroup{Name: name})
+		}
+		out[i].Numbers = append(out[i].Numbers, number)
+	}
+	return out
+}
 
 // NumGroups does not count group 0.
 func NumGroups(p *Program) int { return p.code.NumGroups }
@@ -39,8 +81,8 @@ func Names(p *Program) []string {
 // A choice of the encoding at run time would link the code of every encoding into each program.
 
 // Match reports whether s contains a match anywhere.
-func Match[T Unit](p *Program, s []T) bool {
-	m := p.acquire()
+func Match[T Unit](p *Program, s []T, checkpoint func()) bool {
+	m := p.acquire(checkpoint)
 	// Avoids looking for the longest match, as whether there is one is the same.
 	m.longest = false
 	ok := Exec(p.code, m, s, 0)
@@ -50,25 +92,25 @@ func Match[T Unit](p *Program, s []T) bool {
 
 // AppendSubmatchIndex appends to dst the start and end of the leftmost match at from or later and of
 // each group, and reports whether there is a match. Without one dst is returned as it was.
-func AppendSubmatchIndex[T Unit](dst []int, p *Program, s []T, from int) ([]int, bool) {
-	return appendCaps(dst, p, s, from, SlotsPerGroup*(p.code.NumGroups+1))
+func AppendSubmatchIndex[T Unit](dst []int, p *Program, s []T, from int, checkpoint func()) ([]int, bool) {
+	return appendCaps(dst, p, s, from, SlotsPerGroup*(p.code.NumGroups+1), checkpoint)
 }
 
 // SubmatchIndex returns the start and end of the leftmost match at from or later and of each group,
 // or nil.
-func SubmatchIndex[T Unit](p *Program, s []T, from int) []int {
-	out, _ := appendCaps(nil, p, s, from, SlotsPerGroup*(p.code.NumGroups+1))
+func SubmatchIndex[T Unit](p *Program, s []T, from int, checkpoint func()) []int {
+	out, _ := appendCaps(nil, p, s, from, SlotsPerGroup*(p.code.NumGroups+1), checkpoint)
 	return out
 }
 
 // Index returns the start and end of the leftmost match at from or later, or nil.
-func Index[T Unit](p *Program, s []T, from int) []int {
-	out, _ := appendCaps(nil, p, s, from, SlotsPerGroup)
+func Index[T Unit](p *Program, s []T, from int, checkpoint func()) []int {
+	out, _ := appendCaps(nil, p, s, from, SlotsPerGroup, checkpoint)
 	return out
 }
 
-func appendCaps[T Unit](dst []int, p *Program, s []T, from, n int) ([]int, bool) {
-	m := p.acquire()
+func appendCaps[T Unit](dst []int, p *Program, s []T, from, n int, checkpoint func()) ([]int, bool) {
+	m := p.acquire(checkpoint)
 	defer p.pool.Put(m)
 	if !Exec(p.code, m, s, from) {
 		return dst, false
@@ -90,19 +132,23 @@ func Units[E Unit, S byte | uint16](s []S) []E {
 	return *(*[]E)(unsafe.Pointer(&s)) //nolint:gosec // the units are only read
 }
 
-func (p *Program) acquire() *Machine {
+// acquire takes a machine for one call, reset as a machine is that a panic of a checkpoint stopped in the middle of a
+// search, and with the checkpoint of this call or none.
+func (p *Program) acquire(checkpoint func()) *Machine {
 	m, ok := p.pool.Get().(*Machine)
 	if !ok {
 		m = NewMachine(p.code)
 	}
 	m.longest = p.longest
+	m.target = anyEnd
+	m.checkpoint, m.left = checkpoint, checkpointEvery
 	return m
 }
 
 // All calls yield with the caps of each successive match in s, at most limit of them unless limit is
 // negative. The slice is only valid during the call.
-func All[T Unit](p *Program, s []T, limit int, yield func(caps []int)) {
-	m := p.acquire()
+func All[T Unit](p *Program, s []T, limit int, yield func(caps []int), checkpoint func()) {
+	m := p.acquire(checkpoint)
 	defer p.pool.Put(m)
 	// Latin-1 has no character that is two code units.
 	if p.code.CodeUnits && !isLatin1[T]() {
@@ -115,6 +161,9 @@ func All[T Unit](p *Program, s []T, limit int, yield func(caps []int)) {
 func successive[M mode, T Unit](p *Code, m *Machine, s []T, limit int, yield func(caps []int)) {
 	m.begin(p, len(s))
 	for pos, previousEnd := 0, unset; limit != 0; {
+		if m.checkpoint != nil {
+			m.count()
+		}
 		m.rearm(p, pos, len(s))
 		if !search[M](p, m, s, pos) {
 			break
@@ -138,8 +187,8 @@ func successive[M mode, T Unit](p *Code, m *Machine, s []T, limit int, yield fun
 
 // Searcher returns a search of s for the leftmost match at from or later, and a function that ends it. From one
 // call to the next, from is not to go back. The slice that the search returns is only valid until the next call.
-func Searcher[T Unit](p *Program, s []T) (func(from int) []int, func()) {
-	m := p.acquire()
+func Searcher[T Unit](p *Program, s []T, checkpoint func()) (func(from int) []int, func()) {
+	m := p.acquire(checkpoint)
 	// Avoids a new search for each match, which would start again with an allowance that grows with the text.
 	m.begin(p.code, len(s))
 	find := search[codePoints, T]
@@ -149,6 +198,9 @@ func Searcher[T Unit](p *Program, s []T) (func(from int) []int, func()) {
 	}
 	slots := SlotsPerGroup * (p.code.NumGroups + 1)
 	next := func(from int) []int {
+		if m.checkpoint != nil {
+			m.count()
+		}
 		m.rearm(p.code, from, len(s))
 		if !find(p.code, m, s, from) {
 			return nil
@@ -170,8 +222,8 @@ func Step[T Unit](p *Program, s []T, pos int) int {
 }
 
 // AppendSubmatchIndexAt is AppendSubmatchIndex for a match that starts at pos and nowhere else.
-func AppendSubmatchIndexAt[T Unit](dst []int, p *Program, s []T, pos int) ([]int, bool) {
-	m := p.acquire()
+func AppendSubmatchIndexAt[T Unit](dst []int, p *Program, s []T, pos int, checkpoint func()) ([]int, bool) {
+	m := p.acquire(checkpoint)
 	defer p.pool.Put(m)
 	if !ExecAt(p.code, m, s, pos) {
 		return dst, false

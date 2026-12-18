@@ -82,9 +82,12 @@ type dfa struct {
 	high       []span           // The classes of the characters beyond the byte table, in order.
 	scratch    []int
 	leavingBuf []bool
-	shorts     int // How many skips in a row were short.
-	holdLen    int // How many units the next hold lasts.
-	hold       int // The position from which a seek is made again, past which a seek is not, when reading backward.
+	shorts     int    // How many skips in a row were short.
+	holdLen    int    // How many units the next hold lasts.
+	hold       int    // The position from which a seek is made again, past which a seek is not, when reading backward.
+	counted    int    // The position up to which the units that were read are counted for the checkpoint.
+	checkpoint func() // The checkpoint of the search that reads with it, which is called as the skips go by.
+	left       int    // The units that may go by before checkpoint is called.
 }
 
 // startKeys is how many first states can be told by kind and by whether they search.
@@ -401,6 +404,7 @@ func matchEnd[M mode, T Unit](machine *dfa, s []T, from int, searching bool) (in
 	}
 	machine.resets = 0
 	machine.shorts, machine.hold, machine.holdLen = 0, 0, holdUnits
+	machine.counted = from
 	id := machine.start(kind, searching)
 	end, steps := -1, 0
 	for pos := from; ; {
@@ -458,6 +462,7 @@ func matchStart[M mode, T Unit](machine *dfa, s []T, from, end int) (int, int, b
 	}
 	machine.resets = 0
 	machine.shorts, machine.hold, machine.holdLen = 0, len(s), holdUnits
+	machine.counted = end
 	id := machine.start(kind, false)
 	start, steps := -1, 0
 	for pos := end; ; {
@@ -531,6 +536,7 @@ func dfaFind[M mode, T Unit](p *Code, m *Machine, s []T, from int) (int, int, bo
 	if !m.made(p) {
 		return 0, 0, false
 	}
+	m.useCheckpoint(m.dfas[0], m.dfas[1])
 	end, _, ok := matchEnd[M](m.dfas[0], s, from, true)
 	start := -1
 	if ok && end >= 0 {

@@ -34,12 +34,33 @@ func (d *dfa) skipped(covered int) int {
 	return held
 }
 
+// count counts units that were read, and calls the checkpoint when checkpointEvery of them have gone by.
+func (d *dfa) count(units int) {
+	if d.left -= max(units, 1); d.left <= 0 {
+		d.left = checkpointEvery
+		d.checkpoint()
+	}
+}
+
+// useCheckpoint gives the DFAs that a search reads with the checkpoint of the search.
+func (m *Machine) useCheckpoint(dfas ...*dfa) {
+	for _, d := range dfas {
+		d.checkpoint, d.left = m.checkpoint, checkpointEvery
+	}
+}
+
 // skipAhead takes the skip of ahead from pos, and holds the next one in text where the skips are short.
 func skipAhead[M mode, T Unit](machine *dfa, s []T, pos, id, end, steps int) (int, int, int, int) {
 	from := pos
 	pos, id, end, steps = ahead[M](machine, s, pos, id, end, steps)
 	if n := machine.skipped(pos - from); n > 0 {
 		machine.hold = pos + n
+	}
+	if machine.checkpoint != nil {
+		machine.count(pos - machine.counted)
+		machine.counted = pos
+		// Avoids a hold that goes by more units than the checkpoint is called for.
+		machine.hold = min(machine.hold, pos+checkpointEvery)
 	}
 	return pos, id, end, steps
 }
@@ -50,6 +71,12 @@ func skipBack[M mode, T Unit](machine *dfa, s []T, from, pos, id, start, steps i
 	pos, id, start, steps = back[M](machine, s, from, pos, id, start, steps)
 	if n := machine.skipped(beyond - pos); n > 0 {
 		machine.hold = pos - n
+	}
+	if machine.checkpoint != nil {
+		machine.count(machine.counted - pos)
+		machine.counted = pos
+		// Avoids a hold that goes by more units than the checkpoint is called for.
+		machine.hold = max(machine.hold, pos-checkpointEvery)
 	}
 	return pos, id, start, steps
 }

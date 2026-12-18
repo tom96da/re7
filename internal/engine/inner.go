@@ -21,7 +21,10 @@ func searchInner[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
 		}
 	}
 	for pos := from; ; {
-		first, last, ok := nearest[M](look, p, s, pos)
+		if m.checkpoint != nil {
+			m.count()
+		}
+		first, last, ok := nearest[M](m, look, p, s, pos)
 		if !ok {
 			return false
 		}
@@ -44,15 +47,15 @@ type lookout struct {
 }
 
 // nearest returns the starts that the literal whose matches can start first allows, and false if no literal is left.
-func nearest[M mode, T Unit](look *lookout, p *Code, s []T, pos int) (int, int, bool) {
+func nearest[M mode, T Unit](m *Machine, look *lookout, p *Code, s []T, pos int) (int, int, bool) {
 	first, last, ok := 0, 0, false
 	for i := range p.Plan.Inners {
 		inner := &p.Plan.Inners[i]
 		// Avoids looking again for a literal that is found beyond where the search is.
 		if look.found[i] == unsearched || look.found[i] >= 0 && look.found[i] < pos+inner.Min {
-			look.found[i] = locate(inner, s, pos)
+			look.found[i] = locate(m, inner, s, pos)
 			if look.found[i] >= 0 {
-				look.first[i] = earliest[M](p, inner, s, pos, look.found[i])
+				look.first[i] = earliest[M](m, p, inner, s, pos, look.found[i])
 			}
 		}
 		if at := look.found[i]; at >= 0 && (!ok || max(look.first[i], pos) < first) {
@@ -65,21 +68,21 @@ func nearest[M mode, T Unit](look *lookout, p *Code, s []T, pos int) (int, int, 
 // unsearched is where a literal is before a search has looked for it.
 const unsearched = -2
 
-func locate[T Unit](inner *Inner, s []T, pos int) int {
+func locate[T Unit](m *Machine, inner *Inner, s []T, pos int) int {
 	if pos+inner.Min > len(s) {
 		return -1
 	}
-	at, _ := indexOf(inner.Literal, &inner.encoded, s, pos+inner.Min)
+	at, _ := indexOf(m, inner.Literal, &inner.encoded, s, pos+inner.Min)
 	return at
 }
 
-func earliest[M mode, T Unit](p *Code, inner *Inner, s []T, pos, found int) int {
+func earliest[M mode, T Unit](m *Machine, p *Code, inner *Inner, s []T, pos, found int) int {
 	switch {
 	case inner.Max >= 0:
 		return max(pos, found-inner.Max*maxWidth[M, T]())
 	case inner.Run != AnyRun:
 		// Avoids reading back over the characters before a literal that no match can start before.
-		if p.Jumps && candidate(&p.First, s[:found], pos) < 0 {
+		if p.Jumps && candidateIn(m, &p.First, s[:found], pos) < 0 {
 			return found
 		}
 		return max(pos, takenBefore[M](&p.Sets[inner.Run], s, pos, found)-inner.Before*maxWidth[M, T]())
@@ -91,7 +94,7 @@ func tryStarts[M mode, T Unit](p *Code, m *Machine, s []T, start, last int) bool
 	for start <= last {
 		// Avoids a try at a position that no match can start with, and looks no further than the window.
 		if p.Jumps {
-			if start = candidate(&p.First, s[:last+1], start); start < 0 {
+			if start = candidateIn(m, &p.First, s[:last+1], start); start < 0 {
 				return false
 			}
 		}

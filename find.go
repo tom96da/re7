@@ -18,13 +18,13 @@ const (
 // A group that took no part is nil, "" or -1 by the type of the result. A negative n means every match.
 // How a pattern matches is up to its dialect.
 
-func (re *Regexp) utf8() View[byte, byte] { return View[byte, byte]{re} }
+func (re *Regexp) utf8() View[byte, byte] { return View[byte, byte]{re: re} }
 
 func (re *Regexp) Match(b []byte) bool { return re.utf8().Match(b) }
 
 func (re *Regexp) MatchString(s string) bool {
 	// Avoids a call between the string and the engine.
-	return engine.Match(&re.program, engine.Bytes(s))
+	return engine.Match(&re.program, engine.Bytes(s), nil)
 }
 
 func (re *Regexp) Find(b []byte) []byte { return re.utf8().Find(b) }
@@ -58,7 +58,7 @@ func (re *Regexp) FindAll(b []byte, n int) [][]byte { return re.utf8().FindAll(b
 
 func (re *Regexp) FindAllString(s string, n int) []string {
 	out := blocks.NewItems[string]()
-	engine.All(&re.program, engine.Bytes(s), n, func(caps []int) { out.Append(s[caps[0]:caps[1]]) })
+	engine.All(&re.program, engine.Bytes(s), n, func(caps []int) { out.Append(s[caps[0]:caps[1]]) }, nil)
 	return out.Result()
 }
 
@@ -72,7 +72,7 @@ func (re *Regexp) FindAllSubmatch(b []byte, n int) [][][]byte { return re.utf8()
 
 func (re *Regexp) FindAllStringSubmatch(s string, n int) [][]string {
 	out := blocks.NewItems[[]string]()
-	engine.All(&re.program, engine.Bytes(s), n, func(caps []int) { out.Append(stringParts(s, caps)) })
+	engine.All(&re.program, engine.Bytes(s), n, func(caps []int) { out.Append(stringParts(s, caps)) }, nil)
 	return out.Result()
 }
 

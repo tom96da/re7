@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/tom96da/re7"
-	"github.com/tom96da/re7/internal/engine"
 	"github.com/tom96da/re7/internal/parse"
 )
 
@@ -20,13 +19,8 @@ type Regexp struct {
 	lastIndex int
 	// Avoids allocating the positions of each match, as a Regexp is used by one goroutine at a time.
 	scratch []int
-	// The distinct names of the groups in order, with the numbers of the groups that have each.
-	groups []namedGroup
-}
-
-type namedGroup struct {
-	name    string
-	numbers []int
+	// The searches that were made, which tell when the checkpoint is called in a loop over matches.
+	runs int
 }
 
 // RegExp is the function RegExp of ECMAScript, with the flags as a string.
@@ -108,23 +102,7 @@ func isSpec(definition *parse.Spec) bool {
 }
 
 func newRegexp(re *re7.Regexp, source string, flags Flag) *Regexp {
-	r := &Regexp{re: re, source: source, flags: flags}
-	for number, name := range engine.Names(re.Program()) {
-		if name == "" {
-			continue
-		}
-		found := false
-		for i := range r.groups {
-			if r.groups[i].name == name {
-				r.groups[i].numbers = append(r.groups[i].numbers, number)
-				found = true
-			}
-		}
-		if !found {
-			r.groups = append(r.groups, namedGroup{name: name, numbers: []int{number}})
-		}
-	}
-	return r
+	return &Regexp{re: re, source: source, flags: flags}
 }
 
 // Clone makes a Regexp of the same expression, whose lastIndex is 0. Without flags it keeps those of r, and with

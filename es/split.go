@@ -6,27 +6,26 @@ package es
 import (
 	"math"
 
+	"github.com/tom96da/re7/internal/engine"
 	"github.com/tom96da/re7/internal/parse"
 )
 
-const positionsPerGroup = 2
-
-// parts gives the parts to a Splitter until there are as many as the limit.
-type parts struct {
+// items gives the items to a Splitter until there are as many as the limit.
+type items struct {
 	splitter *parse.Splitter
 	room     int
 }
 
 // emit reports whether the limit is reached.
-func (p *parts) emit(from, to int) bool {
-	p.splitter.Emit(from, to)
+func (p *items) emit(start, end int) bool {
+	p.splitter.Emit(start, end)
 	p.room--
 	return p.room == 0
 }
 
-func (p *parts) groups(caps []int) bool {
-	for group := 1; group < len(caps)/positionsPerGroup; group++ {
-		if p.emit(caps[positionsPerGroup*group], caps[positionsPerGroup*group+1]) {
+func (p *items) groups(caps []int) bool {
+	for group := 1; group < len(caps)/engine.SlotsPerGroup; group++ {
+		if p.emit(caps[engine.SlotsPerGroup*group], caps[engine.SlotsPerGroup*group+1]) {
 			return true
 		}
 	}
@@ -34,9 +33,9 @@ func (p *parts) groups(caps []int) bool {
 }
 
 // splitText is Symbol.split of the specification, where a negative limit is none.
-// A group that has no text is a part without text.
+// A group that has no text is an item without text.
 func splitText(s *parse.Splitter) {
-	out := &parts{splitter: s, room: s.Limit}
+	out := &items{splitter: s, room: s.Limit}
 	if s.Limit < 0 {
 		out.room = math.MaxInt
 	}

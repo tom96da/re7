@@ -201,6 +201,30 @@ func AppendParts[S byte | uint16](dst []S, parts []TemplatePart, template, src [
 	return dst
 }
 
+// EachPart gives run the parts of the text, and literal the parts of the template, that parts stand for in caps, in
+// order. A group that caps does not locate gives none.
+func EachPart(parts []TemplatePart, names []string, caps []int, length int, run, literal func(start, end int)) {
+	for _, p := range parts {
+		switch p.Kind {
+		case PartText:
+			literal(p.From, p.To)
+		case PartGroup:
+			if start, end, ok := groupRange(caps, p.Group); ok {
+				run(start, end)
+			}
+		case PartName:
+			if group := namedGroup(names, p.Name, caps); group >= 0 {
+				start, end, _ := groupRange(caps, group)
+				run(start, end)
+			}
+		case PartBefore:
+			run(0, caps[0])
+		case PartAfter:
+			run(caps[1], length)
+		}
+	}
+}
+
 // groupRange is where group is in match, or false if match does not locate it.
 func groupRange(match []int, group int) (int, int, bool) {
 	if low := engine.SlotsPerGroup * group; low+1 < len(match) && match[low] >= 0 {

@@ -8,15 +8,17 @@ import (
 
 	"github.com/tom96da/re7"
 	"github.com/tom96da/re7/internal/blocks"
+	"github.com/tom96da/re7/internal/emit"
 	"github.com/tom96da/re7/internal/engine"
 	"github.com/tom96da/re7/internal/parse"
 )
 
-// View is a Regexp for strings of one encoding, whose units are of type S. Positions, and lastIndex, are in units.
-// A part of the text in a result is a subslice of the text passed in, cut at its end. An empty one lies nowhere in it.
+// View matches texts of one encoding, whose units are S. Positions, lastIndex among them, are in units, and a part of
+// the text in a result is a subslice of it, cut at its end, unless it is empty.
 type View[E engine.Unit, S byte | uint16] struct {
-	r    *Regexp
-	base re7.View[E, S]
+	r     *Regexp
+	base  re7.View[E, S]
+	Hooks Hooks[S]
 }
 
 type (
@@ -24,13 +26,26 @@ type (
 	UTF16View  = View[uint16, uint16]
 )
 
-func (r *Regexp) Latin1() Latin1View { return Latin1View{r, r.re.Latin1()} }
+func (r *Regexp) Latin1() Latin1View { return Latin1View{r: r, base: r.re.Latin1()} }
 
-func (r *Regexp) UTF16() UTF16View { return UTF16View{r, r.re.UTF16()} }
+func (r *Regexp) UTF16() UTF16View { return UTF16View{r: r, base: r.re.UTF16()} }
+
+// loopCheckpointEvery is how many searches of a loop over matches go between two calls of the checkpoint.
+const loopCheckpointEvery = 64
+
+// listen sorts the hooks of the call that starts.
+func (v View[E, S]) listen() emit.Listeners[S] {
+	// Avoids a call for a View without hooks, which most are.
+	if len(v.Hooks) == 0 {
+		return emit.Listeners[S]{}
+	}
+	return emit.Listen(v.Hooks, v.r.re.Program())
+}
 
 // run is RegExpBuiltinExec, with lastIndex set as ECMAScript says.
-func (v View[E, S]) run(dst []int, text []S) ([]int, bool) {
+func (v View[E, S]) run(listeners *emit.Listeners[S], dst []int, text []S) ([]int, bool) {
 	r := v.r
+	r.countRun(listeners.Checkpoint)
 	counts := r.flags.has(Global) || r.flags.has(Sticky)
 	last := r.lastIndex
 	if !counts {
@@ -43,10 +58,13 @@ func (v View[E, S]) run(dst []int, text []S) ([]int, bool) {
 	if last <= len(text) {
 		units := engine.Units[E](text)
 		if r.flags.has(Sticky) {
-			dst, found = engine.AppendSubmatchIndexAt(dst, r.re.Program(), units, last)
+			dst, found = engine.AppendSubmatchIndexAt(dst, r.re.Program(), units, last, listeners.Checkpoint)
 		} else {
-			dst, found = engine.AppendSubmatchIndex(dst, r.re.Program(), units, last)
+			dst, found = engine.AppendSubmatchIndex(dst, r.re.Program(), units, last, listeners.Checkpoint)
 		}
+	}
+	if found && listeners.Match != nil {
+		listeners.Match(dst)
 	}
 	switch {
 	case found && counts:
@@ -57,11 +75,22 @@ func (v View[E, S]) run(dst []int, text []S) ([]int, bool) {
 	return dst, found
 }
 
+// countRun calls the checkpoint every loopCheckpointEvery runs, as a search of its own is checked by the engine, and a
+// loop over matches makes many short ones.
+func (r *Regexp) countRun(checkpoint func()) {
+	if checkpoint != nil {
+		r.runs++
+		if r.runs%loopCheckpointEvery == 0 {
+			checkpoint()
+		}
+	}
+}
+
 func (v View[E, S]) fillResult(out *ExecArray[S], caps []int, text []S) {
-	groups := len(caps) / positionsPerGroup
+	groups := len(caps) / engine.SlotsPerGroup
 	out.Items, out.Index, out.Input = make([][]S, groups), caps[0], text
 	for group := range groups {
-		if from, to := caps[positionsPerGroup*group], caps[positionsPerGroup*group+1]; from >= 0 {
+		if from, to := caps[engine.SlotsPerGroup*group], caps[engine.SlotsPerGroup*group+1]; from >= 0 {
 			out.Items[group] = piece(text, from, to)
 		}
 	}
@@ -69,21 +98,22 @@ func (v View[E, S]) fillResult(out *ExecArray[S], caps []int, text []S) {
 	if v.r.flags.has(HasIndices) {
 		out.Indices = make([][2]int, groups)
 		for group := range groups {
-			out.Indices[group] = [2]int{caps[positionsPerGroup*group], caps[positionsPerGroup*group+1]}
+			out.Indices[group] = [2]int{caps[engine.SlotsPerGroup*group], caps[engine.SlotsPerGroup*group+1]}
 		}
-		out.IndexGroups = v.indexGroups(out.Indices)
+		out.IndexGroups = v.indexGroups(caps)
 	}
 }
 
 // namedGroups is the groups object, where the group of a name that took part counts.
 func (v View[E, S]) namedGroups(items [][]S) []Group[S] {
-	if len(v.r.groups) == 0 {
+	named := engine.NamedGroups(v.r.re.Program())
+	if len(named) == 0 {
 		return nil
 	}
-	out := make([]Group[S], len(v.r.groups))
-	for i, group := range v.r.groups {
-		out[i].Name = group.name
-		for _, number := range group.numbers {
+	out := make([]Group[S], len(named))
+	for i, group := range named {
+		out[i].Name = group.Name
+		for _, number := range group.Numbers {
 			if items[number] != nil {
 				out[i].Value = items[number]
 				break
@@ -93,26 +123,27 @@ func (v View[E, S]) namedGroups(items [][]S) []Group[S] {
 	return out
 }
 
-func (v View[E, S]) indexGroups(indices [][2]int) []IndexGroup {
-	if len(v.r.groups) == 0 {
+func (v View[E, S]) indexGroups(caps []int) []IndexGroup {
+	named := engine.NamedGroups(v.r.re.Program())
+	if len(named) == 0 {
 		return nil
 	}
-	out := make([]IndexGroup, len(v.r.groups))
-	for i, group := range v.r.groups {
-		out[i] = IndexGroup{Name: group.name, Start: -1, End: -1}
-		for _, number := range group.numbers {
-			if indices[number][0] >= 0 {
-				out[i].Start, out[i].End = indices[number][0], indices[number][1]
-				break
-			}
-		}
+	out := make([]IndexGroup, len(named))
+	for i := range named {
+		start, end := named[i].Find(caps)
+		out[i] = IndexGroup{Name: named[i].Name, Start: start, End: end}
 	}
 	return out
 }
 
 // scan is run with the positions in the buffer of r, which stay until the next scan.
-func (v View[E, S]) scan(text []S) ([]int, bool) {
-	caps, found := v.run(v.r.scratch[:0], text)
+func (v View[E, S]) scan(listeners *emit.Listeners[S], text []S) ([]int, bool) {
+	buf := v.r.scratch[:0]
+	// A listener of matches may search with r, which would overwrite the buffer it reads.
+	if listeners.Match != nil {
+		buf = nil
+	}
+	caps, found := v.run(listeners, buf, text)
 	v.r.scratch = caps
 	return caps, found
 }
@@ -128,7 +159,9 @@ func (v View[E, S]) Exec(text []S) *ExecArray[S] {
 }
 
 func (v View[E, S]) execInto(out *ExecArray[S], text []S) bool {
-	caps, found := v.scan(text)
+	// Avoids making Exec too large to inline, which would put its result on the heap.
+	listeners := v.listen()
+	caps, found := v.scan(&listeners, text)
 	if found {
 		v.fillResult(out, caps, text)
 	}
@@ -137,7 +170,8 @@ func (v View[E, S]) execInto(out *ExecArray[S], text []S) bool {
 
 // Test reports whether Exec would find a match.
 func (v View[E, S]) Test(text []S) bool {
-	_, found := v.scan(text)
+	listeners := v.listen()
+	_, found := v.scan(&listeners, text)
 	return found
 }
 
@@ -147,9 +181,10 @@ func (v View[E, S]) advance(text []S, pos int) int {
 
 // Match is what Symbol.match does: the first match, or all of them for a global r. It returns nil for none.
 func (v View[E, S]) Match(text []S) *MatchArray[S] {
+	listeners := v.listen()
 	if !v.r.flags.has(Global) {
 		// Avoids copying the result to the heap.
-		caps, found := v.scan(text)
+		caps, found := v.scan(&listeners, text)
 		if !found {
 			return nil
 		}
@@ -159,12 +194,25 @@ func (v View[E, S]) Match(text []S) *MatchArray[S] {
 	}
 	v.r.lastIndex = 0
 	items := blocks.NewItems[[]S]()
-	for caps, found := v.run(nil, text); found; caps, found = v.run(caps[:0], text) {
-		item := piece(text, caps[0], caps[1])
-		items.Append(item)
-		if len(item) == 0 {
+	var buf []int
+	// Avoids a call for each match, as eachMatch makes.
+	for {
+		caps, found := v.run(&listeners, buf, text)
+		if !found {
+			break
+		}
+		buf = caps[:0]
+		if listeners.Result != nil {
+			listeners.Result(emit.Piece[S]{Kind: emit.PieceText, Start: caps[0], End: caps[1]})
+		} else {
+			items.Append(piece(text, caps[0], caps[1]))
+		}
+		if caps[0] == caps[1] {
 			v.r.lastIndex = v.advance(text, v.r.lastIndex)
 		}
+	}
+	if listeners.Result != nil {
+		return nil
 	}
 	all := items.Result()
 	if all == nil {
@@ -174,14 +222,16 @@ func (v View[E, S]) Match(text []S) *MatchArray[S] {
 }
 
 // MatchAll is what Symbol.matchAll does, on a copy of r so that its lastIndex stays.
-// A Regexp that is not global gives only the first.
+// A Regexp that is not global gives only the first. The hooks of the View are called as the iterator goes on.
 func (v View[E, S]) MatchAll(text []S) iter.Seq[*ExecArray[S]] {
 	return func(yield func(*ExecArray[S]) bool) {
 		clone := *v.r
 		clone.scratch = nil
-		matcher := View[E, S]{&clone, v.base}
+		matcher := v
+		matcher.r = &clone
+		listeners := emit.Listen(v.Hooks, clone.re.Program())
 		for {
-			caps, ok := matcher.scan(text)
+			caps, ok := matcher.scan(&listeners, text)
 			if !ok {
 				return
 			}
@@ -202,9 +252,10 @@ func (v View[E, S]) MatchAll(text []S) iter.Seq[*ExecArray[S]] {
 
 // Search gives the position of the first match from 0, or -1, and leaves lastIndex as it was.
 func (v View[E, S]) Search(text []S) int {
+	listeners := v.listen()
 	previous := v.r.lastIndex
 	v.r.lastIndex = 0
-	caps, found := v.scan(text)
+	caps, found := v.scan(&listeners, text)
 	v.r.lastIndex = previous
 	if !found {
 		return -1
@@ -213,23 +264,28 @@ func (v View[E, S]) Search(text []S) int {
 }
 
 // Split is what Symbol.split does, with a negative limit for none. It leaves lastIndex as it was.
-func (v View[E, S]) Split(text []S, limit int) [][]S { return v.base.Split(text, limit) }
+func (v View[E, S]) Split(text []S, limit int) [][]S {
+	base := v.base
+	base.Hooks = v.Hooks
+	return base.Split(text, limit)
+}
 
-// eachMatch gives yield the positions of each match that replace takes. With reuse they are in the buffer of r, and
-// stay only until the next match.
-func (v View[E, S]) eachMatch(reuse bool, text []S, yield func(caps []int)) {
+// eachMatch gives yield the positions of each match, which stay only until the next match. With shared they are in
+// the buffer of r.
+func (v View[E, S]) eachMatch(listeners *emit.Listeners[S], shared bool, text []S, yield func(caps []int)) {
 	var buf []int
-	if reuse {
+	if shared {
 		buf = v.r.scratch[:0]
 	}
 	if v.r.flags.has(Global) {
 		v.r.lastIndex = 0
 	}
 	for {
-		caps, found := v.run(buf, text)
-		if reuse {
-			v.r.scratch, buf = caps, caps[:0]
+		caps, found := v.run(listeners, buf, text)
+		if shared {
+			v.r.scratch = caps
 		}
+		buf = caps[:0]
 		if !found {
 			return
 		}
@@ -245,6 +301,11 @@ func (v View[E, S]) eachMatch(reuse bool, text []S, yield func(caps []int)) {
 
 // Replace is what Symbol.replace does with a string, whose $ patterns stand for the match and its groups.
 func (v View[E, S]) Replace(text, replacement []S) []S {
+	listeners := v.listen()
+	if listeners.Result != nil {
+		v.giveReplacement(&listeners, text, replacement)
+		return nil
+	}
 	var (
 		names []string
 		parts []parse.TemplatePart
@@ -253,9 +314,9 @@ func (v View[E, S]) Replace(text, replacement []S) []S {
 	out := blocks.NewUnits[S](len(text))
 	read := false
 	next := 0
-	// Avoids a list of the matches, as no code of the caller runs that could search with r.
-	v.eachMatch(true, text, func(caps []int) {
-		// Avoids reading the replacement for a text without a match, and one that stands for itself.
+	// Avoids a list of the matches, which are read at once unless a listener of matches may search with r.
+	v.eachMatch(&listeners, listeners.Match == nil, text, func(caps []int) {
+		// Avoids reading the replacement for a text without a match.
 		if !read {
 			names = engine.Names(v.r.re.Program())
 			parts = v.readTemplate(replacement, &plain, names)
@@ -276,24 +337,50 @@ func (v View[E, S]) Replace(text, replacement []S) []S {
 }
 
 // ReplaceFunc takes the replacement of each match from a function. All the matches are found before its first call,
-// so a panic of the function passes through with nothing of r held, and r stays as the search left it.
+// so a panic of the function passes through with nothing of r held, and r stays as the search left it. With a listener
+// of the result, the text before a match comes before the call for it, and what the function returns after.
 func (v View[E, S]) ReplaceFunc(text []S, replacer func(ReplacerArgs[S]) []S) []S {
+	listeners := v.listen()
 	// The function may search with the same Regexp, so all the matches are found before its first call.
-	var matches [][]int
-	v.eachMatch(false, text, func(caps []int) { matches = append(matches, caps) })
+	var all []int
+	slots := engine.SlotsPerGroup * (v.r.re.NumSubexp() + 1)
+	// Avoids a slice for each match.
+	v.eachMatch(&listeners, listeners.Match == nil, text, func(caps []int) { all = append(all, caps...) })
+	call := func(caps []int) []S {
+		var array ExecArray[S]
+		v.fillResult(&array, caps, text)
+		return replacer(ReplacerArgs[S]{
+			Match: array.Items[0], Captures: array.Items[1:], Offset: array.Index, Input: text, Groups: array.Groups,
+		})
+	}
+	if listeners.Result != nil {
+		out := emit.Emitter[S]{Result: listeners.Result}
+		next := 0
+		for i := 0; i < len(all); i += slots {
+			caps := all[i : i+slots : i+slots]
+			if caps[0] < next {
+				continue
+			}
+			out.Text(next, caps[0])
+			// The function may add pieces of its own, so what waits is given before it runs.
+			out.Flush()
+			out.Units(call(caps))
+			next = caps[1]
+		}
+		out.Text(next, len(text))
+		out.Flush()
+		return nil
+	}
 	out := blocks.NewUnits[S](len(text))
 	next := 0
-	for _, caps := range matches {
+	for i := 0; i < len(all); i += slots {
+		caps := all[i : i+slots : i+slots]
 		if caps[0] < next {
 			continue
 		}
-		var array ExecArray[S]
-		v.fillResult(&array, caps, text)
 		// The function may change the text, so the runs of it are copied.
 		out.Put(append(out.Dst(), text[next:caps[0]]...))
-		out.Put(append(out.Dst(), replacer(ReplacerArgs[S]{
-			Match: array.Items[0], Captures: array.Items[1:], Offset: array.Index, Input: text, Groups: array.Groups,
-		})...))
+		out.Put(append(out.Dst(), call(caps)...))
 		next = caps[1]
 	}
 	// No function runs after this, so the rest of the text can stay where it is.
@@ -303,11 +390,38 @@ func (v View[E, S]) ReplaceFunc(text []S, replacer func(ReplacerArgs[S]) []S) []
 
 // readTemplate reads replacement, and gives a replacement that stands for itself as the one part in plain.
 func (v View[E, S]) readTemplate(replacement []S, plain *[1]parse.TemplatePart, names []string) []parse.TemplatePart {
+	// Avoids reading a replacement that stands for itself.
 	if parse.Plain(replacement, templateMarks) {
 		plain[0] = parse.TemplatePart{Kind: parse.PartText, To: len(replacement)}
 		return plain[:]
 	}
 	return parse.ReadTemplate(template, replacement, engine.Latin1Text[E](), v.r.re.NumSubexp(), names != nil)
+}
+
+// giveReplacement gives the result of Replace to the listener of the result.
+func (v View[E, S]) giveReplacement(listeners *emit.Listeners[S], text, replacement []S) {
+	out := emit.Emitter[S]{Result: listeners.Result}
+	names := engine.Names(v.r.re.Program())
+	var (
+		parts []parse.TemplatePart
+		plain [1]parse.TemplatePart
+	)
+	read := false
+	next := 0
+	// A listener of the result may search with r, so the positions are not in the buffer of r.
+	v.eachMatch(listeners, false, text, func(caps []int) {
+		if !read {
+			parts = v.readTemplate(replacement, &plain, names)
+			read = true
+		}
+		if caps[0] >= next {
+			out.Text(next, caps[0])
+			parse.EachPart(parts, names, caps, len(text), out.Text, out.Replacement)
+			next = caps[1]
+		}
+	})
+	out.Text(next, len(text))
+	out.Flush()
 }
 
 // piece is the text between two positions, and is not nil even when empty, as nil is undefined.

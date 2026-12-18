@@ -39,12 +39,33 @@ func encode(literal string, cache *atomic.Pointer[encodings]) *encodings {
 }
 
 // skipTo returns where the prefix first starts at pos or later, and its length in units, or -1 if nowhere.
-func skipTo[T Unit](p *Code, s []T, pos int) (int, int) {
-	return indexOf(p.Prefix, &p.encoded, s, pos)
+func skipTo[T Unit](m *Machine, p *Code, s []T, pos int) (int, int) {
+	return indexOf(m, p.Prefix, &p.encoded, s, pos)
 }
 
-// indexOf returns where literal first starts at pos or later, and its length in units, or -1 if nowhere.
-func indexOf[T Unit](literal string, cache *atomic.Pointer[encodings], s []T, pos int) (int, int) {
+// scanWindow is how many units a look for a literal goes over before it calls the checkpoint.
+const scanWindow = 1 << 18
+
+// indexOf returns where literal first starts at pos or later, and its length in units, or -1 if nowhere. With a
+// checkpoint it looks in windows, which each reach as far as a literal that starts in it can.
+func indexOf[T Unit](m *Machine, literal string, cache *atomic.Pointer[encodings], s []T, pos int) (int, int) {
+	if m.checkpoint == nil || len(s)-pos <= scanWindow {
+		return indexIn(literal, cache, s, pos)
+	}
+	for {
+		end := min(len(s), pos+scanWindow+len(literal))
+		if at, length := indexIn(literal, cache, s[:end], pos); at >= 0 {
+			return at, length
+		}
+		if end == len(s) {
+			return -1, 0
+		}
+		pos += scanWindow
+		m.checkpoint()
+	}
+}
+
+func indexIn[T Unit](literal string, cache *atomic.Pointer[encodings], s []T, pos int) (int, int) {
 	switch {
 	case isUTF8[T]():
 		return found(pos, strings.Index(text(s[pos:]), literal), len(literal))
@@ -92,7 +113,10 @@ func indexUnits(s, want []uint16) int {
 // searchPrefixed is for a program whose matches all start with its prefix.
 func searchPrefixed[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
 	for pos := from; ; {
-		start, length := skipTo(p, s, pos)
+		if m.checkpoint != nil {
+			m.count()
+		}
+		start, length := skipTo(m, p, s, pos)
 		if start < 0 {
 			return false
 		}
@@ -115,7 +139,7 @@ func searchPrefixed[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
 func searchFirst[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
 	dfa := p.DFA
 	for pos, tries := from, 0; ; tries++ {
-		if pos = candidate(&p.First, s, pos); pos < 0 {
+		if pos = candidateIn(m, &p.First, s, pos); pos < 0 {
 			return false
 		}
 		// Avoids trying candidates that come so close that reading each character is cheaper, and gives the DFAs
@@ -144,6 +168,24 @@ func dense(from, pos, tries int) bool {
 const denseGap = 8
 
 const wordBits = 64
+
+// candidateIn is candidate, which with a checkpoint looks in windows of scanWindow units and calls it between them.
+func candidateIn[T Unit](m *Machine, first *[4]uint64, s []T, pos int) int {
+	if m.checkpoint == nil || len(s)-pos <= scanWindow {
+		return candidate(first, s, pos)
+	}
+	for {
+		end := min(len(s), pos+scanWindow)
+		if at := candidate(first, s[:end], pos); at >= 0 {
+			return at
+		}
+		if end == len(s) {
+			return -1
+		}
+		pos = end
+		m.checkpoint()
+	}
+}
 
 // candidate returns the first position at or after pos where a match can start, or -1 if nowhere.
 // A match is not empty, so there is none at the end.

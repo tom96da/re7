@@ -36,7 +36,7 @@ type Builder[T any] struct {
 	direct  bool  // Whether the long runs of the text are copied too, as the first block is as long as the text.
 }
 
-// NewItems returns a Builder for a list of items, as the lists of matches are.
+// NewItems returns a Builder for the items of a list.
 func NewItems[T any]() Builder[T] { return Builder[T]{limit: itemsPerBlock, start: firstItems} }
 
 // NewUnits returns a Builder for units, for a text of n units that is replaced in. The result is likely to be about as

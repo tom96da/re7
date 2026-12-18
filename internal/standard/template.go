@@ -12,6 +12,9 @@ import (
 // maxReference is the number from which a name of digits is not a group number.
 const maxReference = 1e8
 
+// templateMarks are the bytes that give a template a meaning beyond itself.
+const templateMarks = "$"
+
 func template(c *parse.TemplateCursor) {
 	for !c.Done() {
 		start := c.Pos()

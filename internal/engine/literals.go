@@ -105,7 +105,10 @@ func searchLiterals[M mode, T Unit](p *Code, m *Machine, s []T, from int) (bool,
 
 func searchExact[M mode, T Unit](p *Code, m *Machine, set *literalSet, auto *automaton, s []T, from int) bool {
 	for pos := from; ; {
-		start := leftmostStart(auto, s, pos)
+		if m.checkpoint != nil {
+			m.count()
+		}
+		start := leftmostIn(m, auto, s, pos)
 		if start < 0 {
 			return false
 		}
@@ -122,7 +125,7 @@ func searchExact[M mode, T Unit](p *Code, m *Machine, set *literalSet, auto *aut
 func searchStarts[M mode, T Unit](p *Code, m *Machine, auto *automaton, s []T, from int) bool {
 	dfa := p.DFA
 	for pos, tries := from, 0; ; tries++ {
-		start := leftmostStart(auto, s, pos)
+		start := leftmostIn(m, auto, s, pos)
 		if start < 0 {
 			return false
 		}
@@ -139,6 +142,24 @@ func searchStarts[M mode, T Unit](p *Code, m *Machine, auto *automaton, s []T, f
 		}
 		// Avoids reading the width of the character, as a needle starts only with a whole one.
 		pos = start + 1
+	}
+}
+
+// leftmostIn is leftmostStart, which with a checkpoint looks in windows of scanWindow units and calls it between them.
+func leftmostIn[T Unit](m *Machine, auto *automaton, s []T, pos int) int {
+	if len(s)-pos <= scanWindow || m.checkpoint == nil {
+		return leftmostStart(auto, s, pos)
+	}
+	for {
+		end := min(len(s), pos+scanWindow+auto.reach)
+		if at := leftmostStart(auto, s[:end], pos); at >= 0 {
+			return at
+		}
+		if end == len(s) {
+			return -1
+		}
+		pos += scanWindow
+		m.checkpoint()
 	}
 }
 

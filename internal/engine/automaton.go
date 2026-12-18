@@ -26,6 +26,7 @@ type automaton struct {
 	first       []int32      // The needle that the state is all of that the pattern tries first, or -1.
 	fingerprint *fingerprint // Nil where the places that a needle can start at are not looked for with vectors.
 	none        bool         // No needle can be in a text of the encoding.
+	reach       int          // The units of the longest needle.
 	gaveUp      bool         // The needles do not fit into an automaton.
 }
 
@@ -328,6 +329,7 @@ func (b *builder) renumber(longest []int32) *automaton {
 			auto.next[row*stride+class] = number[b.next[state*stride+class]] * uint32(stride) //nolint:gosec // bounded
 		}
 		auto.depth[row], auto.longest[row], auto.first[row] = b.depth[state], longest[state], b.first[state]
+		auto.reach = max(auto.reach, int(longest[state]))
 	}
 	auto.root = number[0] * uint32(stride) //nolint:gosec // bounded by maxCells
 	auto.classify(b.classes)

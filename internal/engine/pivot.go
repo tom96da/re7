@@ -79,7 +79,10 @@ func searchPivot[M mode, T Unit](p *Code, m *Machine, s []T, from int) (bool, bo
 	}
 	scan := pivotScan{from: from, floor: from, reached: from}
 	for pos := from; ; {
-		found, _ := indexOf(part.literal, &part.encoded, s, pos)
+		if m.checkpoint != nil {
+			m.count()
+		}
+		found, _ := indexOf(m, part.literal, &part.encoded, s, pos)
 		if found < 0 {
 			return false, true
 		}
@@ -123,6 +126,7 @@ func around[M mode, T Unit](
 	if found < scan.reached {
 		return 0, 0, pivotAgain
 	}
+	m.useCheckpoint(m.dfas[2], m.dfas[0])
 	start, stop, ok := matchStart[M](m.dfas[2], s, scan.floor, found)
 	switch {
 	case !ok:
@@ -132,7 +136,7 @@ func around[M mode, T Unit](
 		return 0, 0, pivotAgain
 	case start < 0:
 		return 0, 0, pivotNone
-	case !leftmost(p, part, s, scan.from, start, stop):
+	case !leftmost(m, p, part, s, scan.from, start, stop):
 		return 0, 0, pivotAgain
 	}
 	// The earliest start reaches the literal, so if no match starts there, none has the literal.
@@ -149,9 +153,9 @@ func around[M mode, T Unit](
 
 // leftmost reports whether no match can start between from and start, where one with a later literal could. Such a
 // match takes the character before stop, where reading back stopped.
-func leftmost[T Unit](p *Code, part *before, s []T, from, start, stop int) bool {
+func leftmost[T Unit](m *Machine, p *Code, part *before, s []T, from, start, stop int) bool {
 	if stop > from && !part.takes(value(s[stop-1])) {
 		from = stop
 	}
-	return start == from || part.disjoint || p.Jumps && candidate(&p.First, s[:start], from) < 0
+	return start == from || part.disjoint || p.Jumps && candidateIn(m, &p.First, s[:start], from) < 0
 }

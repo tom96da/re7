@@ -273,6 +273,9 @@ func lookFolded[M mode, T Unit](
 	window, fails, since := firstWindow, 0, pos
 	// A hit is never inside what comes before another, so the starts are in the order of the hits.
 	for pos < len(s) {
+		if m.checkpoint != nil {
+			m.count()
+		}
 		hit := seekIn(m, s, pos, n, window)
 		if hit >= len(s) {
 			return false, tripNone, 0

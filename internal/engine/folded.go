@@ -13,6 +13,8 @@ import (
 // Folded is the characters that every match starts with, for each place the characters that can stand there.
 type Folded struct {
 	Sets [][]rune
+	// Exact tells that a match is the characters of the places and nothing else, and that there is no group.
+	Exact bool
 	// For each place, which of the ASCII characters can stand there, so that most of the characters of a text are
 	// told without going through a set.
 	ascii  [][2]uint64
@@ -68,8 +70,8 @@ func (p *Plan) foldedPlaces() *Folded {
 	return p.places.Load()
 }
 
-func newFolded(sets [][]rune) *Folded {
-	f := &Folded{Sets: sets, ascii: make([][2]uint64, len(sets))}
+func newFolded(sets [][]rune, exact bool) *Folded {
+	f := &Folded{Sets: sets, Exact: exact, ascii: make([][2]uint64, len(sets))}
 	for place, set := range sets {
 		for _, r := range set {
 			if r < utf8.RuneSelf {
@@ -273,7 +275,7 @@ func lookFolded[M mode, T Unit](
 		if hit >= len(s) {
 			return false, tripNone, 0
 		}
-		if start, ok := foldedStart[M](places, s, hit, place, from); ok && run[M](m, p, s, start) {
+		if foldedMatch[M](p, m, s, places, hit, place, from) {
 			return true, tripNone, 0
 		}
 		window = min(max(hit-pos+1, firstWindow), lastWindow)
@@ -310,26 +312,45 @@ func seekIn[T Unit](m *Machine, s []T, pos int, n *needles, window int) int {
 	}
 }
 
-// foldedStart returns where a match starts, if the place at hit is the given one, and the
-// characters before and after it are among those that can stand at their places, and the start is at from or later.
-func foldedStart[M mode, T Unit](folded *Folded, s []T, hit, place, from int) (int, bool) {
-	start := hit
-	for i := place - 1; i >= 0; i-- {
-		if start <= from {
-			return 0, false
-		}
-		r, w := prev[M](s, start)
-		if start-w < from || !folded.stands(i, r) {
-			return 0, false
-		}
-		start -= w
-	}
-	for i, end := place, hit; i < len(folded.Sets); i++ {
+// foldedMatch reports whether a match has the given place at hit and starts at from or later, and leaves its positions
+// in m.caps. The characters around the hit are tested against those that can stand at their places first.
+func foldedMatch[M mode, T Unit](p *Code, m *Machine, s []T, places *Folded, hit, place, from int) bool {
+	end := hit
+	for i := place; i < len(places.Sets); i++ {
 		r, w := next[M](s, end)
-		if w == 0 || !folded.stands(i, r) {
-			return 0, false
+		if w == 0 || !places.stands(i, r) {
+			return false
 		}
 		end += w
 	}
-	return start, true
+	start := hit
+	// Avoids a call for the first place, which has nothing before it.
+	if place > 0 {
+		if start = foldedBefore[M](places, s, hit, place, from); start < 0 {
+			return false
+		}
+	}
+	// Avoids a run that would test the characters again where they are all of a match.
+	if places.Exact {
+		m.caps[0], m.caps[1] = start, end
+		return true
+	}
+	return run[M](m, p, s, start)
+}
+
+// foldedBefore returns where the characters of the places before the given one start, if they end at hit, are among
+// those that can stand at their places and start at from or later, and -1 otherwise.
+func foldedBefore[M mode, T Unit](places *Folded, s []T, hit, place, from int) int {
+	start := hit
+	for i := place - 1; i >= 0; i-- {
+		if start <= from {
+			return -1
+		}
+		r, w := prev[M](s, start)
+		if start-w < from || !places.stands(i, r) {
+			return -1
+		}
+		start -= w
+	}
+	return start
 }

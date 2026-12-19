@@ -40,15 +40,16 @@ func headOf(n *ast.Node, places *int, folded *bool) bool {
 	return false
 }
 
-func (l *later) Folded() [][]rune { return foldedSets(l.tree, &l.rules) }
+func (l *later) Folded() ([][]rune, bool) { return foldedSets(l.tree, &l.rules) }
 
 // foldedSets returns the characters that can stand at each of the first places of the pattern, or nil if there is no
-// one literal that every match starts with, or none of its places has another character.
-func foldedSets(tree *ast.Tree, rules *ast.Rules) [][]rune {
+// one literal that every match starts with, or none of its places has another character, and whether the pattern is
+// that literal with no group or assertion.
+func foldedSets(tree *ast.Tree, rules *ast.Rules) ([][]rune, bool) {
 	w := writer{rules: rules, pure: true}
 	lits := w.node(tree.Root)
 	if len(lits) != 1 || len(lits[0].runes) < 2 {
-		return nil
+		return nil, false
 	}
 	// A place that no other character stands for has no set in the literal.
 	sets := make([][]rune, len(lits[0].runes))
@@ -59,7 +60,7 @@ func foldedSets(tree *ast.Tree, rules *ast.Rules) [][]rune {
 		}
 	}
 	if !slices.ContainsFunc(sets, func(set []rune) bool { return len(set) > 1 }) {
-		return nil
+		return nil, false
 	}
-	return sets
+	return sets, lits[0].whole && w.pure
 }

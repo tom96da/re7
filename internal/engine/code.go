@@ -167,6 +167,12 @@ type Code struct {
 	Jumps       bool
 	Anchored    bool // A match can start only at the beginning of the text.
 	EndAnchored bool // A match can end only at the end of the text.
+	// EndsWithLiteral tells that a match can end only at the end of the text, and that it ends with the prefix or,
+	// where there is none, the required text.
+	EndsWithLiteral bool
+	// EndLiteralOnly tells that a match can end only at the end of the text, and that it is the prefix or, where there
+	// is none, the required text, with nothing else but assertions.
+	EndLiteralOnly bool
 	// Folded tells that every match starts with at least two characters, and that some of them have others that can
 	// stand for them, which Plan.Later gives the places of.
 	Folded bool

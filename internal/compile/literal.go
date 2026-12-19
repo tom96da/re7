@@ -165,3 +165,51 @@ func (c *containing) walk(n *ast.Node, rules *ast.Rules) {
 		c.flush()
 	}
 }
+
+// setEndsWithLiteral finds out whether every match of the tree under root ends with the prefix or, where there is
+// none, the required text, and whether it is that literal and nothing else besides assertions.
+func setEndsWithLiteral(code *engine.Code, root *ast.Node, rules *ast.Rules) {
+	literal := code.Prefix
+	if literal == "" {
+		literal = code.Required
+	}
+	if literal == "" {
+		return
+	}
+	rest, only := trailing(root, literal, rules)
+	code.EndsWithLiteral = rest == ""
+	code.EndLiteralOnly = rest == "" && only
+}
+
+// trailing takes off the end of literal the characters that every match of n ends with, and returns what is left of
+// it. It reports whether all of n is those characters and assertions.
+func trailing(n *ast.Node, literal string, rules *ast.Rules) (string, bool) {
+	switch n.Kind { //nolint:exhaustive // what is not a character or an assertion stops the literal
+	case ast.KindEmpty, ast.KindAssert:
+		return literal, true
+	case ast.KindRune:
+		last, size := utf8.DecodeLastRuneInString(literal)
+		if literal == "" || last != n.Rune || !fixed(n, rules) {
+			return literal, false
+		}
+		return literal[:len(literal)-size], true
+	case ast.KindConcat:
+		for _, sub := range slices.Backward(n.Subs) {
+			// Avoids a call for each character of the literal where it is ASCII and does not ignore case, as most are,
+			// which is always fixed.
+			if sub.Kind == ast.KindRune && !sub.Fold && sub.Rune < utf8.RuneSelf && literal != "" &&
+				rune(literal[len(literal)-1]) == sub.Rune {
+				literal = literal[:len(literal)-1]
+				continue
+			}
+			var all bool
+			if literal, all = trailing(sub, literal, rules); !all {
+				return literal, false
+			}
+		}
+		return literal, true
+	case ast.KindGroup:
+		return trailing(n.Subs[0], literal, rules)
+	}
+	return literal, false
+}

@@ -20,6 +20,9 @@ func plan(code *engine.Code, tree *ast.Tree, rules ast.Rules, inners []engine.In
 		code.Plan = &engine.Plan{Inners: inners}
 	}
 	code.Find = findOf(code, len(inners) > 0, led)
+	if code.Find == engine.FindEndAnchored {
+		setEndsWithLiteral(code, tree.Root, &rules)
+	}
 }
 
 // findOf chooses how a search looks for where a match starts, from what the first of the ways that can be taken needs.

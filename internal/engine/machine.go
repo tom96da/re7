@@ -50,12 +50,14 @@ type Machine struct {
 	target    int  // Where a match must end, or anyEnd, or widest for a run that looks for the farthest end.
 	farthest  int  // The farthest end that a run with the target widest has reached.
 	allowance int  // Backtracks left for all the longest runs in the text.
-	// What only a count or a counted loop uses comes last, which avoids moving the fields that every search uses.
+	// What few searches use comes last, which avoids moving the fields that every search uses.
 	stretches  []stretch // For each register of an OpCount, what it last read of the text, made once needed.
 	loops      loopMemo
 	viability  viability
 	checkpoint func() // Called now and then by a search, and a panic of it stops the search.
 	left       int    // Steps left before checkpoint is called.
+	placesEnd  int    // Where the characters of the places end, for a run that begins after them, or 0.
+	setup      int32  // The instruction after the last save or assertion that a run begun after the places goes through.
 }
 
 // learned is what a search has found out about the text, which the next text empties.
@@ -348,8 +350,10 @@ func execute[M mode, B budgeting, T Unit](m *Machine, p *Code, s []T, start int)
 		m.stack = m.stack[:0]
 		// The marks of a run that failed are failures, which stay.
 		m.memo.marked = m.memo.marked[:0]
-	} else {
+	} else if m.placesEnd == 0 {
 		pc, m.part = int(m.part), 0
+	} else {
+		pc, pos = enterTail[M](m, p, s, start)
 	}
 	for {
 		// Avoids copying the instruction at each step.
@@ -459,6 +463,31 @@ func execute[M mode, B budgeting, T Unit](m *Machine, p *Code, s []T, start int)
 			}
 		}
 	}
+}
+
+// enterTail begins a run at start, where the search has tested the places, and returns the instruction and the
+// position to go on from.
+func enterTail[M mode, T Unit](m *Machine, p *Code, s []T, start int) (int, int) {
+	m.stack = m.stack[:0]
+	m.memo.marked = m.memo.marked[:0]
+	tail, end, setup := int(m.part), m.placesEnd, int(m.setup)
+	m.part, m.placesEnd, m.setup = 0, 0, 0
+	pos := start
+	for pc := range setup {
+		switch inst := &p.Insts[pc]; inst.Op { //nolint:exhaustive // the others take a character
+		case OpSave:
+			m.setCap(inst.Arg, pos)
+		case OpAssert:
+			// The run fails at the assertion, as it would from the start.
+			if !check[M](inst.Assert, &p.Sets[inst.Arg], s, pos) {
+				return pc, pos
+			}
+		default:
+			_, w := next[M](s, pos)
+			pos += w
+		}
+	}
+	return tail, end
 }
 
 // accepts reports whether a run ends with a match at pos.

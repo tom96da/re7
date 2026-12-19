@@ -10,7 +10,8 @@ import (
 	"unicode/utf8"
 )
 
-// Folded is the characters that every match starts with, for each place the characters that can stand there.
+// Folded is the characters that every match starts with, for each place the characters that can stand there, and where
+// the program goes on after them.
 type Folded struct {
 	// The characters that can stand at each place.
 	Sets [][]rune
@@ -24,6 +25,11 @@ type Folded struct {
 	// The place that the last search of any text settled on, plus one, with settledBit if it was settled, so that the
 	// next search of a text like it does not have to find out again. Zero before one has.
 	hint atomic.Uint32
+	// The instruction after those that take the characters of the places, or 0 if the program does not start with
+	// those.
+	tail int
+	// The instruction after the last save or assertion among the instructions of the places.
+	setup int
 }
 
 // settledBit is set in the hint of a Folded if the place was settled on.
@@ -64,12 +70,15 @@ const (
 )
 
 // foldedPlaces returns the places of the first characters, which are found once.
-func (p *Plan) foldedPlaces() *Folded {
-	if known := p.places.Load(); known != nil {
+func (p *Code) foldedPlaces() *Folded {
+	if known := p.Plan.places.Load(); known != nil {
 		return known
 	}
-	p.places.CompareAndSwap(nil, newFolded(p.Later.Folded()))
-	return p.places.Load()
+	sets, whole := p.Plan.Later.Folded()
+	made := newFolded(sets, whole)
+	made.tail, made.setup = tailOf(p, sets)
+	p.Plan.places.CompareAndSwap(nil, made)
+	return p.Plan.places.Load()
 }
 
 func newFolded(sets [][]rune, whole bool) *Folded {
@@ -82,6 +91,36 @@ func newFolded(sets [][]rune, whole bool) *Folded {
 		}
 	}
 	return f
+}
+
+// tailOf returns the instruction after those that take the characters of the places, and the instruction after the
+// last save or assertion among them, or zeros if the program does not start with these or one of them does not take
+// every character of its place. As nothing before them branches, a run goes on from there as it would from the start.
+func tailOf(p *Code, sets [][]rune) (int, int) {
+	if len(sets) == 0 {
+		return 0, 0
+	}
+	setup, place := 0, 0
+	for pc := range p.Insts {
+		switch inst := &p.Insts[pc]; inst.Op { //nolint:exhaustive // any other ends the instructions of the places
+		case OpSave, OpAssert:
+			setup = pc + 1
+		case OpRune, OpRuneFold, OpClass:
+			// A run from the tail does not test these characters again.
+			for _, r := range sets[place] {
+				if !p.accepts(inst, r) {
+					return 0, 0
+				}
+			}
+			place++
+			if place == len(sets) {
+				return pc + 1, setup
+			}
+		default:
+			return 0, 0
+		}
+	}
+	return 0, 0
 }
 
 // stands reports whether r is one of the characters that can stand at a place.
@@ -201,7 +240,7 @@ func (c *foldChoice) rethink(firsts *foldedFirsts, histogram *[256]int, trip int
 // searchFolded looks for the first units of a place of the first characters, and tries a match at the start that the
 // characters around each hit give.
 func searchFolded[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
-	places := p.Plan.foldedPlaces()
+	places := p.foldedPlaces()
 	firsts := places.firstsIn(readingOf[M, T]())
 	c := &m.fold
 	// Avoids choosing a place for a text so short that a try at each first character is as quick.
@@ -336,7 +375,32 @@ func foldedMatch[M mode, T Unit](p *Code, m *Machine, s []T, places *Folded, hit
 		m.caps[0], m.caps[1] = start, end
 		return true
 	}
-	return run[M](m, p, s, start)
+	if places.tail == 0 {
+		return run[M](m, p, s, start)
+	}
+	return runTail[M](m, p, s, places, start, end)
+}
+
+// runTail tries a match at start, whose places end at end, from the instruction after those of the places, which the
+// search has tested.
+func runTail[M mode, T Unit](m *Machine, p *Code, s []T, places *Folded, start, end int) bool {
+	if m.checkpoint != nil {
+		m.count()
+	}
+	// Once the DFAs have taken over they answer the run, and there is no run of the program to go on in.
+	if p.Counted && m.learned.oracle.on {
+		return runCounted[M](m, p, s, start)
+	}
+	// The run that follows takes these up at once, so that a panic of a checkpoint cannot leave them in the machine.
+	m.part = int32(places.tail)   //nolint:gosec // below the limit on instructions
+	m.setup = int32(places.setup) //nolint:gosec // below the limit on instructions
+	m.placesEnd = end
+	// Avoids a one-pass run, which would test the places again, and counting backtracks for a program that cannot take
+	// long to fail.
+	if !p.Counted {
+		return execute[M, uncounted](m, p, s, start)
+	}
+	return runCounted[M](m, p, s, start)
 }
 
 // foldedAfter returns where the characters of the places from the given one on end, if they start at hit and are among

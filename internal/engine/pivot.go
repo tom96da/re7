@@ -157,5 +157,5 @@ func leftmost[T Unit](m *Machine, p *Code, part *before, s []T, from, start, sto
 	if stop > from && !part.takes(value(s[stop-1])) {
 		from = stop
 	}
-	return start == from || part.disjoint || p.Jumps && candidateIn(m, &p.First, s[:start], from) < 0
+	return start == from || part.disjoint || part.code.Detached || p.Jumps && candidateIn(m, &p.First, s[:start], from) < 0
 }

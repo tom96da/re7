@@ -167,6 +167,9 @@ type Code struct {
 	Jumps       bool
 	Anchored    bool // A match can start only at the beginning of the text.
 	EndAnchored bool // A match can end only at the end of the text.
+	// Detached is set on the part before a Pivot, where no string of it has, side by side, a character that can end it
+	// and the first character of the literal after it.
+	Detached bool
 	// VisitOnce has a search that remembers failures take a branch only once at a position. That is the rule of Go's
 	// regexp, which the loop registers stand in for.
 	VisitOnce bool

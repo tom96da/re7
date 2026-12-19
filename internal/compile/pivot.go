@@ -31,7 +31,11 @@ func pivot(tree *ast.Tree, rules ast.Rules) (string, *engine.Code) {
 		return "", nil
 	}
 	before := &ast.Node{Kind: ast.KindConcat, Subs: parts[:at]}
-	return literal, reverse(&ast.Tree{Root: before, NumGroups: tree.NumGroups}, rules)
+	code := reverse(&ast.Tree{Root: before, NumGroups: tree.NumGroups}, rules)
+	if code != nil {
+		code.Detached = detached(parts[:at], literal)
+	}
+	return literal, code
 }
 
 // spread appends the parts of the sequence that n is to parts, with its groups and inner sequences opened.

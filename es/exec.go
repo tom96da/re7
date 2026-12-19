@@ -299,6 +299,41 @@ func (v View[E, S]) eachMatch(listeners *emit.Listeners[S], shared bool, text []
 	}
 }
 
+// templateReader reads a replacement for the first match and not for a text without one.
+type templateReader[E engine.Unit, S byte | uint16] struct {
+	re          *re7.Regexp
+	replacement []S
+	names       []string
+	parts       []parse.TemplatePart
+	plain       [1]parse.TemplatePart
+	done, whole bool
+}
+
+// read returns the parts of the replacement, which are the one part if it stands for itself. Keeps the check at each
+// match within the budget of inlining, by leaving the reading to load.
+func (t *templateReader[E, S]) read() []parse.TemplatePart {
+	if !t.done {
+		t.load()
+	}
+	if t.whole {
+		// Keeps the reader on the stack, as it holds no pointer to its own array.
+		return t.plain[:]
+	}
+	return t.parts
+}
+
+func (t *templateReader[E, S]) load() {
+	t.done = true
+	t.names = engine.Names(t.re.Program())
+	// Avoids reading a replacement that stands for itself.
+	if parse.Plain(t.replacement, templateMarks) {
+		t.plain[0] = parse.TemplatePart{Kind: parse.PartText, To: len(t.replacement)}
+		t.whole = true
+		return
+	}
+	t.parts = parse.ReadTemplate(template, t.replacement, engine.Latin1Text[E](), t.re.NumSubexp(), t.names != nil)
+}
+
 // Replace is what Symbol.replace does with a string, whose $ patterns stand for the match and its groups.
 func (v View[E, S]) Replace(text, replacement []S) []S {
 	listeners := v.listen()
@@ -306,30 +341,20 @@ func (v View[E, S]) Replace(text, replacement []S) []S {
 		v.giveReplacement(&listeners, text, replacement)
 		return nil
 	}
-	var (
-		names []string
-		parts []parse.TemplatePart
-		plain [1]parse.TemplatePart
-	)
+	reader := templateReader[E, S]{re: v.r.re, replacement: replacement}
 	out := blocks.NewUnits[S](len(text))
-	read := false
 	next := 0
 	// Avoids a list of the matches, which are read at once unless a listener of matches may search with r.
 	v.eachMatch(&listeners, listeners.Match == nil, text, func(caps []int) {
-		// Avoids reading the replacement for a text without a match.
-		if !read {
-			names = engine.Names(v.r.re.Program())
-			parts = v.readTemplate(replacement, &plain, names)
-			read = true
-		}
+		parts := reader.read()
 		if caps[0] >= next {
 			out.Add(text[next:caps[0]])
-			out.Put(parse.AppendParts(out.Dst(), parts, replacement, text, caps, names))
+			out.Put(parse.AppendParts(out.Dst(), parts, replacement, text, caps, reader.names))
 			next = caps[1]
 		}
 	})
 	// Avoids the blocks for a text without a match, which a call on a short text would show.
-	if !read {
+	if !reader.done {
 		return blocks.Clone(text)
 	}
 	out.Add(text[next:])
@@ -388,35 +413,17 @@ func (v View[E, S]) ReplaceFunc(text []S, replacer func(ReplacerArgs[S]) []S) []
 	return out.Trimmed()
 }
 
-// readTemplate reads replacement, and gives a replacement that stands for itself as the one part in plain.
-func (v View[E, S]) readTemplate(replacement []S, plain *[1]parse.TemplatePart, names []string) []parse.TemplatePart {
-	// Avoids reading a replacement that stands for itself.
-	if parse.Plain(replacement, templateMarks) {
-		plain[0] = parse.TemplatePart{Kind: parse.PartText, To: len(replacement)}
-		return plain[:]
-	}
-	return parse.ReadTemplate(template, replacement, engine.Latin1Text[E](), v.r.re.NumSubexp(), names != nil)
-}
-
 // giveReplacement gives the result of Replace to the listener of the result.
 func (v View[E, S]) giveReplacement(listeners *emit.Listeners[S], text, replacement []S) {
+	reader := templateReader[E, S]{re: v.r.re, replacement: replacement}
 	out := emit.Emitter[S]{Result: listeners.Result}
-	names := engine.Names(v.r.re.Program())
-	var (
-		parts []parse.TemplatePart
-		plain [1]parse.TemplatePart
-	)
-	read := false
 	next := 0
 	// A listener of the result may search with r, so the positions are not in the buffer of r.
 	v.eachMatch(listeners, false, text, func(caps []int) {
-		if !read {
-			parts = v.readTemplate(replacement, &plain, names)
-			read = true
-		}
+		parts := reader.read()
 		if caps[0] >= next {
 			out.Text(next, caps[0])
-			parse.EachPart(parts, names, caps, len(text), out.Text, out.Replacement)
+			parse.EachPart(parts, reader.names, caps, len(text), out.Text, out.Replacement)
 			next = caps[1]
 		}
 	})

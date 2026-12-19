@@ -41,7 +41,9 @@ type Machine struct {
 	literals   lookout
 	dfas       [3]*dfa // Forward, backward, and backward over what comes before the Pivot, made on first use.
 	// Avoids emptying the two apart at each search, and so a start of a search that is not inlined.
-	learned   learned
+	learned learned
+	// Avoids emptying at each search what only a search of a literal fills, which knows the text that it was made for.
+	bytes     byteChoice
 	longest   bool // A search finds the longest of the leftmost matches.
 	target    int  // Where a match must end, or anyEnd, or widest for a run that looks for the farthest end.
 	farthest  int  // The farthest end that a run with the target widest has reached.

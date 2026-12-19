@@ -209,7 +209,8 @@ type Later interface {
 	// Literals returns what every match starts with, or nil if a search cannot look for that.
 	Literals() *Literals
 	// Folded returns, for each of the characters that every match starts with, the characters that can stand there, or
-	// nil if a search cannot look for them, and whether a match is those characters and nothing else.
+	// nil if a search cannot look for them. It also tells whether a match is those characters and nothing else, with no
+	// group.
 	Folded() ([][]rune, bool)
 }
 

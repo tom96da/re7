@@ -43,8 +43,8 @@ func headOf(n *ast.Node, places *int, folded *bool) bool {
 func (l *later) Folded() ([][]rune, bool) { return foldedSets(l.tree, &l.rules) }
 
 // foldedSets returns the characters that can stand at each of the first places of the pattern, or nil if there is no
-// one literal that every match starts with, or none of its places has another character, and whether the pattern is
-// that literal with no group or assertion.
+// one literal that every match starts with, or none of its places has another character. It also tells whether the
+// pattern is that literal with no group or assertion.
 func foldedSets(tree *ast.Tree, rules *ast.Rules) ([][]rune, bool) {
 	w := writer{rules: rules, pure: true}
 	lits := w.node(tree.Root)

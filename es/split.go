@@ -32,6 +32,13 @@ func (p *items) groups(caps []int) bool {
 	return false
 }
 
+// Split is what Symbol.split does, with a negative limit for none. It leaves lastIndex as it was.
+func (v View[E, S]) Split(text []S, limit int) [][]S {
+	base := v.base
+	base.Hooks = v.Hooks
+	return base.Split(text, limit)
+}
+
 // splitText is Symbol.split of the specification, where a negative limit is none.
 // A group that has no text is an item without text.
 func splitText(s *parse.Splitter) {

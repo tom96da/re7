@@ -81,6 +81,7 @@ func (v View[E, S]) FindAll(s []S, n int) [][]S {
 		return nil
 	}
 	out := blocks.NewItems[[]S]()
+	// Avoids a second call for each match, which a helper shared by the methods that find all would add.
 	each := func(caps []int) { out.Append(matched(s, caps)) }
 	engine.All(v.re.program, engine.Units[E](s), n, listeners.Observe(each), listeners.Checkpoint)
 	return out.Result()
@@ -108,7 +109,7 @@ func (v View[E, S]) FindAllIndex(s []S, n int) [][]int {
 	}
 	out := blocks.NewItems[[]int]()
 	var block []int
-	each := func(caps []int) { out.Append(keep(&block, caps[:2])) }
+	each := func(caps []int) { out.Append(keep(&block, caps[:engine.SlotsPerGroup])) }
 	engine.All(v.re.program, engine.Units[E](s), n, listeners.Observe(each), listeners.Checkpoint)
 	return out.Result()
 }

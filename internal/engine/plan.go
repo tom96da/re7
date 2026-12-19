@@ -16,6 +16,7 @@ const (
 	FindInner
 	FindPivot
 	FindLiterals
+	FindEndAnchored
 )
 
 // Plan is what a search needs beyond the instructions of a program.

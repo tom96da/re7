@@ -126,6 +126,7 @@ func (c *compiler) compile(tree *ast.Tree, size int) (*engine.Code, error) {
 	c.emit(engine.Inst{Op: engine.OpMatch})
 	setFirst(code)
 	setAnchored(code)
+	code.EndAnchored = endAnchored(tree.Root)
 	code.MinLength = shortest(tree.Root)
 	inners := setInner(code, tree, &c.rules)
 	if !number(code, c.risky) {
@@ -194,6 +195,27 @@ func setAnchored(code *engine.Code) {
 		first := &code.Insts[1]
 		code.Anchored = first.Op == engine.OpAssert && first.Assert == ast.AssertBeginText
 	}
+}
+
+// endAnchored reports whether a match of n can end only at the end of the text, which is so when n ends with the
+// assertion for it, or every alternative of n does.
+func endAnchored(n *ast.Node) bool {
+	switch n.Kind { //nolint:exhaustive // what is not read here does not end a match at the end of the text
+	case ast.KindAssert:
+		return n.Assert == ast.AssertEndText
+	case ast.KindConcat:
+		return len(n.Subs) > 0 && endAnchored(n.Subs[len(n.Subs)-1])
+	case ast.KindGroup:
+		return endAnchored(n.Subs[0])
+	case ast.KindAlt:
+		for _, sub := range n.Subs {
+			if !endAnchored(sub) {
+				return false
+			}
+		}
+		return len(n.Subs) > 0
+	}
+	return false
 }
 
 // number gives the branches their rows, and finds out whether backtracks are counted and failures can be remembered.

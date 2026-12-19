@@ -137,6 +137,8 @@ func search[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
 	case FindAnchored:
 		// Avoids a try at each position of a match that can start only at the first.
 		return searchAnchored[M](p, m, s, from)
+	case FindEndAnchored:
+		return searchEndAnchored[M](p, m, s, from)
 	case FindInner:
 		// Avoids a try at each position by looking for a literal that comes after where a match starts.
 		return searchInner[M](p, m, s, from)

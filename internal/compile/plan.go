@@ -22,6 +22,8 @@ func plan(code *engine.Code, tree *ast.Tree, rules ast.Rules, inners []engine.In
 	switch {
 	case code.Anchored:
 		code.Find = engine.FindAnchored
+	case code.EndAnchored && code.DFA:
+		code.Find = engine.FindEndAnchored
 	case code.Prefix != "":
 		code.Find = engine.FindPrefix
 	case len(inners) > 0:

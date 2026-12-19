@@ -537,11 +537,20 @@ func dfaFind[M mode, T Unit](p *Code, m *Machine, s []T, from int) (int, int, bo
 		return 0, 0, false
 	}
 	m.useCheckpoint(m.dfas[0], m.dfas[1])
-	end, _, ok := matchEnd[M](m.dfas[0], s, from, true)
+	end, ok := len(s), true
+	// Avoids reading forward for where a match ends, as it ends at the end of the text.
+	if !p.EndAnchored {
+		end, _, ok = matchEnd[M](m.dfas[0], s, from, true)
+	}
 	start := -1
 	if ok && end >= 0 {
 		start, _, ok = matchStart[M](m.dfas[1], s, from, end)
-		ok = ok && start >= 0
+		// There is no match if none ends at the end of the text.
+		if p.EndAnchored && ok && start < 0 {
+			end = -1
+		} else {
+			ok = ok && start >= 0
+		}
 	}
 	if !ok {
 		next.failed = true

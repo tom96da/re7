@@ -127,6 +127,7 @@ func (c *compiler) compile(tree *ast.Tree, size int) (*engine.Code, error) {
 	setFirst(code)
 	setAnchored(code)
 	code.EndAnchored = endAnchored(tree.Root)
+	code.Folded = code.Prefix == "" && !code.Anchored && startsFolded(tree.Root)
 	code.MinLength = shortest(tree.Root)
 	inners := setInner(code, tree, &c.rules)
 	if !number(code, c.risky) {

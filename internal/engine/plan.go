@@ -12,11 +12,12 @@ type Find uint8
 const (
 	FindScan Find = iota
 	FindAnchored
+	FindEndAnchored
 	FindPrefix
 	FindInner
-	FindPivot
 	FindLiterals
-	FindEndAnchored
+	FindFolded
+	FindPivot
 )
 
 // Plan is what a search needs beyond the instructions of a program.
@@ -26,6 +27,7 @@ type Plan struct {
 
 	backward atomic.Pointer[Code]
 	found    atomic.Pointer[finder]
+	places   atomic.Pointer[Folded]
 	onePass  atomic.Pointer[onePass]
 }
 

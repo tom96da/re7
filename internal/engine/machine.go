@@ -42,8 +42,10 @@ type Machine struct {
 	dfas       [3]*dfa // Forward, backward, and backward over what comes before the Pivot, made on first use.
 	// Avoids emptying the two apart at each search, and so a start of a search that is not inlined.
 	learned learned
-	// Avoids emptying at each search what only a search of a literal fills, which knows the text that it was made for.
+	// Avoids emptying at each search what only a search of a literal and one of the first characters fill, which know
+	// the text that they were made for.
 	bytes     byteChoice
+	fold      foldChoice
 	longest   bool // A search finds the longest of the leftmost matches.
 	target    int  // Where a match must end, or anyEnd, or widest for a run that looks for the farthest end.
 	farthest  int  // The farthest end that a run with the target widest has reached.
@@ -141,6 +143,9 @@ func search[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
 		return searchAnchored[M](p, m, s, from)
 	case FindEndAnchored:
 		return searchEndAnchored[M](p, m, s, from)
+	case FindFolded:
+		// Avoids a try at each position by looking for the first units of one of the first characters.
+		return searchFolded[M](p, m, s, from)
 	case FindInner:
 		// Avoids a try at each position by looking for a literal that comes after where a match starts.
 		return searchInner[M](p, m, s, from)
@@ -148,6 +153,11 @@ func search[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
 		// Avoids a try at each position by looking for a literal and reading back from it to where a match starts.
 		if found, ok := searchPivot[M](p, m, s, from); ok {
 			return found
+		}
+		// Avoids a try at each position where there is no literal to look for, by the first units of one of the first
+		// characters.
+		if p.Folded {
+			return searchFolded[M](p, m, s, from)
 		}
 	case FindLiterals:
 		// Avoids a try at each position by looking for all the literals that a match can start with at once.

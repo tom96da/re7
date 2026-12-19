@@ -167,6 +167,9 @@ type Code struct {
 	Jumps       bool
 	Anchored    bool // A match can start only at the beginning of the text.
 	EndAnchored bool // A match can end only at the end of the text.
+	// Folded tells that every match starts with at least two characters, and that some of them have others that can
+	// stand for them, which Plan.Later gives the places of.
+	Folded bool
 	// Detached is set on the part before a Pivot, where no string of it has, side by side, a character that can end it
 	// and the first character of the literal after it.
 	Detached bool
@@ -205,6 +208,9 @@ type Later interface {
 	Pivot() (string, *Code)
 	// Literals returns what every match starts with, or nil if a search cannot look for that.
 	Literals() *Literals
+	// Folded returns, for each of the characters that every match starts with, the characters that can stand there, or
+	// nil if a search cannot look for them.
+	Folded() [][]rune
 }
 
 func (s *Set) Contains(r rune) bool {

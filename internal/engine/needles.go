@@ -15,6 +15,12 @@ const (
 // seekIndexed returns where the first needle at pos or later is, or the end of s. It looks for each needle on its
 // own.
 func seekIndexed[T Unit](s []T, pos int, n *needles) int {
+	return seekIndexedFrom(s, pos, n, firstWindow)
+}
+
+// seekIndexedFrom is seekIndexed with a first window of its own, which a search that has found needles at about that
+// distance from one another gives to save the windows that are too short.
+func seekIndexedFrom[T Unit](s []T, pos int, n *needles, window int) int {
 	if pos >= len(s) || n.n == 0 {
 		return len(s)
 	}
@@ -24,7 +30,6 @@ func seekIndexed[T Unit](s []T, pos int, n *needles) int {
 		}
 		return len(s)
 	}
-	window := firstWindow
 	for pos < len(s) {
 		part := s[pos:min(pos+window, len(s))]
 		hit := len(part)

@@ -1,0 +1,335 @@
+// Copyright (c) 2026 tom96da
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+package engine
+
+import (
+	"math"
+	"slices"
+	"sync/atomic"
+	"unicode/utf8"
+)
+
+// Folded is the characters that every match starts with, for each place the characters that can stand there.
+type Folded struct {
+	Sets [][]rune
+	// For each place, which of the ASCII characters can stand there, so that most of the characters of a text are
+	// told without going through a set.
+	ascii  [][2]uint64
+	firsts [readings]atomic.Pointer[foldedFirsts]
+	// The place that the last search of any text settled on, plus one, with settledBit if it was settled, so that the
+	// next search of a text like it does not have to find out again. Zero before one has.
+	hint atomic.Uint32
+}
+
+// settledBit is set in the hint of a Folded if the place was settled on.
+const settledBit = 1 << 16
+
+// foldedFirsts is what a search of one reading looks for.
+type foldedFirsts struct {
+	// For each place, its first units, or with n of -1 if it has more than maxNeedles of them, or if a place before
+	// it has one of them, which would let a hit be inside what comes before another.
+	needles []needles
+}
+
+// foldChoice is the place whose first units a search of one text looks for. It begins with the first place, as that
+// costs nothing to choose, and another is chosen from the text only where the first units that are looked for turn out
+// to be common.
+type foldChoice struct {
+	place    int
+	switches int
+	text     textKey // The text that it was made for.
+	settled  bool    // The place is the best that the text showed, or there is no better one.
+	gaveUp   bool
+}
+
+// A search looks at foldedFalse hits that are not matches, and thinks again about the place if they are less than
+// foldedSparse units apart, and gives the place up if they are less than denseGap apart. It chooses another place at
+// most maxSwitches times in a text.
+const (
+	foldedFalse  = 32
+	foldedSparse = 64
+	maxSwitches  = 2
+)
+
+// What a look for the place ends with.
+const (
+	tripNone = iota
+	tripDense
+	tripVeryDense
+)
+
+// foldedPlaces returns the places of the first characters, which are found once.
+func (p *Plan) foldedPlaces() *Folded {
+	if known := p.places.Load(); known != nil {
+		return known
+	}
+	p.places.CompareAndSwap(nil, newFolded(p.Later.Folded()))
+	return p.places.Load()
+}
+
+func newFolded(sets [][]rune) *Folded {
+	f := &Folded{Sets: sets, ascii: make([][2]uint64, len(sets))}
+	for place, set := range sets {
+		for _, r := range set {
+			if r < utf8.RuneSelf {
+				f.ascii[place][r/wordBits] |= 1 << (r % wordBits)
+			}
+		}
+	}
+	return f
+}
+
+// stands reports whether r is one of the characters that can stand at a place.
+func (f *Folded) stands(place int, r rune) bool {
+	// Avoids going through the set for an ASCII character, as most characters of most text are.
+	if r < utf8.RuneSelf {
+		return f.ascii[place][r/wordBits]&(1<<(r%wordBits)) != 0
+	}
+	return slices.Contains(f.Sets[place], r)
+}
+
+// firstsIn returns what a search of a reading looks for, which is made once.
+func (f *Folded) firstsIn(reading int) *foldedFirsts {
+	if known := f.firsts[reading].Load(); known != nil {
+		return known
+	}
+	made := &foldedFirsts{}
+	// UTF-8 read as units has no places, as a character that is not a unit cannot be told from the units inside it.
+	if reading != readUTF8Units {
+		made.needles = make([]needles, len(f.Sets))
+		var before []uint16
+		for i, set := range f.Sets {
+			var these []uint16
+			made.needles[i], these = placeNeedles(set, reading, before)
+			before = append(before, these...)
+		}
+	}
+	f.firsts[reading].CompareAndSwap(nil, made)
+	return f.firsts[reading].Load()
+}
+
+// placeNeedles returns the first units of the characters of a place, with n of -1 if there are too many or one of them
+// is among those of the places before it, and all of the first units.
+func placeNeedles(set []rune, reading int, before []uint16) (needles, []uint16) {
+	var n needles
+	var all []uint16
+	for _, r := range set {
+		unit, ok := firstUnitOf(r, reading)
+		if !ok {
+			continue
+		}
+		all = append(all, unit)
+		if slices.Contains(before, unit) || n.n >= 0 && !n.add(unit) {
+			n.n = -1
+		}
+	}
+	return n, all
+}
+
+// firstUnitOf returns the first unit of r in a reading, and false if a text of the reading cannot have r. The
+// characters of the places are those of a literal, which is never U+FFFD or half of a pair, as addRunes does not
+// take them.
+func firstUnitOf(r rune, reading int) (uint16, bool) {
+	var one needles
+	if !one.addRunes(reading, r, r) || one.n == 0 {
+		return 0, false
+	}
+	return one.units[0], true
+}
+
+// first returns the first place that can be looked for, or -1.
+func (f *foldedFirsts) first() int {
+	for place := range f.needles {
+		if f.needles[place].n >= 0 {
+			return place
+		}
+	}
+	return -1
+}
+
+// choose returns the place that has the fewest first units in a text, which histogram counts by their low bytes, or
+// -1 if no place can be looked for.
+func (f *foldedFirsts) choose(histogram *[256]int) int {
+	best, fewest := -1, math.MaxInt
+	for place := range f.needles {
+		n := &f.needles[place]
+		if n.n < 0 {
+			continue
+		}
+		count := 0
+		for _, u := range n.units[:n.n] {
+			count += histogram[uint8(u)] //nolint:gosec // the low byte
+		}
+		if count < fewest {
+			best, fewest = place, count
+		}
+	}
+	return best
+}
+
+// histogramBefore counts the low bytes of the units of s that come before end, at most sampleUnits of them and not
+// from before from.
+func histogramBefore[T Unit](s []T, from, end int) *[256]int {
+	var histogram [256]int
+	for _, u := range s[max(from, end-sampleUnits):end] {
+		histogram[uint8(value(u))]++ //nolint:gosec // the low byte
+	}
+	return &histogram
+}
+
+// rethink chooses the place again from the units that were looked through, after a look found many hits that were
+// not matches, and reports whether it is another place.
+func (c *foldChoice) rethink(firsts *foldedFirsts, histogram *[256]int, trip int) bool {
+	best := firsts.choose(histogram)
+	c.settled = true
+	switch {
+	case best >= 0 && best != c.place && c.switches < maxSwitches:
+		c.place = best
+		c.switches++
+		return true
+	case trip == tripVeryDense:
+		c.gaveUp = true
+	}
+	return false
+}
+
+// searchFolded looks for the first units of a place of the first characters, and tries a match at the start that the
+// characters around each hit give.
+func searchFolded[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool {
+	places := p.Plan.foldedPlaces()
+	firsts := places.firstsIn(readingOf[M, T]())
+	c := &m.fold
+	// Avoids choosing a place for a text so short that a try at each first character is as quick.
+	if firsts.first() < 0 || len(s)-from <= shortText || c.gaveUp {
+		return searchScan[M](p, m, s, from)
+	}
+	// Avoids a try at each position when what every match contains is not there.
+	if p.Required != "" && !has(m, p, s, from) {
+		return false
+	}
+	if key := keyOf(s); c.text != key {
+		*c = places.startOf(firsts, key)
+	}
+	if found, ok := lookFoldedUntilSettled[M](p, m, s, from, places, firsts, c); ok {
+		return found
+	}
+	return searchScan[M](p, m, s, from)
+}
+
+// startOf returns the choice that a search of a text begins with, which is the place that the last search settled on if
+// it can be looked for in the reading, and the first place that can be otherwise.
+func (f *Folded) startOf(firsts *foldedFirsts, text textKey) foldChoice {
+	if hint := f.hint.Load(); hint != 0 {
+		if place := int(hint&^settledBit) - 1; place < len(firsts.needles) && firsts.needles[place].n >= 0 {
+			return foldChoice{place: place, settled: hint&settledBit != 0, text: text}
+		}
+	}
+	return foldChoice{place: firsts.first(), text: text}
+}
+
+// remember keeps the place of c for the next search.
+func (f *Folded) remember(c *foldChoice) {
+	hint := uint32(c.place + 1) //nolint:gosec // a place is a few
+	if c.settled {
+		hint |= settledBit
+	}
+	f.hint.Store(hint)
+}
+
+// lookFoldedUntilSettled looks for the place, and thinks again about it where the hits that are not matches come close
+// together, and reports false in its second result if the place is given up and the search is to go on as it would
+// without it.
+func lookFoldedUntilSettled[M mode, T Unit](
+	p *Code, m *Machine, s []T, from int, places *Folded, firsts *foldedFirsts, c *foldChoice,
+) (bool, bool) {
+	pos := from + c.place
+	for {
+		found, trip, resume := lookFolded[M](p, m, s, from, pos, places, firsts, c)
+		if trip == tripNone {
+			return found, true
+		}
+		switched := c.rethink(firsts, histogramBefore(s, from, resume), trip)
+		places.remember(c)
+		if c.gaveUp {
+			return false, false
+		}
+		if pos = resume; switched {
+			pos = from + c.place
+		}
+	}
+}
+
+// lookFolded looks for the first units of the place from pos on, and ends with a trip where the hits that are not
+// matches come close together, at the position after the last of them.
+func lookFolded[M mode, T Unit](
+	p *Code, m *Machine, s []T, from, pos int, places *Folded, firsts *foldedFirsts, c *foldChoice,
+) (bool, int, int) {
+	n, place := &firsts.needles[c.place], c.place
+	window, fails, since := firstWindow, 0, pos
+	// A hit is never inside what comes before another, so the starts are in the order of the hits.
+	for pos < len(s) {
+		hit := seekIn(m, s, pos, n, window)
+		if hit >= len(s) {
+			return false, tripNone, 0
+		}
+		if start, ok := foldedStart[M](places, s, hit, place, from); ok && run[M](m, p, s, start) {
+			return true, tripNone, 0
+		}
+		window = min(max(hit-pos+1, firstWindow), lastWindow)
+		pos = hit + 1
+		fails++
+		if fails >= foldedFalse {
+			switch span := pos - since; {
+			case span < fails*denseGap:
+				return false, tripVeryDense, pos
+			case !c.settled && span < fails*foldedSparse:
+				return false, tripDense, pos
+			}
+			fails, since = 0, pos
+		}
+	}
+	return false, tripNone, 0
+}
+
+// seekIn is seekHinted, which with a checkpoint looks in windows of scanWindow units and calls it between them.
+func seekIn[T Unit](m *Machine, s []T, pos int, n *needles, window int) int {
+	if m.checkpoint == nil || len(s)-pos <= scanWindow {
+		return seekHinted(s, pos, n, window)
+	}
+	for {
+		end := min(len(s), pos+scanWindow)
+		if at := seekHinted(s[:end], pos, n, window); at < end {
+			return at
+		}
+		if end == len(s) {
+			return len(s)
+		}
+		pos = end
+		m.checkpoint()
+	}
+}
+
+// foldedStart returns where a match starts, if the place at hit is the given one, and the
+// characters before and after it are among those that can stand at their places, and the start is at from or later.
+func foldedStart[M mode, T Unit](folded *Folded, s []T, hit, place, from int) (int, bool) {
+	start := hit
+	for i := place - 1; i >= 0; i-- {
+		if start <= from {
+			return 0, false
+		}
+		r, w := prev[M](s, start)
+		if start-w < from || !folded.stands(i, r) {
+			return 0, false
+		}
+		start -= w
+	}
+	for i, end := place, hit; i < len(folded.Sets); i++ {
+		r, w := next[M](s, end)
+		if w == 0 || !folded.stands(i, r) {
+			return 0, false
+		}
+		end += w
+	}
+	return start, true
+}

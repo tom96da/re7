@@ -10,6 +10,11 @@ func seek[T Unit](s []T, pos int, n *needles) int {
 	return seekIndexed(s, pos, n)
 }
 
+// seekHinted is seek that begins with a window of window units.
+func seekHinted[T Unit](s []T, pos int, n *needles, window int) int {
+	return seekIndexedFrom(s, pos, n, window)
+}
+
 // seekBack returns where the last needle before pos and at from or later is, or -1.
 func seekBack[T Unit](s []T, from, pos int, n *needles) int {
 	return seekBackRead(s, from, pos, n)

@@ -15,6 +15,9 @@ const pairBytes = 2 * vectorBytes
 // unitStarts has the bits of a vector's bytes where units of two bytes start, if the vector starts where one does.
 const unitStarts = 0x55555555
 
+// seekHinted is seek, which has no windows to begin with.
+func seekHinted[T Unit](s []T, pos int, n *needles, _ int) int { return seek(s, pos, n) }
+
 // seek returns where the first needle at pos or later is, or the end of s.
 func seek[T Unit](s []T, pos int, n *needles) int {
 	if !archsimd.X86.AVX2() || pos >= len(s) || n.n == 0 {

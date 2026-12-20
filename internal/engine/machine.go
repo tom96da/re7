@@ -32,12 +32,11 @@ type Machine struct {
 	regs  []int
 	stack []frame
 	memo  memo
-	// Avoids moving the fields after these two. Eight bytes off, they made a search for a long literal take half again
-	// as long.
+	// Avoids moving the fields after these two.
 	part       int32 // Where the next run begins in the program, if not at its first instruction.
 	stretching bool  // The search has stretches, which the next one clears.
 	budget     int   // Backtracks left before failures are remembered.
-	retry      bool  // The last run stopped as the allowance was used up.
+	retry      bool  // The last run stopped as the allowance was used up, or as its stack got deep.
 	literals   lookout
 	dfas       [3]*dfa // Forward, backward, and backward over what comes before the Pivot, made on first use.
 	// Avoids emptying the two apart at each search, and so a start of a search that is not inlined.
@@ -58,6 +57,8 @@ type Machine struct {
 	left       int    // Steps left before checkpoint is called.
 	placesEnd  int    // Where the characters of the places end, for a run that begins after them, or 0.
 	setup      int32  // The instruction after the last save or assertion that a run begun after the places goes through.
+	handed     bool   // The last run stopped as its stack got deep, to be handed to the DFAs.
+	gaveUp     bool   // The DFAs gave up on a handed run, so no later run is, for as long as the machine lasts.
 }
 
 // learned is what a search has found out about the text, which the next text empties.
@@ -215,6 +216,16 @@ func searchPositions[M mode, T Unit](p *Code, m *Machine, s []T, from int) bool 
 // dfaRunBudget is how many backtracks a run makes at most before the DFAs take over.
 const dfaRunBudget = 1 << 14
 
+// deepStack is how many frames a run has when it is handed to the DFAs. A program that they run pushes its frames one
+// at a time, so a run cannot pass it by.
+const deepStack = 1 << 14
+
+// dfasTakeOver reports whether the DFAs answer a run alone, as they do for a leftmost-first match of a pattern with no
+// groups.
+func (m *Machine) dfasTakeOver(p *Code) bool {
+	return m.target == anyEnd && p.NumGroups == 0 && p.DFA && !m.learned.oracle.failed && !m.gaveUp
+}
+
 // A run of a program that can backtrack in proportion to the square of the text makes at most crowdedPerUnit
 // backtracks for each unit left and crowdedBase more before the DFAs take over.
 const (
@@ -288,17 +299,20 @@ func runRemembering[M mode, T Unit](m *Machine, p *Code, s []T, start int) bool 
 	return matched
 }
 
-// runSpent goes on with a run that used up its allowance.
+// runSpent goes on with a run that used up its allowance or went deep.
 func runSpent[M mode, T Unit](m *Machine, p *Code, s []T, start int) bool {
-	// A search that used up its allowance asks the DFAs from now on, or goes again from the same start and remembers
-	// failures.
+	// A search that used up its allowance, or went deep, asks the DFAs from now on, or goes again from the same start and
+	// remembers failures.
+	handed := m.handed
+	m.handed = false
 	if p.DFA && !m.learned.oracle.failed {
 		m.learned.oracle.on = true
 		if matched, ok := ask[M](p, m, s, start); ok {
 			return matched
 		}
 	}
-	// A run that stopped at its own bound goes on with what the search has left, once the DFAs gave up.
+	m.gaveUp = m.gaveUp || handed
+	// A run that stopped at its own bound, or went deep, goes on with what the search has left, once the DFAs gave up.
 	for m.budget > 0 || m.grant(p, start, len(s)) {
 		if matched := runBounded[M](m, p, s, start); matched || !m.retry {
 			return matched
@@ -328,11 +342,17 @@ func runBounded[M mode, T Unit](m *Machine, p *Code, s []T, start int) bool {
 	}
 	rest := m.budget - allowed
 	m.budget = allowed
-	matched := execute[M, counted](m, p, s, start)
+	var matched bool
+	// Avoids the check of the depth in the runs that the DFAs cannot take over.
+	if m.dfasTakeOver(p) {
+		matched = execute[M, handing](m, p, s, start)
+	} else {
+		matched = execute[M, counted](m, p, s, start)
+	}
 	m.learned.oracle.note(p, allowed-m.budget)
 	m.budget += rest
 	// A run cut short on the guess goes again with the usual allowance, once the program is found not to be crowded.
-	if guessed && m.retry && !p.isCrowded() {
+	if guessed && m.retry && !m.handed && !p.isCrowded() {
 		m.retry = false
 		return runBounded[M](m, p, s, start)
 	}
@@ -383,6 +403,12 @@ func execute[M mode, B budgeting, T Unit](m *Machine, p *Code, s []T, start int)
 		case OpSplit:
 			if m.checkpoint != nil {
 				m.count()
+			}
+			// Avoids a stack that grows with the text where the DFAs answer alone, as a run counts only its backtracks.
+			if handsOver[B]() && len(m.stack) == deepStack {
+				m.unwind()
+				m.retry, m.handed = true, true
+				return false
 			}
 			m.stack = append(m.stack, frame{frameBranch, inst.Alt, pos})
 			pc = inst.Out

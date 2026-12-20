@@ -152,6 +152,7 @@ func (p *Program) acquire(checkpoint func()) *Machine {
 	m.longest = p.longest
 	m.target = anyEnd
 	m.checkpoint, m.left = checkpoint, checkpointEvery
+	m.handed = false
 	return m
 }
 

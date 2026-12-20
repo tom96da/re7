@@ -35,15 +35,22 @@ type memo struct {
 	keyed  keyed   // The failures of a program with back references.
 }
 
-// Types, not values, to keep a branch on counting out of the code made for one.
+// Types, not values, to keep a branch on counting out of the code made for one. A handing run is counted, and has a
+// size of its own, which gives it code of its own and lets handsOver tell it apart.
 type budgeting interface {
-	counted | uncounted
+	counted | uncounted | handing
 }
 
 type (
 	counted   bool
 	uncounted struct{}
+	handing   int16
 )
+
+func handsOver[B budgeting]() bool {
+	var zero B
+	return unsafe.Sizeof(zero) == unsafe.Sizeof(handing(0))
+}
 
 func counts[B budgeting]() bool {
 	var zero B
@@ -292,7 +299,7 @@ func (m *Machine) enter(p *Code, inst *Inst, pos int) bool {
 		m.memo.marked = append(m.memo.marked, cell)
 		return true
 	}
-	// Avoids a kind of frame for a failure, which would keep backtracking from being inlined.
+	// Avoids a kind of frame for a failure, so that backtracking stays inlined.
 	m.stack = append(m.stack, frame{frameBranch, m.memo.marks, cell})
 	return true
 }

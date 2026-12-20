@@ -9,11 +9,6 @@ import (
 	"unsafe"
 )
 
-// A search that backtracks past its allowance starts again on a copy of the program. The branches of the copy skip
-// the positions where they have failed. A failure in a loop is kept with the counts of the counted loops around it
-// and with how many of the iterations around it began at the position, which decide what follows. A pattern with a
-// back reference keys a failure also by what its groups hold.
-
 const (
 	// Avoids the table for a pattern that is fast, which stays below this many backtracks.
 	backtracksPerUnit = 4
@@ -25,8 +20,10 @@ const (
 	listedShare = 4
 )
 
+// memo holds the positions at which the branches of a search have failed, or with once set have been taken. The
+// failures in counted loops are in the loops of the machine.
 type memo struct {
-	bits []uint64
+	bits []uint64 // A bit for each row of a branch at each position.
 	// Avoids eight bytes for each entry, as the index of a word fits in four.
 	dirty  []int32 // The words of bits that may hold a mark, unless the list is full. The others are zero.
 	stride int     // Positions of the text, one more than its length.
@@ -65,7 +62,8 @@ func (m *Machine) begin(p *Code, units int) {
 	m.memo.on, m.memo.ready = false, false
 	// Avoids the multiplication for a search that does not look for the longest match.
 	if m.longest {
-		m.allowance = (backtracksPerUnit+p.Splits)*units + backtracksBase
+		// Avoids a call, and so a start of a search that is not inlined.
+		m.allowance = (backtracksPerUnit+p.Branches)*units + backtracksBase
 	}
 	// Avoids the allowance for a program whose backtracks are not counted.
 	if p.Counted {
@@ -83,19 +81,14 @@ func (m *Machine) rearm(p *Code, pos, units int) {
 }
 
 // window returns how many backtracks a search of a text of units makes at most if it tries each branch of the
-// pattern about once at each position. A repetition written out has a copy of a branch at each of the positions.
+// pattern about once at each position. A repetition written out has a copy of a branch at each of the positions. The
+// formula is written out where a call is too dear.
 func (p *Code) window(units int) int {
 	return (backtracksPerUnit+p.Branches)*max(units, 0) + backtracksBase
 }
 
-// The memory of failures is kept while it pays. Without it a search makes a backtrack for each branch that it enters,
-// so its last runs tell what a run costs. What a run with it enters above its share comes from a reserve, and an empty
-// reserve gives the memory up for an allowance that doubles.
-
-// keepShare is how many times fewer branches the memory must enter, in halves, and keepShareKeyed the same where a
-// failure is kept with what groups hold. Entering a branch with the memory took 1.33 to 1.64 times as long as a
-// backtrack without it, and 4.8 to 9.9 times as long where the pattern has a back reference. Each is the middle of
-// its range, where keeping the memory wrongly and giving it up wrongly cost about the same.
+// keepShare is how many times fewer branches than the backtracks of a run without it the memory must enter, in halves,
+// to be kept, and keepShareKeyed the same where a failure is kept with what groups hold.
 const (
 	keepShare      = 3
 	keepShareKeyed = 14
@@ -103,8 +96,7 @@ const (
 )
 
 // copyBacktracks is how many backtracks a search makes for each instruction of the program before the copy that
-// remembers is made, and copyBacktracksKeyed the same where the pattern has a back reference. Making the copy took as
-// long as 0.3 to 0.6 backtracks for each instruction, and 9 to 15 with a back reference.
+// remembers is made, and copyBacktracksKeyed the same where the pattern has a back reference.
 const (
 	copyBacktracks      = 1
 	copyBacktracksKeyed = 16
@@ -147,7 +139,7 @@ func (m *Machine) grant(p *Code, start, units int) bool {
 		}
 		return true
 	}
-	// A new search had one window, which every search begins with.
+	// The window that a new search has is the first one.
 	if t.doubled <= 1 || t.from < 0 {
 		return false
 	}
@@ -157,7 +149,6 @@ func (m *Machine) grant(p *Code, start, units int) bool {
 	return true
 }
 
-// open begins the judging of the memory, which a run at start begins with.
 func (m *Machine) open(p *Code, start, units int) {
 	t, runs := &m.learned.trial, &m.learned.oracle
 	each := runs.recent >> recentShift
@@ -235,7 +226,6 @@ func (m *Machine) remember(p *Code, units int) bool {
 	return true
 }
 
-// remembering returns the program that remembers the failures of its branches, which is made once.
 func (p *Code) remembering() *Code {
 	if known := p.memoized.Load(); known != nil {
 		return known
@@ -257,17 +247,13 @@ func (p *Code) remembering() *Code {
 	return p.memoized.Load()
 }
 
-// memoInsts returns the copy of the program that remembers failures.
 func (p *Code) memoInsts() []Inst {
-	// An OpMark and an OpStop follow the program.
 	insts := append(slices.Clone(p.Insts), Inst{Op: OpMark}, Inst{Op: OpStop})
 	for pc := range p.Insts {
 		switch inst := &insts[pc]; inst.Op { //nolint:exhaustive // only these differ in the copy
 		case OpSplit:
 			inst.Op = OpSplitMemo
 			if inst.Arg2 > 0 {
-				// A branch in a counted loop has an OpRecord with its OpLevel instructions after those, which its Arg2
-				// points to.
 				record := len(insts)
 				insts = p.appendRecord(insts, pc)
 				insts[pc].Arg2 = record

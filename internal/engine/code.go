@@ -41,7 +41,7 @@ const (
 	OpAny                 // Consume any code point.
 	OpClass               // Consume a code point in Sets[Arg].
 	OpSplit               // Try Out first, then Alt. Its failures take the rows of the table from Arg on.
-	OpSplitMemo           // The same, and skip it where it has failed before.
+	OpSplitMemo           // The same, and skip it where it has failed before. Arg2 is its OpRecord in a counted loop.
 	OpMark                // Remember a failure at the bit of the table that the position stands for, and fail.
 	// OpRecord remembers a failure of the branch at Arg, which is in a counted loop, and fails. Arg2 is Monotone or
 	// PerCount, Out is where the OpLoopHead of the innermost counted loop around the branch is, and the Alt
@@ -191,7 +191,7 @@ type Code struct {
 	Plan      *Plan         // Nil if no search of the program needs one.
 	Splits    int           // How many OpSplit instructions there are, which the backtracks of one run grow with.
 	// How many branches the pattern has as it was written, with those of a repetition written out counted once. The
-	// allowance of backtracks of a search for the first match grows with it.
+	// allowances of backtracks grow with it.
 	Branches int
 	// Terminators is the index in Sets of the line terminators, or -1. It is narrow so that it shares a word with the
 	// flags that follow, which keeps the struct in its allocation size.

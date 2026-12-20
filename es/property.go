@@ -46,17 +46,17 @@ func setsProperty(c *parse.Cursor) (parse.Escape, error) { return readProperty(c
 // notSetsProperty reads what follows \P with the v flag.
 func notSetsProperty(c *parse.Cursor) (parse.Escape, error) { return readProperty(c, true, true) }
 
-// A negated property is complemented here, as negating the class would come after case is ignored.
-func readProperty(c *parse.Cursor, negated, ofStrings bool) (parse.Escape, error) {
+func readProperty(c *parse.Cursor, negated, unicodeSets bool) (parse.Escape, error) {
 	named, ok := c.Property()
 	if ok {
 		var key propertyKey
-		if key, ok = resolve(named, ofStrings); ok {
+		if key, ok = resolve(named, unicodeSets); ok {
 			if key.kind == kindStrings && negated {
 				return parse.Escape{}, c.Fail("negated property of strings")
 			}
-			key.negated = negated
-			return parse.Escape{Set: rangesOf(key), Strings: stringsOf(key)}, nil
+			// The v flag takes a complement only after case is ignored.
+			key.negated = negated && !unicodeSets
+			return parse.Escape{Set: rangesOf(key), Strings: stringsOf(key), Negate: negated && unicodeSets}, nil
 		}
 	}
 	return parse.Escape{}, c.Fail("invalid property name")

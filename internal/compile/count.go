@@ -97,7 +97,11 @@ func (c *compiler) loop(sub *ast.Node, low, high int, lazy bool) error {
 	if empty != 0 {
 		c.register()
 	}
-	c.emit(engine.Inst{Op: engine.OpLoop, Arg: reg, Arg2: low})
+	out := 0
+	if c.backward {
+		out = engine.Leftward
+	}
+	c.emit(engine.Inst{Op: engine.OpLoop, Arg: reg, Arg2: low, Out: out})
 	head := c.emit(engine.Inst{Op: engine.OpLoopHead, Arg: reg, Arg2: high, Within: c.within})
 	within, memory := c.within, c.memory
 	c.within = int32(head) //nolint:gosec // below maxInsts
@@ -317,7 +321,7 @@ func setUnitsAfter(code *engine.Code) {
 		}
 	}
 	for pc := range code.Insts {
-		if inst := &code.Insts[pc]; inst.Op == engine.OpLoop {
+		if inst := &code.Insts[pc]; inst.Op == engine.OpLoop && inst.Out != engine.Leftward {
 			inst.Out = 0
 			if after := fewest[code.Insts[pc+1].Alt]; after != math.MaxInt {
 				inst.Out = after

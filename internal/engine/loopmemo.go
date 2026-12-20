@@ -163,6 +163,10 @@ func (m *Machine) record(p *Code, pc, pos int) {
 func (m *Machine) widened(p *Code, head, pos int) int {
 	loop := &p.Insts[head-1]
 	count := m.regs[loop.Arg]
+	// The units to the right tell nothing about a body read leftward.
+	if loop.Out == Leftward {
+		return count
+	}
 	// Each iteration past the least count takes a unit, so where the units left cannot take the count to the most, only
 	// its side of the least count tells what follows.
 	if count+m.memo.stride-pos-loop.Out >= p.Insts[head].Arg2 {

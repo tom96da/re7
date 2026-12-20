@@ -146,7 +146,7 @@ How much text is searched in one second. Higher is better. In parentheses is how
 [^1]:
     A search that backtracks too long goes on remembering the branches that failed at each position, which keeps
     its time in proportion to the text times the pattern, and with back references or counts also their spans or
-    counts. Branches in a lookbehind, and what would need a table over 128 MiB, are left out.
+    counts. What would need a table over 128 MiB is left out.
 
 ## License
 

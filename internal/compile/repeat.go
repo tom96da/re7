@@ -189,9 +189,8 @@ func (c *compiler) branched() {
 
 // remembered returns memory for a branch here whose failures can be remembered, and otherwise Unremembered.
 func (c *compiler) remembered(memory int) int {
-	// Avoids remembering failures of a branch read from right to left. An iteration there can come back to where it began.
-	// A branch that is taken only once at a position would be taken at one count of a loop and skipped at the others.
-	if c.backward || c.counting > 0 && !c.rules.RejectEmptyIterations {
+	// Remembering a branch on taking it would skip it at the other counts of its loop.
+	if c.counting > 0 && !c.rules.RejectEmptyIterations {
 		return engine.Unremembered
 	}
 	return memory

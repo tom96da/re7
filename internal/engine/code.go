@@ -27,6 +27,9 @@ const Monotone = 1
 // PerCount is the Arg2 of a branch in a counted loop whose failure holds only at the counts that it had.
 const PerCount = 2
 
+// Leftward is the Out of an OpLoop whose body is read leftward.
+const Leftward = -1
+
 // BackInsts is the length of OpBack with the instruction it applies to.
 const BackInsts = 2
 
@@ -74,8 +77,8 @@ const (
 	OpFewer // Give back the last character that the OpCount two before took.
 	OpMore  // Take one more character for the OpCount two before.
 	// OpLoop starts the count in register Arg of a loop that is to make at least Arg2 iterations. Out is the fewest
-	// units that a match has after the loop. Alt is set if what follows the loop and what an iteration can take depend
-	// on the position alone, and the body has no loop.
+	// units that a match has after the loop, or Leftward. Alt is set if what follows the loop and what an iteration can
+	// take depend on the position alone, and the body has no loop.
 	OpLoop
 	// OpLoopHead enters the body at Out below the least count of the OpLoop before, leaves at Alt from Arg2 on, and in
 	// between goes on to the branch that follows, which chooses between the two. It fails where fewer units are left

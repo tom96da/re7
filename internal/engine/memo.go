@@ -10,10 +10,9 @@ import (
 )
 
 // A search that backtracks past its allowance starts again on a copy of the program. The branches of the copy skip
-// the positions where they have failed. A branch in a lookbehind is left out, as it reads leftward. A failure in a
-// loop is kept with the counts of the counted loops around it and with how many of the iterations around it began at
-// the position, which decide what follows. A pattern with a back reference keys a failure also by what its groups
-// hold.
+// the positions where they have failed. A failure in a loop is kept with the counts of the counted loops around it
+// and with how many of the iterations around it began at the position, which decide what follows. A pattern with a
+// back reference keys a failure also by what its groups hold.
 
 const (
 	// Avoids the table for a pattern that is fast, which stays below this many backtracks.

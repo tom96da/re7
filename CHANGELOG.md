@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- test the places of a case-insensitive literal a word of the text at a time ([5ce8bbd](https://github.com/tom96da/re7/commit/5ce8bbd))
+- search faster for an ECMAScript `i` pattern without `u` in UTF-8 ([6dbafb5](https://github.com/tom96da/re7/commit/6dbafb5))
+
 ### Fixed
 
 - complement `\P{...}` outside a class after ignoring case with the `i` and `v` flags ([99df1df](https://github.com/tom96da/re7/commit/99df1df))

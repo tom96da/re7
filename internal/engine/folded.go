@@ -145,17 +145,14 @@ func (f *Folded) firstsIn(reading int) *foldedFirsts {
 		return known
 	}
 	made := &foldedFirsts{places: f}
-	// UTF-8 read as units has no places, as a character that is not a unit cannot be told from the units inside it.
-	if reading != readUTF8Units {
-		made.needles = make([]needles, len(f.Sets))
-		var before []uint16
-		for i, set := range f.Sets {
-			var these []uint16
-			made.needles[i], these = placeNeedles(set, reading, before)
-			before = append(before, these...)
-		}
-		made.words = foldWords(f.Sets, reading)
+	made.needles = make([]needles, len(f.Sets))
+	var before []uint16
+	for i, set := range f.Sets {
+		var these []uint16
+		made.needles[i], these = placeNeedles(set, reading, before)
+		before = append(before, these...)
 	}
+	made.words = foldWords(f.Sets, reading)
 	f.firsts[reading].CompareAndSwap(nil, made)
 	return f.firsts[reading].Load()
 }

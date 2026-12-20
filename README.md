@@ -89,14 +89,14 @@ The speed ratio is the time of an engine divided by the time of the fastest of t
 geometric mean over the benchmarks, so 1.00 would mean the fastest everywhere. Lower is better. In parentheses is how
 many times as fast as regexp re7 is.
 
-|                                  |             re7 | regexp | regexp2 |
-| -------------------------------- | --------------: | -----: | ------: |
-| Search, 260 benchmarks           | **1.03** (6.7×) |   6.87 |    6.45 |
-| Compile, 24 benchmarks           | **1.20** (1.2×) |   1.39 |    2.95 |
-| Searches where it is the fastest |         **229** |     13 |      18 |
+|                                  |              re7 | regexp | regexp2 |
+| -------------------------------- | ---------------: | -----: | ------: |
+| Search, 260 benchmarks           | **1.03** (10.9×) |  11.19 |   10.50 |
+| Compile, 24 benchmarks           |  **1.21** (1.1×) |   1.38 |    2.95 |
+| Searches where it is the fastest |          **235** |     13 |      13 |
 
 re7 is faster than regexp on 243 of the 260 searches. With ECMAScript patterns, re7 and regexp2 with its `ECMAScript`
-option give speed ratios of 1.01 and 5.69 over 259 benchmarks, so re7 is 5.6× as fast.
+option give speed ratios of 1.01 and 8.84 over 259 benchmarks, so re7 is 8.8× as fast.
 
 ### Throughput
 
@@ -104,16 +104,16 @@ How much text is searched in one second. Higher is better. In parentheses is how
 
 | What is searched                                 |                  re7 |        regexp |   regexp2 |
 | ------------------------------------------------ | -------------------: | ------------: | --------: |
-| `Sherlock Holmes` in English text                | **15.4 GB/s** (3.5×) |     4.42 GB/s |  520 MB/s |
-| The same, ignoring case                          |  **450 MB/s** (9.6×) |     46.8 MB/s |  313 MB/s |
+| `Sherlock Holmes` in English text                | **15.2 GB/s** (3.4×) |     4.42 GB/s |  520 MB/s |
+| The same, ignoring case                          |  **2.55 GB/s** (55×) |     46.8 MB/s |  313 MB/s |
 | Any of five names                                |  **2.29 GB/s** (84×) |     27.3 MB/s |  412 MB/s |
-| Any of five names in Russian, ignoring case      |   **214 MB/s** (18×) |     12.0 MB/s | 69.7 MB/s |
-| Words of 12 letters or digits or more in English |  **316 MB/s** (6.5×) |     49.0 MB/s | 40.0 MB/s |
-| AWS access keys                                  |  **825 MB/s** (7.5×) |      110 MB/s |  656 MB/s |
-| 10 to 100 capitalized words in a row             |   **567 MB/s** (10×) |     56.9 MB/s |  129 MB/s |
-| `# noqa` comments of a Python linter             |   **396 MB/s** (12×) |     33.9 MB/s | 36.2 MB/s |
-| Tokens of a lexer, as one alternation            | **3.29 MB/s** (9.3×) |     0.35 MB/s | 0.50 MB/s |
-| The Cloudflare ReDoS pattern                     |    26.2 MB/s (0.61×) | **42.8 MB/s** | 2.56 MB/s |
+| Any of five names in Russian, ignoring case      |   **219 MB/s** (18×) |     12.0 MB/s | 69.7 MB/s |
+| Words of 12 letters or digits or more in English |  **316 MB/s** (6.4×) |     49.0 MB/s | 40.0 MB/s |
+| AWS access keys                                  |  **835 MB/s** (7.6×) |      110 MB/s |  656 MB/s |
+| 10 to 100 capitalized words in a row             |   **566 MB/s** (10×) |     56.9 MB/s |  129 MB/s |
+| `# noqa` comments of a Python linter             |   **406 MB/s** (12×) |     33.9 MB/s | 36.2 MB/s |
+| Tokens of a lexer, as one alternation            | **3.27 MB/s** (9.2×) |     0.35 MB/s | 0.50 MB/s |
+| The Cloudflare ReDoS pattern                     |    24.9 MB/s (0.58×) | **42.8 MB/s** | 2.56 MB/s |
 
 ### Features
 

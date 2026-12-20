@@ -81,12 +81,17 @@ func (p *parser) alternation(depth int) (*ast.Node, error) {
 	mark := p.names.mark()
 	var alts []*ast.Node
 	var aside []string
+	hasEmpty := false
 	for {
 		n, err := p.concatenation(depth)
 		if err != nil {
 			return nil, err
 		}
-		alts = append(alts, n)
+		// Avoids trying again at each position what an earlier empty alternative has tried.
+		if !hasEmpty || n.Kind != ast.KindEmpty {
+			alts = append(alts, n)
+		}
+		hasEmpty = hasEmpty || n.Kind == ast.KindEmpty
 		if !p.eatByte(p.syntax.Alternate) {
 			break
 		}

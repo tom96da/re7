@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- complement `\P{...}` outside a class after ignoring case with the `i` and `v` flags ([99df1df](https://github.com/tom96da/re7/commit/99df1df))
+
 ## [0.0.9] - 2026-12-20
 
 ### Changed

@@ -4,9 +4,12 @@
 package engine
 
 import (
+	"encoding/binary"
 	"math"
 	"slices"
 	"sync/atomic"
+	"unicode"
+	"unicode/utf16"
 	"unicode/utf8"
 )
 
@@ -40,6 +43,10 @@ type foldedFirsts struct {
 	// For each place, its first units, or with n of -1 if it has more than maxNeedles of them, or if a place before
 	// it has one of them, which would let a hit be inside what comes before another.
 	needles []needles
+	// The words of the places, if words can test them.
+	words []foldWord
+	// Avoids arguments of the test of a hit spilling out of the registers.
+	places *Folded
 }
 
 // foldChoice is the place whose first units a search of one text looks for. It begins with the first place, as that
@@ -137,7 +144,7 @@ func (f *Folded) firstsIn(reading int) *foldedFirsts {
 	if known := f.firsts[reading].Load(); known != nil {
 		return known
 	}
-	made := &foldedFirsts{}
+	made := &foldedFirsts{places: f}
 	// UTF-8 read as units has no places, as a character that is not a unit cannot be told from the units inside it.
 	if reading != readUTF8Units {
 		made.needles = make([]needles, len(f.Sets))
@@ -147,6 +154,7 @@ func (f *Folded) firstsIn(reading int) *foldedFirsts {
 			made.needles[i], these = placeNeedles(set, reading, before)
 			before = append(before, these...)
 		}
+		made.words = foldWords(f.Sets, reading)
 	}
 	f.firsts[reading].CompareAndSwap(nil, made)
 	return f.firsts[reading].Load()
@@ -179,6 +187,102 @@ func firstUnitOf(r rune, reading int) (uint16, bool) {
 		return 0, false
 	}
 	return one.units[0], true
+}
+
+const caseBit = 0x20
+
+// foldWord matches a word of the text if it equals want once the bits of ignore are set and it is masked by keep. A
+// unit that is not ASCII, at high, leaves the word unable to tell if it is the first or last unit of a character.
+type foldWord struct{ ignore, keep, want, high, first, last uint64 }
+
+// foldWords returns nil unless the ASCII characters of each place are one, or two that differ in caseBit, and its
+// other characters have one first unit and one last unit.
+func foldWords(sets [][]rune, reading int) []foldWord {
+	lanes := lanesIn(reading == readUTF16 || reading == readUTF16Units)
+	size := wordBits / lanes
+	words := make([]foldWord, (len(sets)+lanes-1)/lanes)
+	lane := uint64(1)<<size - 1
+	for place, set := range sets {
+		ignore, want, ok := asciiLane(set)
+		first, last, alike := otherEnds(set, reading)
+		if !ok || !alike {
+			return nil
+		}
+		shift, word := uint(place%lanes*size), &words[place/lanes]
+		word.ignore |= ignore << shift
+		word.keep |= lane << shift
+		word.want |= want << shift
+		if first != 0 {
+			word.high |= (lane &^ (utf8.RuneSelf - 1)) << shift
+			word.first |= first << shift
+			word.last |= last << shift
+		}
+	}
+	return words
+}
+
+// asciiLane returns false unless the ASCII characters of set are one, or two that differ in caseBit.
+func asciiLane(set []rune) (uint64, uint64, bool) {
+	var first, ignore rune
+	n := 0
+	for _, r := range set {
+		if r >= utf8.RuneSelf {
+			continue
+		}
+		n++
+		switch {
+		case n == 1:
+			first = r
+		case n == 2 && r^first == caseBit:
+			ignore = caseBit
+		default:
+			return 0, 0, false
+		}
+	}
+	return uint64(ignore), uint64(first | ignore), n > 0 //nolint:gosec // ASCII
+}
+
+// otherEnds returns false if the characters of set that are not ASCII differ in their first or last units.
+func otherEnds(set []rune, reading int) (uint64, uint64, bool) {
+	var first, last uint64
+	for _, r := range set {
+		if r < utf8.RuneSelf {
+			continue
+		}
+		start, end, ok := endUnitsOf(r, reading)
+		switch {
+		case !ok:
+		case first == 0:
+			first, last = start, end
+		case start != first || end != last:
+			return 0, 0, false
+		}
+	}
+	return first, last, true
+}
+
+// endUnitsOf returns false if a text of the reading cannot have r.
+func endUnitsOf(r rune, reading int) (uint64, uint64, bool) {
+	switch reading {
+	case readLatin1:
+		return uint64(r), uint64(r), r <= unicode.MaxLatin1 //nolint:gosec // a character
+	case readUTF16, readUTF16Units:
+		if r <= bmpMax {
+			return uint64(r), uint64(r), true //nolint:gosec // a character
+		}
+		high, low := utf16.EncodeRune(r)
+		return uint64(high), uint64(low), true //nolint:gosec // surrogates
+	}
+	var units [utf8.UTFMax]byte
+	n := utf8.EncodeRune(units[:], r)
+	return uint64(units[0]), uint64(units[n-1]), true
+}
+
+func lanesIn(wide bool) int {
+	if wide {
+		return wordBits / (unitBytes * bitsPerByte)
+	}
+	return wordBits / bitsPerByte
 }
 
 // first returns the first place that can be looked for, or -1.
@@ -288,7 +392,7 @@ func lookFoldedUntilSettled[M mode, T Unit](
 ) (bool, bool) {
 	pos := from + c.place
 	for {
-		found, trip, resume := lookFolded[M](p, m, s, from, pos, places, firsts, c)
+		found, trip, resume := lookFolded[M](p, m, s, from, pos, firsts, c)
 		if trip == tripNone {
 			return found, true
 		}
@@ -306,7 +410,7 @@ func lookFoldedUntilSettled[M mode, T Unit](
 // lookFolded looks for the first units of the place from pos on, and ends with a trip where the hits that are not
 // matches come close together, at the position after the last of them.
 func lookFolded[M mode, T Unit](
-	p *Code, m *Machine, s []T, from, pos int, places *Folded, firsts *foldedFirsts, c *foldChoice,
+	p *Code, m *Machine, s []T, from, pos int, firsts *foldedFirsts, c *foldChoice,
 ) (bool, int, int) {
 	n, place := &firsts.needles[c.place], c.place
 	window, fails, since := firstWindow, 0, pos
@@ -319,7 +423,7 @@ func lookFolded[M mode, T Unit](
 		if hit >= len(s) {
 			return false, tripNone, 0
 		}
-		if foldedMatch[M](p, m, s, places, hit, place, from) {
+		if foldedMatch[M](p, m, s, firsts, hit, place, from) {
 			return true, tripNone, 0
 		}
 		window = min(max(hit-pos+1, firstWindow), lastWindow)
@@ -358,7 +462,15 @@ func seekIn[T Unit](m *Machine, s []T, pos int, n *needles, window int) int {
 
 // foldedMatch reports whether a match has the given place at hit and starts at from or later, and leaves its positions
 // in m.caps. The characters around the hit are tested before a run is, as most hits are not a match.
-func foldedMatch[M mode, T Unit](p *Code, m *Machine, s []T, places *Folded, hit, place, from int) bool {
+func foldedMatch[M mode, T Unit](p *Code, m *Machine, s []T, firsts *foldedFirsts, hit, place, from int) bool {
+	places := firsts.places
+	// Avoids reading the characters one by one where they are ASCII, as most characters of most text are.
+	if words := firsts.words; words != nil {
+		if end, told := foldedByWords(words, s, hit, place, len(places.Sets)); told {
+			// Avoids a wider frame for the test below, where a literal without words is tested.
+			return end >= 0 && foldedFound[M](p, m, s, places, hit-place, end)
+		}
+	}
 	end := foldedAfter[M](places, s, hit, place)
 	if end < 0 {
 		return false
@@ -370,6 +482,10 @@ func foldedMatch[M mode, T Unit](p *Code, m *Machine, s []T, places *Folded, hit
 			return false
 		}
 	}
+	return foldedFound[M](p, m, s, places, start, end)
+}
+
+func foldedFound[M mode, T Unit](p *Code, m *Machine, s []T, places *Folded, start, end int) bool {
 	// Avoids a run that would test the characters again where they are all of a match.
 	if places.Whole {
 		m.caps[0], m.caps[1] = start, end
@@ -440,4 +556,52 @@ func foldedBefore[M mode, T Unit](places *Folded, s []T, hit, place, from int) i
 		start -= w
 	}
 	return start
+}
+
+// foldedByWords returns where the places end, or -1 if they do not stand there. The second result is false where the
+// words cannot tell.
+func foldedByWords[T Unit](words []foldWord, s []T, hit, place, length int) (int, bool) {
+	lanes := lanesIn(isUTF16[T]())
+	start := hit - place
+	if len(s)-start < len(words)*lanes {
+		return 0, false
+	}
+	ones := ^uint64(0) / (1<<(wordBits/lanes) - 1)
+	tops := ones << (wordBits/lanes - 1)
+	at := max(place-1, 0) / lanes
+	// Avoids reading every word before the hit, leaving none unread that could move the places before a difference.
+	for k := range words {
+		i := at + k
+		if i >= len(words) {
+			i = len(words) - 1 - k
+		}
+		word, textWord := &words[i], wordAt(s, start+i*lanes)
+		// Avoids looking for the first and last units where no unit at a place that has them is not ASCII.
+		if textWord&word.high != 0 && word.mayMove(textWord, ones, tops) {
+			return 0, false
+		}
+		if (textWord|word.ignore)&word.keep != word.want {
+			return -1, true
+		}
+	}
+	return start + length, true
+}
+
+func (word *foldWord) mayMove(textWord, ones, tops uint64) bool {
+	return (zeroLanes(textWord^word.first, ones, tops)|zeroLanes(textWord^word.last, ones, tops))&word.high != 0
+}
+
+// zeroLanes returns the top bit of each lane of x that is 0, and of some lanes above one, where ones and tops have a 1
+// and the top bit in each lane.
+func zeroLanes(x, ones, tops uint64) uint64 {
+	return (x - ones) &^ x & tops
+}
+
+// wordAt returns the units of s from pos on that a word holds, the first in its lowest bits.
+func wordAt[T Unit](s []T, pos int) uint64 {
+	if isUTF16[T]() {
+		u := asUnits(s[pos : pos+4])
+		return uint64(u[0]) | uint64(u[1])<<16 | uint64(u[2])<<32 | uint64(u[3])<<48
+	}
+	return binary.LittleEndian.Uint64(utf8Bytes(s[pos:]))
 }

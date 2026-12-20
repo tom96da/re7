@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- search back from the end for a pattern that ends with `$` ([85915b2](https://github.com/tom96da/re7/commit/85915b2))
+- check the last characters first for a literal before `$` ([a773476](https://github.com/tom96da/re7/commit/a773476))
+- find a literal that follows a part such as `\w+\s+` much faster ([02d994f](https://github.com/tom96da/re7/commit/02d994f))
+- look for the least common byte of a literal whose first byte is common ([71a1c7c](https://github.com/tom96da/re7/commit/71a1c7c))
+- search much faster for a case-insensitive literal such as `(?i)Sherlock` ([f79f3a4](https://github.com/tom96da/re7/commit/f79f3a4))
+- match a case-insensitive literal without testing its characters twice ([e783fd0](https://github.com/tom96da/re7/commit/e783fd0))
+- run a longer case-insensitive pattern from just after its literal ([4da9407](https://github.com/tom96da/re7/commit/4da9407))
+- allocate less for a call with hooks ([274b51a](https://github.com/tom96da/re7/commit/274b51a))
+
 ## [0.0.8] - 2026-12-18
 
 ### Added

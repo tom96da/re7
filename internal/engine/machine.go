@@ -58,7 +58,6 @@ type Machine struct {
 	placesEnd  int    // Where the characters of the places end, for a run that begins after them, or 0.
 	setup      int32  // The instruction after the last save or assertion that a run begun after the places goes through.
 	handed     bool   // The last run stopped as its stack got deep, to be handed to the DFAs.
-	gaveUp     bool   // The DFAs gave up on a handed run, so no later run is, for as long as the machine lasts.
 }
 
 // learned is what a search has found out about the text, which the next text empties.
@@ -223,7 +222,7 @@ const deepStack = 1 << 14
 // dfasTakeOver reports whether the DFAs answer a run alone, as they do for a leftmost-first match of a pattern with no
 // groups.
 func (m *Machine) dfasTakeOver(p *Code) bool {
-	return m.target == anyEnd && p.NumGroups == 0 && p.DFA && !m.learned.oracle.failed && !m.gaveUp
+	return m.target == anyEnd && p.NumGroups == 0 && p.DFA && !m.learned.oracle.failed
 }
 
 // A run of a program that can backtrack in proportion to the square of the text makes at most crowdedPerUnit
@@ -303,7 +302,6 @@ func runRemembering[M mode, T Unit](m *Machine, p *Code, s []T, start int) bool 
 func runSpent[M mode, T Unit](m *Machine, p *Code, s []T, start int) bool {
 	// A search that used up its allowance, or went deep, asks the DFAs from now on, or goes again from the same start and
 	// remembers failures.
-	handed := m.handed
 	m.handed = false
 	if p.DFA && !m.learned.oracle.failed {
 		m.learned.oracle.on = true
@@ -311,7 +309,6 @@ func runSpent[M mode, T Unit](m *Machine, p *Code, s []T, start int) bool {
 			return matched
 		}
 	}
-	m.gaveUp = m.gaveUp || handed
 	// A run that stopped at its own bound, or went deep, goes on with what the search has left, once the DFAs gave up.
 	for m.budget > 0 || m.grant(p, start, len(s)) {
 		if matched := runBounded[M](m, p, s, start); matched || !m.retry {

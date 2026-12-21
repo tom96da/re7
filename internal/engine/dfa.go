@@ -69,6 +69,9 @@ type dfa struct {
 	bySig      map[string]int
 	pages      []*[pageSize]int // By character divided by pageSize, made on first use.
 	scanned    int              // Characters read since the states were last dropped.
+	few        int              // States that a scan may make before it counts the characters read for them.
+	inherited  int              // States made before the scan began that the characters read do not pay for.
+	forgiven   int              // Characters that the inherited states were owed when the scan began.
 	states     []dstate
 	index      map[string]int
 	seen       []uint // Generation stamps of the instructions visited by a closure.
@@ -127,7 +130,7 @@ func newDFA(code *Code, backward bool) *dfa {
 }
 
 func (d *dfa) reset() {
-	d.scanned = 0
+	d.scanned, d.inherited, d.forgiven = 0, 0, 0
 	d.states = d.states[:0]
 	d.index = map[string]int{}
 	d.seen = make([]uint, len(d.code.Insts))
@@ -402,7 +405,7 @@ func matchEnd[M mode, T Unit](machine *dfa, s []T, from int, searching bool) (in
 		r, _ := prev[M](s, from)
 		kind = machine.classes[machine.classOf(r)].kind
 	}
-	machine.resets = 0
+	machine.begin(len(s) - from)
 	machine.shorts, machine.hold, machine.holdLen = 0, 0, holdUnits
 	machine.counted = from
 	id := machine.start(kind, searching)
@@ -422,14 +425,31 @@ func matchEnd[M mode, T Unit](machine *dfa, s []T, from int, searching bool) (in
 			return end, pos, true
 		}
 		steps++
-		// Avoids keeping count of the states while they are few.
-		if len(machine.states) > fewStates && !machine.bounded(&id, &steps) {
+		// Avoids keeping count of the states while they are few, the inherited ones left out.
+		if len(machine.states)-machine.inherited > machine.few && !machine.bounded(&id, &steps) {
 			return 0, 0, false
 		}
 		// Avoids skipping in text where the skips are short, as taking the steps is cheaper there.
 		if pos += w; pos >= machine.hold {
 			pos, id, end, steps = skipAhead[M](machine, s, pos, id, end, steps)
 		}
+	}
+}
+
+func (d *dfa) begin(units int) {
+	d.resets = 0
+	d.inherited, d.forgiven, d.few = 0, 0, fewStates
+	owed := len(d.states)*charsPerNewState - d.scanned
+	// Avoids the states that no characters paid for growing past their bound over many scans.
+	if owed > 0 && len(d.states) > maxStates-fewStates {
+		d.reset()
+		owed = 0
+	}
+	if owed > 0 && len(d.states) > fewStates {
+		// Avoids a scan giving up at once for the states of earlier scans that the characters read did not pay for.
+		d.inherited, d.forgiven = len(d.states), owed
+		// Avoids a scan making more states before counting them than the units left in the text could pay for.
+		d.few = min(fewStates, units/charsPerNewState)
 	}
 }
 
@@ -443,7 +463,7 @@ func (d *dfa) dead(id int) bool {
 // The characters read so far by a search are counted in steps until it ends.
 func (d *dfa) bounded(id, steps *int) bool {
 	switch {
-	case d.scanned+*steps < len(d.states)*charsPerNewState:
+	case d.scanned+*steps+d.forgiven < len(d.states)*charsPerNewState:
 		return false
 	case len(d.states) > maxStates:
 		*steps = 0
@@ -460,7 +480,7 @@ func matchStart[M mode, T Unit](machine *dfa, s []T, from, end int) (int, int, b
 		r, _ := next[M](s, end)
 		kind = machine.classes[machine.classOf(r)].kind
 	}
-	machine.resets = 0
+	machine.begin(len(s) - from)
 	machine.shorts, machine.hold, machine.holdLen = 0, len(s), holdUnits
 	machine.counted = end
 	id := machine.start(kind, false)
@@ -481,8 +501,8 @@ func matchStart[M mode, T Unit](machine *dfa, s []T, from, end int) (int, int, b
 			return start, stopped(pos, w, flags), true
 		}
 		steps++
-		// Avoids keeping count of the states while they are few.
-		if len(machine.states) > fewStates && !machine.bounded(&id, &steps) {
+		// Avoids keeping count of the states while they are few, the inherited ones left out.
+		if len(machine.states)-machine.inherited > machine.few && !machine.bounded(&id, &steps) {
 			return 0, 0, false
 		}
 		// Avoids skipping in text where the skips are short, as taking the steps is cheaper there.

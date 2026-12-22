@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- keep using the DFAs after a text made them give up, much faster on the next text ([75c2acb](https://github.com/tom96da/re7/commit/75c2acb))
+- run a search with a deep stack on the DFAs, so that its memory does not grow with the text ([e1b91ca](https://github.com/tom96da/re7/commit/e1b91ca))
+- bound a `Longest` search by the branches of its pattern, much faster with many repeats ([658364b](https://github.com/tom96da/re7/commit/658364b))
+- remember failed branches in a lookbehind, which ends exponential time there ([425b34c](https://github.com/tom96da/re7/commit/425b34c))
+- keep one of the empty alternatives, much faster with `Longest` ([d1c2de8](https://github.com/tom96da/re7/commit/d1c2de8))
 - test the places of a case-insensitive literal a word of the text at a time ([5ce8bbd](https://github.com/tom96da/re7/commit/5ce8bbd))
 - search faster for an ECMAScript `i` pattern without `u` in UTF-8 ([6dbafb5](https://github.com/tom96da/re7/commit/6dbafb5))
 
